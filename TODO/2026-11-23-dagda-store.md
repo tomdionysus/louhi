@@ -25,18 +25,27 @@ reporter and the events read and write as they do.
 
 The interface's reads wait on nothing, and Dagda's reads take a deadline, so `DagdaStore` keeps a
 copy of the space's registers in memory:
-- at open, every live register is listed into it, page by page;
-- on each notice of the space's head (`heads().watch`), the registers that changed between the
-  head it last applied and the new one (`changed(before, after)`) are applied to it, and the
-  watchers under each changed key's prefix are prompted;
+- at open: watch the space first, take its current head H, list every live register at H, page by
+  page (Dagda 0.5.0's list at a named head; until it lands, keep the last head applied and diff
+  from it), and apply `changed(H, first notice's before)` when they differ;
+- on each notice (`heads().watch`: posted in the order of the moves, each one's before the last
+  one's after, so the chain misses nothing; on the store's strand), the registers that changed
+  (`changed(before, after)`) are applied to it, and the watchers under each changed key's prefix
+  are prompted;
 - `put` and `erase` commit through `registers().commit`, and the commit's new head is applied the
   same way, so a write is visible here once its completion runs.
 
 ## Whole, and discipline 3
 
-`ready()` is false until the mirror is loaded **and** Dagda says this node's head has folded what its
-reachable peers hold (Dagda's caught-up signal; asked of Dagda 2026-11-23). Until then the agent
-removes nothing it does not recognise, as with `MemoryStore::Whole::never` today.
+`ready()` is false until the mirror is loaded **and** this node's head has folded what its peers
+hold. Dagda's caught-up signal (per space: caught up, behind, alone) comes after D5 and the durable
+`AcceptorStore` (Dagda, 2026-11-23), not in 0.5.0. Until it does, a removal of what the agent does
+not recognise is preceded by a converged read of the space (`heads().read(space,
+HeadRead::converged, deadline)`: the reachable peers' heads surveyed, imported and folded), and is
+retried later if the read fails. That is a point in time, not a guarantee (a member unreachable
+then, or a head landing just after, is not covered), so the removal stays idempotent and retryable.
+Until the read succeeds the agent removes nothing it does not recognise, as with
+`MemoryStore::Whole::never` today.
 - **For the maintainer:** a node alone, with no peer to compare with, is it whole? Recommendation:
   yes once its own head is loaded, since there is nothing else to fold; a node joining later folds
   what it finds, and the merge keeps every record.

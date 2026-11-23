@@ -46,9 +46,9 @@ retried later if the read fails. That is a point in time, not a guarantee (a mem
 then, or a head landing just after, is not covered), so the removal stays idempotent and retryable.
 Until the read succeeds the agent removes nothing it does not recognise, as with
 `MemoryStore::Whole::never` today.
-- **For the maintainer:** a node alone, with no peer to compare with, is it whole? Recommendation:
-  yes once its own head is loaded, since there is nothing else to fold; a node joining later folds
-  what it finds, and the merge keeps every record.
+- **Decided (the maintainer, 2026-11-23):** a node alone, with no peer to compare with, is whole once
+  its own head is loaded: there is nothing else to fold; a node joining later folds what it finds,
+  and the merge keeps every record.
 
 ## The task record and the absorbing stop
 
@@ -56,7 +56,7 @@ The design says a task's stop absorbs: once a task is wanted stopped, no write m
 running again. The register map orders a key's writes by (stamp, node id), the later winning, so a
 stop in the same register as the rest of the task could be overwritten by a later write of the
 running task from another node.
-- **For the maintainer:** recommendation: the stop gets a key of its own,
+- **Decided (the maintainer, 2026-11-23):** the stop gets a key of its own,
   `task/<project>/<id>/stop`, written only ever as a stop (with its reason and who asked), never
   removed while the task's record exists. A task is wanted stopped when that key exists. Every
   other field of the task stays in `task/<project>/<id>`, last writer wins. The record kept in

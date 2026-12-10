@@ -448,6 +448,12 @@ The plan, in order, is [`TODO/ACTIVE.md`](TODO/ACTIVE.md).
 - [CONTRIBUTING.md](CONTRIBUTING.md): conventions, branches, tests.
 - [TODO/2026-11-15-louhi-design.md](TODO/2026-11-15-louhi-design.md): the design.
 
+## Project map
+
+[`LLMS.yaml`](LLMS.yaml) describes this project for people and for AI agents:
+what it is, how to integrate with it, the standards it follows and where the
+documentation is.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

@@ -1,0 +1,478 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Louhi
+  description: >-
+    Container compute for a cluster of machines you own, in the style of ECS
+    and Fargate. A caller describes a task and how many should run, and Louhi
+    runs it in a hardened container and reports what it sees.
+  purpose: >-
+    Run other people's and one's own containers on an existing cluster without
+    adding a second control plane beside it, and without renting someone
+    else's machines.
+  kind: service
+  status: alpha
+  license: GPL-3.0-only
+  repository: https://github.com/tomdionysus/louhi
+  manifest: https://raw.githubusercontent.com/tomdionysus/louhi/HEAD/LLMS.yaml
+  checked_against: "0.3.0"
+  intent:
+    goals:
+      - A caller describes a task and a count, never a machine.
+      - Every task is boxed in on its node, with limits always set.
+      - Containers keep running while a node's agent is down, and the agent adopts them when it returns.
+      - No node is special, and no node's loss stops the cluster from placing work.
+      - One project cannot starve another.
+    non_goals:
+      - Letting a caller choose or address a node.
+      - Compatibility with the Kubernetes or AWS APIs. The vocabulary is AWS's and the API is Louhi's own.
+      - Anonymous access to the API.
+      - A leader, or a scheduler process that places every task.
+      - Holding back work that does not fit. A task over quota or capacity is refused, never queued.
+    principles:
+      - Declared state and observed state are separate records with separate writers.
+      - A node derives what it must do from the records and the container runtime, and remembers nothing it cannot derive again.
+      - A node that cannot enforce isolation launches nothing unless its operator allows it, and says so in its status.
+      - Everything read from outside the process is untrusted, the container runtime's replies included.
+    audience:
+      - Operators of small self-hosted clusters.
+      - Developers who run services, builds and batch jobs on such a cluster.
+  context:
+    background: >-
+      Louhi is the compute layer of the Tir stack of self-hosted cluster projects.
+      Today a task runs on the node that took the request. Placement across
+      nodes, services, task networking and persistent volumes are designed and
+      not finished; the README's Status section says what works.
+    environment:
+      - Linux nodes with Docker. Debian 13 on arm64 is the platform it is packaged for.
+    assumptions:
+      - Every node is a machine the operator owns and trusts. The untrusted thing is the task.
+      - Nodes share one cluster key.
+      - A Lugh instance signs callers in.
+      - Docker has user namespaces on, the memory controller is enabled, and Docker's data is on xfs with project quotas.
+    constraints:
+      - Images come only from registries the operator lists, and a task definition is pinned to image digests.
+      - Records are held in memory. A node knows only what was declared to it since it started, and nodes do not share records.
+      - The API's HTTPS listener does not refuse an RSA certificate chain. Giving it an ECDSA or Ed25519 one is left to the operator.
+      - Links between nodes use a classical X25519 key exchange. The API's HTTPS listener offers whatever its OpenSSL offers by default, so a post-quantum hybrid is not promised on either.
+      - Tasks have no networking yet.
+      - A task runs on the node that took the request, and two nodes asked at the same moment can together exceed a project's quota.
+      - The bounds on a task and its containers are in louhi/model/records.h, and the other limits Louhi states are in docs/architecture.md.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted cluster projects built on Dannan and Dagda, each its own library and repository, with one set of conventions.
+  role: The compute layer.
+  projects:
+    - name: Dannan
+      description: The network layer, with membership, node identity, reachability and agreement.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dannan
+    - name: Dagda
+      description: The storage layer, where Louhi's records are to be kept. Today they are held in memory.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dagda
+    - name: Lugh
+      description: The directory and single sign-on. To Louhi it is an identity provider and nothing more.
+      relationship: interoperates-with
+      repository: https://github.com/tomdionysus/lugh
+      manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
+    - name: Lir
+      description: The event system, an MQTT broker. Louhi is a client of it.
+      relationship: interoperates-with
+      repository: https://github.com/tomdionysus/lir
+      manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
+
+integration:
+  - kind: service
+    name: HTTP API
+    description: Call any node's HTTP API with a Lugh access token to declare projects and task definitions, run and stop tasks, and read their state and logs.
+    use_when: A program runs or watches tasks. This is the normal route.
+    interfaces: [Louhi HTTP API, Louhi HTTPS API, Lugh access token]
+    entry_point:
+      path: README.md
+      title: README, "The API in brief"
+    documentation: README.md
+    requirements:
+      - A Lugh access token with louhi among its audiences and a scope for the project. A token bound to a key or certificate is refused.
+      - A client token on each request to run tasks that may be retried, so that a retry does not run them twice.
+  - kind: command-line
+    name: louhi-ctl
+    description: Use the API from a terminal or a script. It signs in, tries each listed node in turn, and prints each answer as JSON.
+    use_when: A person or a shell script runs or watches tasks.
+    interfaces: [louhi-ctl]
+    entry_point: docs/man/louhi-ctl.1
+    documentation:
+      - path: README.md
+        title: README, "Using louhi-ctl"
+      - docs/man/louhi-ctl.1
+    requirements:
+      - A client registered in Lugh, either for the device flow or as a service principal with a secret.
+  - kind: service
+    name: Run a node
+    description: Build the Debian package or the source, prepare a machine with Docker, and start louhi-node on it with the cluster's key.
+    use_when: You are setting up or extending a cluster.
+    interfaces: [louhi-node, louhi-node configuration, Docker Engine API, Dannan cluster]
+    entry_point:
+      path: README.md
+      title: README, "Preparing a node" and "Running louhi-node"
+    documentation:
+      - README.md
+      - docs/packaging.md
+      - docs/man/louhi-node.1
+    requirements:
+      - A Linux machine with Docker, owned and trusted by the operator.
+      - A Lugh issuer, for the node to serve the API.
+  - kind: protocol
+    name: Events on MQTT
+    description: Subscribe to a project's topics on Lir to learn when its tasks start, stop and change.
+    use_when: >-
+      A program reacts to tasks rather than polling for them. Not in a release
+      yet: the publisher is written, and waits for Lir to take retained
+      messages and wills. Until then the HTTP API is the only route.
+    interfaces: [Louhi events]
+    documentation:
+      path: README.md
+      title: README, "Events on Lir"
+    requirements:
+      - A Lir broker in the same cluster, and a Lugh scope for the project's topics.
+      - Reading the records from the HTTP API after any gap, since events are notifications and the records are the truth.
+
+interfaces:
+  - name: Louhi HTTP API
+    kind: api
+    direction: provides
+    role: server
+    description: >-
+      Projects, quotas, task definitions, tasks, logs and node status, as JSON.
+      Every node serves the same API, and its OpenAPI document at
+      /v1/openapi.json. A node answers from what was declared to it.
+    versions: ["1"]
+    transports: [http]
+    specification:
+      - path: louhi/api/routes.cpp
+        title: Route table
+        description: Every method, path, operation and required scope. The dispatch, the scope checks and the OpenAPI document are all read from it.
+        authority: normative
+      - path: louhi/model/records.h
+        title: Task definitions and the other records, with their bounds
+        authority: normative
+    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, Distribution reference grammar]
+  - name: Louhi HTTPS API
+    kind: api
+    direction: provides
+    role: server
+    description: The Louhi HTTP API over TLS, on a listener of its own. A node serves either or both.
+    requirements:
+      - The operator has set an HTTPS address, a certificate chain and its key.
+    versions: ["1"]
+    transports: [tls, http]
+    specification: louhi/api/routes.cpp
+    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, TLS 1.3, TLS 1.2]
+  - name: louhi-ctl
+    kind: command-line
+    direction: provides
+    description: The HTTP API from a terminal, printing JSON, with its configuration and credentials files.
+    specification: docs/man/louhi-ctl.1
+    standards: [OAuth 2.0 Device Authorization Grant, OAuth 2.0]
+  - name: louhi-node
+    kind: command-line
+    direction: provides
+    description: The node program, which reports what it does as JSON lines on standard output.
+    specification: docs/man/louhi-node.1
+    standards: [JSON]
+  - name: Dannan cluster
+    kind: protocol
+    direction: consumes
+    provided_by:
+      project: Dannan
+    role: peer
+    description: How nodes find, authenticate and reach one another. Dannan's protocol, spoken by its library in every Louhi node.
+    specification: https://github.com/tomdionysus/dannan
+  - name: louhi-node configuration
+    kind: configuration
+    direction: provides
+    description: A node's settings, read from a YAML file, a secrets file beside it, the environment and the command line, each overriding the one before.
+    specification:
+      - docs/man/louhi-node.1
+      - config/config.yaml.in
+  - name: Louhi events
+    kind: event
+    direction: provides
+    role: publisher
+    description: Task and node changes under the louhi/ topic root, with the current state of each retained. Not in a release yet.
+    transports: [mqtt]
+    specification:
+      path: TODO/2026-11-15-louhi-design.md
+      title: Design, "Events"
+    standards: [MQTT 5.0, JSON]
+  - name: Lugh access token
+    kind: protocol
+    direction: consumes
+    provided_by:
+      project: Lugh
+      interface: OAuth 2 and OpenID Connect
+    role: resource server
+    description: What every API request is signed in by. Tokens are verified offline against each trusted issuer's published keys.
+    specification: louhi/api/auth.h
+    standards: [JWT access token profile, OAuth 2.0 Bearer Token]
+  - name: Docker Engine API
+    kind: api
+    direction: consumes
+    provided_by:
+      project: Docker Engine
+    role: client
+    description: How a node runs containers and pulls images. It sits behind a driver interface, so that another runtime can follow.
+    versions: ["1.41"]
+    transports: [unix-socket, http]
+    specification:
+      - url: https://docs.docker.com/reference/api/engine/
+        title: Docker Engine API
+        authority: normative
+      - path: louhi/runtime/docker/api.h
+        title: The part of it Louhi uses, and the hardened container profile
+        authority: reference
+
+standards:
+  - name: HTTP/1.1
+    url: https://www.rfc-editor.org/rfc/rfc9112
+    identifier: RFC 9112
+    publisher: IETF
+    relationship: uses
+    conformance: One request per connection. The server closes the connection after each answer, and bounds the header, the body and the time a request may take.
+  - name: JSON
+    url: https://www.rfc-editor.org/rfc/rfc8259
+    identifier: RFC 8259
+    publisher: IETF
+    relationship: uses
+  - name: OpenAPI 3.1
+    url: https://spec.openapis.org/oas/v3.1.0
+    publisher: OpenAPI Initiative
+    version: "3.1.0"
+    relationship: conforms-to
+    conformance: The API's description is written in it. It is checked by Louhi's own tests and not by an outside validator.
+  - name: OAuth 2.0
+    url: https://www.rfc-editor.org/rfc/rfc6749
+    identifier: RFC 6749
+    publisher: IETF
+    relationship: uses
+    conformance: The client side of the client credentials and refresh token grants, through Lugh's client library.
+  - name: OAuth 2.0 Bearer Token
+    url: https://www.rfc-editor.org/rfc/rfc6750
+    identifier: RFC 6750
+    publisher: IETF
+    relationship: uses
+    conformance: The Authorization header only. A token in the body or the query is not read.
+  - name: OAuth 2.0 Device Authorization Grant
+    url: https://www.rfc-editor.org/rfc/rfc8628
+    identifier: RFC 8628
+    publisher: IETF
+    relationship: uses
+    conformance: How a person signs in with louhi-ctl, through Lugh's client library.
+  - name: JWT access token profile
+    title: JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens
+    url: https://www.rfc-editor.org/rfc/rfc9068
+    identifier: RFC 9068
+    publisher: IETF
+    relationship: uses
+    conformance: Verified by Lugh's client library, offline. Louhi refuses a token bound to a key or certificate, because it does not check the binding.
+  - name: TLS 1.3
+    url: https://www.rfc-editor.org/rfc/rfc8446
+    identifier: RFC 8446
+    publisher: IETF
+    relationship: uses
+    conformance: Through Dannan's listeners and OpenSSL, for the API's HTTPS listener.
+  - name: TLS 1.2
+    url: https://www.rfc-editor.org/rfc/rfc5246
+    identifier: RFC 5246
+    publisher: IETF
+    relationship: uses
+    conformance: Through Dannan's listeners and OpenSSL, for the API's HTTPS listener.
+  - name: MQTT 5.0
+    url: https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
+    publisher: OASIS
+    version: "5.0"
+    relationship: uses
+    conformance: As a publisher, through Lir's client library, and only in a build made with events.
+  - name: Distribution reference grammar
+    url: https://pkg.go.dev/github.com/distribution/reference
+    publisher: CNCF Distribution
+    relationship: conforms-to
+    conformance: Image references are parsed strictly by it, with sha256 the only digest taken. Nothing is added to a reference, neither a default registry nor a default tag.
+
+dependencies:
+  - name: Dannan
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/dannan
+    description: Cluster membership, node identity, listeners, settings, logging and time sources. A Louhi node is a Dannan node.
+  - name: Dagda
+    kind: library
+    relationship: optional
+    needed_for: [build]
+    url: https://github.com/tomdionysus/dagda
+    description: Is to keep the records. The default build fetches it, and nothing of it is linked into the programs yet.
+  - name: Lugh
+    kind: service
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/lugh
+    manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
+    description: Signs callers in. Its client library is linked, and a running Lugh issues the tokens. A build without it serves no API.
+  - name: Lir
+    kind: service
+    relationship: optional
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/lir
+    manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
+    description: Carries the events, and is off by default.
+  - name: Docker Engine
+    kind: runtime
+    relationship: requires
+    needed_for: [runtime]
+    version: 20.10 or later
+    url: https://docs.docker.com/engine/
+    description: Runs the containers.
+  - name: Boost
+    kind: library
+    relationship: requires
+    needed_for: [build]
+    url: https://www.boost.org/
+    description: Asio, Beast and JSON.
+  - name: OpenSSL
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://www.openssl.org/
+    description: TLS, under Dannan and Lugh's client.
+  - name: yaml-cpp
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/jbeder/yaml-cpp
+    description: Reads and writes the configuration files.
+  - name: GoogleTest
+    kind: library
+    relationship: requires
+    needed_for: [test]
+    url: https://github.com/google/googletest
+  - name: CASPaxos
+    kind: concept
+    relationship: conceptual
+    url: https://arxiv.org/abs/1802.07000
+    description: The per-key agreement, in Dannan's implementation, that placement and admission are designed on in place of a leader or a scheduler.
+  - name: Amazon ECS and AWS Fargate
+    kind: concept
+    relationship: conceptual
+    url: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html
+    description: The model and vocabulary of task definitions, revisions, tasks and services. No code or API is shared.
+
+components:
+  - name: Records
+    description: Projects, quotas, task definitions, tasks and statuses, with their names, keys and versioned codecs.
+    path: louhi/model/
+  - name: Store
+    description: The store contract and the in-memory store.
+    path: louhi/store/
+  - name: Runtime
+    description: The container driver interface, and the Docker Engine driver with its hardened profile.
+    path: louhi/runtime/
+    interfaces: [Docker Engine API]
+  - name: Agent
+    description: On each node, compares what should run with what the runtime has, and acts on the difference.
+    path: louhi/agent/
+  - name: API
+    description: The route table, the operations, sign-in, the OpenAPI document, and the HTTP server and client.
+    path: louhi/api/
+    interfaces: [Louhi HTTP API, Louhi HTTPS API]
+  - name: Auth
+    description: Verifies Lugh's tokens, and obtains a node's own.
+    path: louhi/auth/
+    interfaces: [Lugh access token]
+  - name: Command line
+    description: The commands, configuration, credentials and sign-in of louhi-ctl.
+    path: louhi/ctl/
+    interfaces: [louhi-ctl]
+  - name: Events
+    description: The events and their publisher on Lir.
+    path: louhi/events/
+    interfaces: [Louhi events]
+
+documentation:
+  - title: README
+    path: README.md
+    description: Installing, configuring and using Louhi, and what works today.
+    kind: overview
+    authority: reference
+  - title: Design
+    path: TODO/2026-11-15-louhi-design.md
+    description: What Louhi is to be, including the parts that are not built.
+    kind: design
+    authority: normative
+  - title: Store design
+    path: TODO/2026-11-23-dagda-store.md
+    description: How the records are to be kept in Dagda. Not built yet.
+    kind: design
+    authority: normative
+  - title: Principles and laws
+    path: docs/principles-and-laws.md
+    description: The laws and disciplines every change follows, shared with the wider family of projects and worded there for a media server.
+    kind: design
+    authority: normative
+  - title: Architecture
+    path: docs/architecture.md
+    description: Why Louhi is built as it is, its parts, and the limits it states.
+    kind: architecture
+    authority: informative
+  - title: louhi-node manual page
+    path: docs/man/louhi-node.1
+    kind: reference
+    authority: reference
+  - title: louhi-ctl manual page
+    path: docs/man/louhi-ctl.1
+    kind: reference
+    authority: reference
+  - title: Packaging
+    path: docs/packaging.md
+    description: The Debian package, what it installs, and how it is built.
+    kind: guide
+    authority: reference
+  - title: Contributing
+    path: CONTRIBUTING.md
+    kind: contributing
+    authority: normative
+  - title: Active work
+    path: TODO/ACTIVE.md
+    description: The plan, in order, with the decisions taken.
+    kind: design
+    authority: informative
+  - title: Completed work
+    path: TODO/COMPLETED.md
+    description: What was done and when, with the test counts.
+    kind: changelog
+    authority: informative
+
+verification:
+  - title: Test suite
+    path: louhi/test/
+    description: Unit and component tests, against fakes of the container runtime, the network and the clock.
+    kind: tests
+  - title: Fuzz targets
+    path: louhi/fuzz/
+    description: Parsers of untrusted bytes, covering API bodies, the container runtime's replies, image references and records.
+    kind: tests

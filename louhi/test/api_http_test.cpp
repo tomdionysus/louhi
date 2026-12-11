@@ -11,7 +11,9 @@
 // is refused whole; a request not read whole within the deadline is closed
 // unanswered. The query is %XX-decoded strictly and names each parameter
 // once. Every answer's status line carries its reason phrase. Over HTTPS the
-// same, the client checking the server's chain and name; a client given an
+// same, the client checking the server's chain and name, and the key exchange
+// is the post-quantum hybrid with every caller that has it, an elliptic curve
+// with one that has not, and nothing else; a client given an
 // answer that is not HTTP, a body that is not JSON, or no whole answer within
 // its deadline, says so.
 
@@ -19,6 +21,7 @@
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
 #include <array>
@@ -194,6 +197,20 @@ struct Pki {
     return std::make_shared<dannan::listen::ClientTrust>(dir.path() / "trust.pem");
   }
 };
+
+// The key exchange group a caller offering `groups` agrees with the server on
+// 127.0.0.1:`port`, or nothing when the handshake fails.
+std::optional<std::string> agreed_group(uint16_t port, const std::string& groups) {
+  std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)> context(SSL_CTX_new(TLS_client_method()), SSL_CTX_free);
+  if (SSL_CTX_set1_groups_list(context.get(), groups.c_str()) != 1) throw std::runtime_error("OpenSSL does not know the groups " + groups);
+  std::unique_ptr<SSL, decltype(&SSL_free)> tls(SSL_new(context.get()), SSL_free);
+  asio::io_context io;
+  tcp::socket socket(io);
+  socket.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), port));
+  SSL_set_fd(tls.get(), static_cast<int>(socket.native_handle()));
+  if (SSL_connect(tls.get()) != 1) return std::nullopt;
+  return std::string(SSL_get0_group_name(tls.get()));
+}
 
 // Accepts one connection on 127.0.0.1, reads what comes, and answers with
 // `reply` (nothing: never answers), keeping the connection open.
@@ -375,6 +392,23 @@ TEST_F(HttpTest, TheClientSpeaksToTheServerOverHttps) {
   ASSERT_TRUE(r.ok()) << r.error().message;
   EXPECT_EQ(r.value().status, 200u);
   EXPECT_TRUE(r.value().body.at("projects").as_array().empty());
+}
+
+TEST_F(HttpTest, HttpsAgreesItsKeysByThePostQuantumHybridOrACurve) {
+  Pki pki;
+  api::HttpConfig config;
+  api::HttpsListen https;
+  https.host = "127.0.0.1";
+  https.certificates = pki.server();
+  config.tls = https;
+  server = std::make_unique<api::HttpServer>(io, api, authenticator, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+  server->start();
+  const auto port = server->tls_port();
+  EXPECT_EQ(agreed_group(port, "X25519MLKEM768"), "X25519MLKEM768");
+  EXPECT_EQ(agreed_group(port, "X25519:X25519MLKEM768"), "X25519MLKEM768") << "the hybrid, though the caller would rather not";
+  EXPECT_EQ(agreed_group(port, "X25519"), "x25519") << "a caller without the hybrid is still served";
+  EXPECT_EQ(agreed_group(port, "secp256r1"), "secp256r1");
+  EXPECT_EQ(agreed_group(port, "ffdhe2048"), std::nullopt) << "a group nobody named";
 }
 
 TEST_F(HttpTest, CertificatesThatCannotBeLoadedAreRefusedAtStart) {

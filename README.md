@@ -243,8 +243,11 @@ runs on the node whose API took it (see Status).
 The API is served when at least one Lugh issuer and at least one listener are given; there
 is no anonymous sign-in, so a listener without an issuer is refused. For HTTPS, set
 `api.https` with `api.tls_chain` and `api.tls_key`; HTTP and HTTPS may both be served. The
-chain must be ECDSA or Ed25519 throughout: one with an RSA certificate in it is refused. A
-token is accepted from any issuer listed in `lugh.issuer`, when `louhi` is among its
+chain must be ECDSA or Ed25519 throughout: one with an RSA certificate in it is refused. Keys
+are agreed by the post-quantum hybrid X25519MLKEM768 with every caller that has it, and by
+X25519, P-256 or P-384 with one that has not.
+
+A token is accepted from any issuer listed in `lugh.issuer`, when `louhi` is among its
 audiences.
 
 ### Events on Lir

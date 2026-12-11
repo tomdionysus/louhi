@@ -107,9 +107,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    and `SystemWallClock` and hands them in (`steady_time_source()`,
    `system_wall_clock()` and their defaults are gone, Dannan `b4f9240`; a
    clock left null in an options struct throws); a cleanly stopped peer
-   reads whole, not minority (`237b3f2`). The API's HTTPS listener names its
-   key exchange groups (`TlsTuning::groups`; unset today, so OpenSSL's
-   defaults), with a test of the group a handshake agrees. The storage key: Dagda's migration re-seals
+   reads whole, not minority (`237b3f2`). The storage key: Dagda's migration re-seals
    everything Louhi holds, and Louhi re-encrypts nothing (Dagda,
    2026-12-07): offline at the cut, `dagda-migrate --to-v20` on
    `<cluster.state>/dagda` with `--storage-label-from louhi/storage/v1
@@ -276,6 +274,9 @@ elsewhere.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
+- 2026-12-11 (this session's): the API's HTTPS prefers the post-quantum hybrid and still
+  serves a caller without it, by a curve: requiring the hybrid would turn away callers whose
+  TLS library is older than it. Requiring it is one line, if the maintainer wants that.
 - 2026-12-11 (this session's): a lack the operator allows makes the node's health
   `degraded`, never `ready`: tasks run, short of something, which is what Dannan's word
   means, and placement still chooses the node. A store that is not whole is `degraded` too,

@@ -224,6 +224,9 @@ std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const 
   settings.port = where.port;
   settings.certificates = std::move(certificates);
   settings.tls.alpn = {"http/1.1"};
+  // The post-quantum hybrid with every caller that has it, then the curves.
+  // Named, so OpenSSL's defaults and their finite-field groups never decide.
+  settings.tls.tuning.groups = "X25519MLKEM768/X25519:secp256r1:secp384r1";
   settings.max_connections = config.maximum_connections;
   auto listener = std::make_unique<dannan::listen::StreamListener>(io, std::move(settings));
   listener->start(io.get_executor(), [weak = weak_from_this()](std::shared_ptr<dannan::listen::Stream> stream) {

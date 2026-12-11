@@ -4,6 +4,17 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The HTTPS listener names its key exchange groups (2026-12-11)
+
+The gate, on node-a: release with g++ and with clang, **461 passed, 2 skipped** each (no xfs
+there), 463 being 462 and the 1; tidy and check clean.
+
+- `X25519MLKEM768`, preferred even when the caller would rather not, then X25519, P-256 and
+  P-384. A caller without the hybrid is still served. Unset before, so OpenSSL's defaults
+  decided: they preferred the hybrid too, but also took the finite-field groups.
+- **Red first:** a caller offering only `ffdhe2048` was served. The test's other four claims
+  already held, and are now pinned.
+
 ## Louhi's registers on Dannan's agree::Registers (2026-12-11)
 
 The gate, on node-a: release with g++ and with clang, **460 passed, 2 skipped** each (no xfs

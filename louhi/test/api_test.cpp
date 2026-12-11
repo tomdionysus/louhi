@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "dannan/test/fixtures/stepped_time.h"
+#include "louhi/events/events.h"
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
 #include "louhi/runtime/labels.h"
@@ -451,6 +452,161 @@ TEST_F(ApiTest, AClientTokenMakesARetryAnswerWhatTheFirstMade) {
   EXPECT_NE(later.body.at("tasks"), first.body.at("tasks")) << "a token is remembered for an hour";
 }
 
+// What a run answered 503 left behind (TODO/ACTIVE.md, "unconfirmed runs"): a
+// repeat with its client token makes what is missing and no second set, and an
+// unconfirmed task holds its place until it is read back or given up.
+struct UnconfirmedRuns : ApiTest {
+  const std::string path = "/v1/projects/web/tasks";
+  const std::string two = R"({"family":"frontend","count":2,"client_token":"retry-1"})";
+  const std::string one = R"({"family":"frontend"})";
+
+  void fail_as(runtime::Error::Kind kind) {
+    store.fail = true;
+    store.fail_kind = kind;
+  }
+  size_t recorded() { return store.list(model::tasks_prefix("web")).size(); }
+};
+
+TEST_F(UnconfirmedRuns, ARefusedRunIsMadeByItsRepeat) {
+  make_project();
+  register_definition();
+  fail_as(runtime::Error::Kind::refused);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_written");
+  store.fail = false;
+  auto again = call(web, "POST", path, two);
+  ASSERT_EQ(again.status, 200u);
+  EXPECT_EQ(again.body.at("tasks").as_array().size(), 2u);
+  EXPECT_EQ(recorded(), 2u);
+}
+
+TEST_F(UnconfirmedRuns, ARepeatIsAnsweredAsRunOnlyOnceEveryTaskIsRecorded) {
+  make_project();
+  register_definition();
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  store.fail = false;
+  auto again = call(web, "POST", path, two);
+  ASSERT_EQ(again.status, 200u);
+  EXPECT_EQ(again.body.at("tasks").as_array().size(), 2u);
+  EXPECT_EQ(recorded(), 2u);
+}
+
+TEST_F(UnconfirmedRuns, ALateWriteAndItsRepeatMakeOneSet) {
+  make_project();
+  register_definition();
+  store.hold = true;
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  store.hold = store.fail = false;
+  auto again = call(web, "POST", path, two);
+  ASSERT_EQ(again.status, 200u);
+  EXPECT_EQ(again.body.at("tasks").as_array().size(), 2u);
+  store.release();
+  settle();
+  EXPECT_EQ(recorded(), 2u) << "the first's writes landed after the repeat's";
+}
+
+// "not_written" says nothing was made, so it is not said of a run made in part.
+TEST_F(UnconfirmedRuns, ARunMadeInPartIsNotSaidToBeUnwrittenAndItsRepeatMakesTheRest) {
+  make_project();
+  register_definition();
+  store.taken_first = 1;
+  fail_as(runtime::Error::Kind::refused);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  EXPECT_EQ(recorded(), 1u);
+  store.fail = false;
+  auto again = call(web, "POST", path, two);
+  ASSERT_EQ(again.status, 200u);
+  EXPECT_EQ(again.body.at("tasks").as_array().size(), 2u);
+  EXPECT_EQ(recorded(), 2u);
+}
+
+TEST_F(UnconfirmedRuns, AnUnconfirmedTaskCountsAgainstTheQuotaUntilItIsGivenUp) {
+  make_project(R"({"max_tasks":1,"max_cpu_millis":1000,"max_memory_mib":1000})");
+  register_definition();
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, one)), "not_confirmed");
+  store.fail = false;
+  EXPECT_EQ(code(call(web, "POST", path, one)), "quota") << "the first may yet land";
+  wall.advance(api::Api::client_token_life);
+  EXPECT_EQ(call(web, "POST", path, one).status, 200u) << "one that never landed is not held for ever";
+}
+
+TEST_F(UnconfirmedRuns, AnUnconfirmedTaskCountsAgainstTheNodesCapacity) {
+  make_project(R"({"max_tasks":100,"max_cpu_millis":100000,"max_memory_mib":100000})");
+  report_capacity(250, 100'000);
+  register_definition();
+  store.hold = true;
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, one)), "not_confirmed");
+  store.hold = store.fail = false;
+  EXPECT_EQ(code(call(web, "POST", path, one)), "capacity");
+  store.release();
+  settle();
+  EXPECT_EQ(recorded(), 1u);
+  EXPECT_EQ(code(call(web, "POST", path, one)), "capacity") << "counted once it has landed, and only once";
+}
+
+TEST_F(UnconfirmedRuns, ARefusedRunHoldsNoPlaceAndItsRepeatIsAdmittedAnew) {
+  make_project(R"({"max_tasks":2,"max_cpu_millis":1000,"max_memory_mib":1000})");
+  register_definition();
+  fail_as(runtime::Error::Kind::refused);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_written");
+  store.fail = false;
+  EXPECT_EQ(call(web, "POST", path, one).status, 200u);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "quota");
+}
+
+TEST_F(UnconfirmedRuns, ARepeatDoesNotCountItsOwnUnconfirmedTasksAgain) {
+  make_project(R"({"max_tasks":2,"max_cpu_millis":1000,"max_memory_mib":1000})");
+  register_definition();
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  store.fail = false;
+  EXPECT_EQ(call(web, "POST", path, two).status, 200u);
+  EXPECT_EQ(recorded(), 2u);
+}
+
+TEST_F(UnconfirmedRuns, ARefusedRepeatOfAWriteThatMayYetLandIsNotSaidToBeUnwritten) {
+  make_project();
+  register_definition();
+  store.hold = true;
+  fail_as(runtime::Error::Kind::timed_out);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed");
+  store.hold = false;
+  fail_as(runtime::Error::Kind::refused);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_confirmed") << "the first may yet land";
+  store.release();
+  settle();
+  EXPECT_EQ(recorded(), 2u);
+}
+
+// A repeat that overtakes the first call's writes is not told of a run that is
+// not recorded, and the run is published once.
+TEST_F(UnconfirmedRuns, ARepeatDuringTheFirstWaitsForTheRecordsAndTheRunIsPublishedOnce) {
+  struct Counted final : events::Publisher {
+    size_t sent = 0;
+    void publish(std::string, std::string, bool) override { ++sent; }
+  } published;
+  events::Events told(published, self, wall);
+  api::Api publishing{store, wall, self, images, io.get_executor(), quiet(), store::Deadline(10'000), &told};
+  make_project();
+  register_definition();
+  store.hold = true;
+  std::vector<api::Response> answers;
+  for (int i = 0; i < 2; ++i) publishing.handle(web, {"POST", path, {}, two}, [&](api::Response r) { answers.push_back(std::move(r)); });
+  settle();
+  EXPECT_TRUE(answers.empty()) << "nothing is recorded yet";
+  store.release();
+  settle();
+  ASSERT_EQ(answers.size(), 2u);
+  EXPECT_EQ(answers[0].status, 200u);
+  EXPECT_EQ(answers[0].body, answers[1].body);
+  EXPECT_EQ(recorded(), 2u);
+  EXPECT_EQ(published.sent, 2u) << "once for each task";
+}
+
 TEST_F(ApiTest, StoppingATaskRecordsWhyAndStoppingItAgainSucceeds) {
   make_project();
   register_definition();
@@ -726,6 +882,8 @@ TEST_F(ApiTest, StatusWithAReportThatDoesNotDecodeIsNotReady) {
   EXPECT_TRUE(r.body.at("report").is_null());
 }
 
+// The retry too is answered when the records have its tasks, not before: until
+// then they may yet be refused.
 TEST_F(ApiTest, AClientTokenRetryWhileTheFirstsWritesAreInFlightAnswersTheSame) {
   make_project();
   register_definition();
@@ -735,13 +893,17 @@ TEST_F(ApiTest, AClientTokenRetryWhileTheFirstsWritesAreInFlightAnswersTheSame) 
   api.handle(web, {"POST", "/v1/projects/web/tasks", {}, body}, [&](api::Response r) { first = std::move(r); });
   settle();
   EXPECT_FALSE(first) << "its writes are held";
-  auto again = call(web, "POST", "/v1/projects/web/tasks", body);
-  ASSERT_EQ(again.status, 200u);
+  std::optional<api::Response> again;
+  api.handle(web, {"POST", "/v1/projects/web/tasks", {}, body}, [&](api::Response r) { again = std::move(r); });
+  settle();
+  EXPECT_FALSE(again) << "nothing is recorded yet";
   store.release();
   settle();
   ASSERT_TRUE(first);
+  ASSERT_TRUE(again);
   ASSERT_EQ(first->status, 200u);
-  EXPECT_EQ(first->body.at("tasks"), again.body.at("tasks"));
+  ASSERT_EQ(again->status, 200u);
+  EXPECT_EQ(first->body.at("tasks"), again->body.at("tasks"));
   EXPECT_EQ(store.list(model::tasks_prefix("web")).size(), 2u);
 }
 

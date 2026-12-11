@@ -586,8 +586,9 @@ without one.
   than the family's highest it sees.
 - RunTask takes a family, a revision (the latest when left out), a count
   (1 to 10, as ECS's) and an optional client token: a retry carrying the
-  same token within an hour answers the tasks the first made rather than
-  making more, on the node that took the first. Admission checks the
+  same token within an hour answers the first's tasks rather than making
+  more, on the node that took the first, and writes again under their own
+  ids those the records do not show (2026-12-11). Admission checks the
   project's quota and refuses, with the limit that would be passed, what
   would exceed it.
 - DescribeTasks answers the task and every node's status of it. Lists take

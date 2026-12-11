@@ -433,6 +433,12 @@ A write is answered by its deadline. 503 `not_written` means the records refused
 nothing was made. 503 `not_confirmed` means it was not confirmed in time: it may be in the
 records already or may still land after the answer, so read before writing again.
 
+A RunTask with a `client_token` may be sent again, with the same token to the same node
+within an hour of the first: it makes the tasks the first call did not and answers the
+same set, never a second one. The token is kept in that node's memory, so a restart or
+another node does not know it. A task not confirmed counts against the quota and the
+node's capacity until it is read back, or for an hour if it never lands.
+
 RunTask admits tasks against the project's quota (409, `quota`) and against the node's
 capacity, its CPU and memory less what the tasks placed on it hold, of every project (409,
 `capacity`; 503, `capacity_unknown`, until the node has reported what it has). A refusal

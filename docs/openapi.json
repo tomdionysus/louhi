@@ -980,7 +980,7 @@
           "client_token": {
             "type": "string",
             "maxLength": 64,
-            "description": "A retry with the same token within an hour answers the tasks the first made."
+            "description": "A retry with the same token, to the same node within an hour, runs no second set: it makes what the first did not and answers the same tasks."
           }
         }
       },

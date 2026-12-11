@@ -91,7 +91,7 @@ constexpr std::string_view components = R"json({
                                    "revision": {"type": "integer", "minimum": 1, "description": "The family's latest when left out."},
                                    "count": {"type": "integer", "minimum": 1, "maximum": 10, "default": 1},
                                    "client_token": {"type": "string", "maxLength": 64,
-                                                    "description": "A retry with the same token within an hour answers the tasks the first made."}}},
+                                                    "description": "A retry with the same token, to the same node within an hour, runs no second set: it makes what the first did not and answers the same tasks."}}},
     "StopTaskBody": {"type": "object", "additionalProperties": false, "properties": {"reason": {"type": "string"}}},
     "Task": {"type": "object", "required": ["id", "project", "family", "revision", "desired", "placement_epoch", "started_by", "created_unix_ms"],
              "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "family": {"type": "string"}, "revision": {"type": "integer"},

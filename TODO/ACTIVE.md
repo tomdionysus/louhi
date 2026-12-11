@@ -19,19 +19,10 @@ follows Dagda's head. Left of both: the two-node run on Dagda 0.8.5 (Next, item 
 the coordinating session says 0.8.5 is staged; `build/pair/` is ready for it but for the trees on
 the two Pis.
 
-**In progress:** `feature/unconfirmed-runs`, two faults in `Api::run_task`, found by reading
-(2026-12-11), not yet shown by a test; tests first, both by the held store's fixture:
-1. The client token is kept before the writes and never let go (`api/api.cpp:571`): after
-   `not_written`, the same request with the same token gets 200 with no tasks for an hour, and
-   nothing runs. A refused run must leave no token; one not confirmed must not be answered 200
-   with a task missing.
-2. A task whose write is not confirmed leaves `_pending_tasks` (`api/api.cpp:590`), so quota and
-   capacity stop counting it until the mirror has it, and too much can be admitted. It must count
-   until it is read back, with a bound for a write that never landed. The write deadline (above)
-   made this easier to reach: such a write stayed pending before.
+A repeated RunTask is now whole, and a run not confirmed keeps its place (`COMPLETED.md`).
 
-**Forge is on hold:** nothing is pushed to git.tomcully.com until the coordinating session says
-its live swap is finished (2026-12-11); GitHub is free. Then push `develop` there.
+**Forge is on hold:** nothing is pushed to git.tomcully.com but when the coordinating session
+names a time (2026-12-11; `5989b33` went so); GitHub is free. Afterwards push `develop` there.
 
 Everything is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer.
 
@@ -454,6 +445,14 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   being right on either version. The bound is on the callers: a write waiting on the mirror is
   answered at its deadline, and the load itself is tried again after the backoff for as long as
   the node runs, since a node without its records can do nothing else.
+- 2026-12-11 (this session's): **a repeat with a client token writes the missing tasks again under
+  their own ids, and is answered only when the records have them all.** A 200 for a write in flight
+  said a run was made that could still be refused; a test that expected it now expects the answer
+  after the writes. It is safe while RunTask alone writes a task's record and nothing removes one:
+  retention of records, when it comes, must keep the repeat from making a removed task again. **A
+  task not confirmed holds its place until it is read back or for the token's hour**, since within
+  it a repeat may make it: holding too much is safe, too little is not. The cost: after an outage,
+  runs that never landed can fill a quota for up to an hour.
 - 2026-12-11 (this session's): **a write past its deadline is never said to be unwritten.** A
   write goes to Dagda first and waits for the mirror only once committed, so at the deadline it
   is in the records or may yet land: the API says `not_confirmed`, read before writing again,

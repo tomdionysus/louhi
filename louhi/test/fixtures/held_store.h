@@ -19,19 +19,30 @@
 namespace louhi::test {
 
 // A store whose writes are held until released, or failed: the Dagda store's
-// writes complete later than a read on this node could see them.
+// writes complete later than a read on this node could see them. Held and
+// failed both, a write is answered as failed and lands when released.
 class HeldStore final : public store::Store {
  public:
   bool hold = false;
   bool fail = false;
+  // How many writes are taken before `fail` begins.
+  size_t taken_first = 0;
   runtime::Error::Kind fail_kind = runtime::Error::Kind::timed_out;
   bool unready = false;
   bool ready() const override { return !unready && _inner.ready(); }
   std::optional<store::Bytes> get(const std::string& key) const override { return _inner.get(key); }
   std::vector<std::pair<std::string, store::Bytes>> list(const std::string& prefix) const override { return _inner.list(prefix); }
   void put(const std::string& key, store::Bytes value, store::Deadline deadline, store::Executor executor, store::Completion<store::Done> done) override {
+    if (fail && taken_first > 0) {
+      --taken_first;
+      return _inner.put(key, std::move(value), deadline, std::move(executor), std::move(done));
+    }
     if (fail) {
       boost::asio::post(executor, [done, kind = fail_kind] { done(runtime::Error{kind, "no answer"}); });
+      if (hold)
+        _held.push_back([this, key, value = std::move(value), deadline, executor]() mutable {
+          _inner.put(key, std::move(value), deadline, executor, [](runtime::Result<store::Done>) {});
+        });
       return;
     }
     if (!hold) return _inner.put(key, std::move(value), deadline, std::move(executor), std::move(done));

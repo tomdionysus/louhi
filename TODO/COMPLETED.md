@@ -4,6 +4,26 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A repeated run is whole, and an unconfirmed one keeps its place (2026-12-11)
+
+The gate, on node-e, on Dannan 0.14.2 and Dagda 0.8.2: with clang and
+`-fsigned-char`, 492 of 494 passed and 2 skipped (both want storage quotas); tidy and check
+clean. With g++, 491 passed, 2 skipped and one failed, the older test below, corrected after it;
+g++ was not run again here, the hosted run having it.
+
+- Two faults in `Api::run_task`, found by reading. A run answered 503 left its client token
+  behind, so its repeat got 200 with no tasks, for an hour, and nothing ran. And a task whose
+  write was not confirmed stopped counting against the quota and the node's capacity, so a second
+  was admitted beside it.
+- A repeat writes again, under their own ids, the tasks the records do not show, admits anew only
+  those that hold no place, and is answered by those writes. An unconfirmed task counts until it
+  is read back, or for an hour. A task is published once, however many writes of it land.
+- `not_written` is said only where nothing is made or may be: a run refused in part is
+  `not_confirmed`.
+- Red first: ten tests, all failing, each for its own reason. One older test expected the repeat
+  of a run still in flight to be answered at once; it now expects that answer when the records
+  have the tasks, its other assertions kept (Decisions).
+
 ## A write is answered by its deadline (2026-12-11)
 
 The gate, on node-c, on Dannan 0.14.2 and Dagda 0.8.2: release with g++, 483 passed and 1 skipped

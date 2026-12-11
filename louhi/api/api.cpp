@@ -427,8 +427,8 @@ store::Skipped Api::skipped() const {
 Api::Usage Api::usage(const std::string& project) const {
   std::map<std::string, model::Task> tasks;
   for (auto& [key, task] : store::read_tasks(_store, project, skipped())) tasks.emplace(key, std::move(task));
-  for (const auto& [key, task] : _pending_tasks)
-    if (task.project == project) tasks.emplace(key, task);
+  for (const auto& [key, pending] : _pending_tasks)
+    if (pending.task.project == project) tasks.emplace(key, pending.task);
   Usage out;
   for (const auto& [key, task] : tasks) {
     if (!model::holds_resources(task, status_on_its_node(task))) continue;
@@ -451,8 +451,8 @@ Api::Usage Api::node_usage() const {
   std::map<std::string, model::Task> tasks;
   for (auto& [key, task] : store::read_tasks(_store, "", skipped()))
     if (task.node == _self) tasks.emplace(key, std::move(task));
-  for (const auto& [key, task] : _pending_tasks)
-    if (task.node == _self) tasks.emplace(key, task);
+  for (const auto& [key, pending] : _pending_tasks)
+    if (pending.task.node == _self) tasks.emplace(key, pending.task);
   Usage out;
   for (const auto& [key, task] : tasks) {
     if (!model::holds_resources(task, status_on_its_node(task))) continue;
@@ -486,9 +486,53 @@ std::optional<model::TaskStatus> Api::status_on_its_node(const model::Task& task
   }
 }
 
-void Api::forget_tokens(uint64_t now) {
+void Api::forget(uint64_t now) {
   const uint64_t life = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(client_token_life).count());
-  for (auto it = _client_tokens.begin(); it != _client_tokens.end();) it = it->second.at_unix_ms + life <= now ? _client_tokens.erase(it) : std::next(it);
+  std::erase_if(_client_tokens, [&](const auto& entry) { return entry.second.at_unix_ms + life <= now; });
+  std::erase_if(_pending_tasks, [&](const auto& entry) {
+    const auto& [key, pending] = entry;
+    return pending.writing == 0 && (pending.at_unix_ms + life <= now || _store.get(key));
+  });
+}
+
+Api::Settled Api::settle(const std::string& key, const Response& response) {
+  dannan::contract::Lock lock(_admission);
+  const auto it = _pending_tasks.find(key);
+  // Another of its writes confirmed it.
+  if (it == _pending_tasks.end()) return {false, true};
+  auto& pending = it->second;
+  --pending.writing;
+  const bool confirmed = response.status == 200;
+  if (!confirmed && response.body.at("error") != "not_written") pending.may_land = true;
+  if (!confirmed && (pending.writing > 0 || pending.may_land)) return {false, true};
+  _pending_tasks.erase(it);
+  return {confirmed, confirmed};
+}
+
+std::optional<Response> Api::refusal(const std::string& project, const model::TaskDefinition& definition, uint32_t count) const {
+  model::Quota quota_probe;
+  quota_probe.project = project;
+  const auto quota_bytes = _store.get(model::key(quota_probe));
+  if (!quota_bytes) return error_response(409, "quota", "the project has no quota, so it may run nothing");
+  const auto quota = model::decode_quota(*quota_bytes);
+  const Usage used = usage(project);
+  const auto over = [&](uint64_t now_used, uint64_t each, uint32_t limit) { return now_used + each * count > limit; };
+  if (over(used.tasks, 1, quota.max_tasks)) return error_response(409, "quota", "this would pass the project's max_tasks");
+  if (over(used.cpu_millis, definition.cpu_millis, quota.max_cpu_millis)) return error_response(409, "quota", "this would pass the project's max_cpu_millis");
+  if (over(used.memory_mib, definition.memory_mib, quota.max_memory_mib)) return error_response(409, "quota", "this would pass the project's max_memory_mib");
+
+  // This node's room, from its own last report of what it has.
+  model::NodeStatus self_probe;
+  self_probe.node = _self;
+  const auto report_bytes = _store.get(model::key(self_probe));
+  if (!report_bytes) return error_response(503, "capacity_unknown", "this node has not yet reported what it can hold");
+  const auto report = model::decode_node_status(*report_bytes);
+  const Usage here = node_usage();
+  if (over(here.cpu_millis, definition.cpu_millis, report.total.cpu_millis))
+    return error_response(409, "capacity", "this node lacks the CPU for this beside what it already holds");
+  if (over(here.memory_mib, definition.memory_mib, report.total.memory_mib))
+    return error_response(409, "capacity", "this node lacks the memory for this beside what it already holds");
+  return std::nullopt;
 }
 
 void Api::run_task(const Grant& grant, const Path& path, const Request& request, Done done) {
@@ -497,103 +541,89 @@ void Api::run_task(const Grant& grant, const Path& path, const Request& request,
   probe.name = path.project;
   if (!_store.get(model::key(probe))) return answer(done, not_found("the project"));
 
-  std::vector<model::Task> made;
-  {
-    dannan::contract::Lock lock(_admission);
-    const uint64_t now = _wall.unix_ms();
-    forget_tokens(now);
-    const auto token_key = std::make_pair(path.project, body.client_token);
-    if (!body.client_token.empty()) {
-      if (const auto it = _client_tokens.find(token_key); it != _client_tokens.end()) {
-        json::array tasks;
-        for (const auto& id : it->second.tasks) {
-          model::Task t;
-          t.id = id;
-          t.project = path.project;
-          const std::string key = model::key(t);
-          if (const auto pending = _pending_tasks.find(key); pending != _pending_tasks.end())
-            tasks.push_back(to_json(pending->second));
-          else if (const auto stored = store::read_task(_store, path.project, id))
-            tasks.push_back(to_json(*stored));
-        }
-        return answer(done, {200, json::object{{"tasks", std::move(tasks)}}});
-      }
-    }
-
-    const uint32_t revision = body.revision.value_or(highest_revision(path.project, body.family));
-    const auto definition_bytes = revision == 0 ? std::nullopt : _store.get(model::task_definition_key(path.project, body.family, revision));
-    if (!definition_bytes) return answer(done, not_found("the revision"));
-    const auto definition = model::decode_task_definition(*definition_bytes);
-
-    model::Quota quota_probe;
-    quota_probe.project = path.project;
-    const auto quota_bytes = _store.get(model::key(quota_probe));
-    if (!quota_bytes) return answer(done, error_response(409, "quota", "the project has no quota, so it may run nothing"));
-    const auto quota = model::decode_quota(*quota_bytes);
-    const Usage used = usage(path.project);
-    const auto over = [&](uint64_t now_used, uint64_t each, uint32_t limit) { return now_used + each * body.count > limit; };
-    if (over(used.tasks, 1, quota.max_tasks)) return answer(done, error_response(409, "quota", "this would pass the project's max_tasks"));
-    if (over(used.cpu_millis, definition.cpu_millis, quota.max_cpu_millis))
-      return answer(done, error_response(409, "quota", "this would pass the project's max_cpu_millis"));
-    if (over(used.memory_mib, definition.memory_mib, quota.max_memory_mib))
-      return answer(done, error_response(409, "quota", "this would pass the project's max_memory_mib"));
-
-    // This node's room, from its own last report of what it has.
-    model::NodeStatus self_probe;
-    self_probe.node = _self;
-    const auto report_bytes = _store.get(model::key(self_probe));
-    if (!report_bytes) return answer(done, error_response(503, "capacity_unknown", "this node has not yet reported what it can hold"));
-    const auto report = model::decode_node_status(*report_bytes);
-    const Usage here = node_usage();
-    if (here.cpu_millis + uint64_t{definition.cpu_millis} * body.count > report.total.cpu_millis)
-      return answer(done, error_response(409, "capacity", "this node lacks the CPU for this beside what it already holds"));
-    if (here.memory_mib + uint64_t{definition.memory_mib} * body.count > report.total.memory_mib)
-      return answer(done, error_response(409, "capacity", "this node lacks the memory for this beside what it already holds"));
-
-    std::vector<model::TaskId> ids;
-    for (uint32_t i = 0; i < body.count; ++i) {
-      model::Task task;
-      task.id = model::TaskId::random();
-      task.project = path.project;
-      task.family = definition.family;
-      task.revision = definition.revision;
-      task.desired = model::DesiredState::running;
-      // On this node until placement across nodes (step 6).
-      task.node = _self;
-      task.placement_epoch = 1;
-      task.started_by = grant.subject().substr(0, model::max_principal);
-      task.created_unix_ms = now;
-      task.validate();
-      _pending_tasks[model::key(task)] = task;
-      ids.push_back(task.id);
-      made.push_back(std::move(task));
-    }
-    if (!body.client_token.empty()) _client_tokens[token_key] = {std::move(ids), now};
-  }
-
   // One answer when every write has completed; any that failed fails it.
   struct Gather {
     size_t left = 0;
+    // Whether any task is, or may be, in the records.
+    bool some = false;
     std::optional<Response> failed;
     json::array tasks;
     Done done;
   };
   auto gather = std::make_shared<Gather>();
-  gather->left = made.size();
-  gather->done = std::move(done);
-  for (const auto& task : made) {
-    const std::string key = model::key(task);
-    gather->tasks.push_back(to_json(task));
-    write(key, model::encode(task), {200, json::value()}, [this, key, task, gather](Response response) {
-      {
-        dannan::contract::Lock lock(_admission);
-        _pending_tasks.erase(key);
+  std::vector<model::Task> writes;
+  {
+    dannan::contract::Lock lock(_admission);
+    const uint64_t now = _wall.unix_ms();
+    forget(now);
+    const auto token_key = std::make_pair(path.project, body.client_token);
+    const auto remembered = body.client_token.empty() ? _client_tokens.end() : _client_tokens.find(token_key);
+    if (remembered != _client_tokens.end()) {
+      // What is missing is written again under its own id, admitted anew only
+      // where the task no longer holds its place.
+      uint32_t unheld = 0;
+      for (const auto& task : remembered->second.tasks) {
+        if (const auto stored = store::read_task(_store, path.project, task.id)) {
+          gather->some = true;
+          gather->tasks.push_back(to_json(*stored));
+          continue;
+        }
+        if (!_pending_tasks.contains(model::key(task))) ++unheld;
+        gather->tasks.push_back(to_json(task));
+        writes.push_back(task);
       }
-      if (response.status == 200 && _events) _events->task_run(task);
+      if (writes.empty()) return answer(done, {200, json::object{{"tasks", std::move(gather->tasks)}}});
+      if (unheld > 0) {
+        const auto definition_bytes = _store.get(model::task_definition_key(path.project, writes[0].family, writes[0].revision));
+        if (!definition_bytes) return answer(done, not_found("the revision"));
+        if (auto refused = refusal(path.project, model::decode_task_definition(*definition_bytes), unheld)) return answer(done, std::move(*refused));
+      }
+    } else {
+      const uint32_t revision = body.revision.value_or(highest_revision(path.project, body.family));
+      const auto definition_bytes = revision == 0 ? std::nullopt : _store.get(model::task_definition_key(path.project, body.family, revision));
+      if (!definition_bytes) return answer(done, not_found("the revision"));
+      const auto definition = model::decode_task_definition(*definition_bytes);
+      if (auto refused = refusal(path.project, definition, body.count)) return answer(done, std::move(*refused));
+      for (uint32_t i = 0; i < body.count; ++i) {
+        model::Task task;
+        task.id = model::TaskId::random();
+        task.project = path.project;
+        task.family = definition.family;
+        task.revision = definition.revision;
+        task.desired = model::DesiredState::running;
+        // On this node until placement across nodes (step 6).
+        task.node = _self;
+        task.placement_epoch = 1;
+        task.started_by = grant.subject().substr(0, model::max_principal);
+        task.created_unix_ms = now;
+        task.validate();
+        gather->tasks.push_back(to_json(task));
+        writes.push_back(std::move(task));
+      }
+      if (!body.client_token.empty()) _client_tokens[token_key] = {writes, now};
+    }
+    for (const auto& task : writes) {
+      auto& pending = _pending_tasks[model::key(task)];
+      pending.task = task;
+      pending.at_unix_ms = now;
+      ++pending.writing;
+    }
+  }
+
+  gather->left = writes.size();
+  gather->done = std::move(done);
+  for (const auto& task : writes) {
+    const std::string key = model::key(task);
+    write(key, model::encode(task), {200, json::value()}, [this, key, task, gather](Response response) {
+      const Settled settled = settle(key, response);
+      if (settled.confirmed && _events) _events->task_run(task);
+      if (settled.may_be_there) gather->some = true;
       if (response.status != 200 && !gather->failed) gather->failed = std::move(response);
       if (--gather->left > 0) return;
-      if (gather->failed) return gather->done(std::move(*gather->failed));
-      gather->done({200, json::object{{"tasks", std::move(gather->tasks)}}});
+      if (!gather->failed) return gather->done({200, json::object{{"tasks", std::move(gather->tasks)}}});
+      // "not_written" says nothing was made: not said where some is or may be.
+      if (gather->some) return gather->done(error_response(503, "not_confirmed", "some or all of the tasks may be made: read before running again"));
+      gather->done(std::move(*gather->failed));
     });
   }
 }

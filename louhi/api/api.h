@@ -49,6 +49,12 @@
 // not yet shown, so this node never over-admits; two nodes deciding at once
 // can, and the design bounds that (Projects and quotas).
 //
+// A RunTask repeated with its client token, to this node, writes again under
+// the same ids the tasks the store does not show, and is answered by those
+// writes: one set of tasks however often it is asked. Writing one again is
+// safe because a task's record is written by RunTask alone and never removed;
+// if either changes, a repeat must first know that the task never landed.
+//
 // A task is also admitted against this node's capacity: refused (409,
 // "capacity") when it would not fit beside what every task placed here holds,
 // of any project, and refused (503) until the node has reported what it has.
@@ -85,7 +91,8 @@ class Api {
  public:
   // The most a list answers at once.
   static constexpr size_t max_list = 100;
-  // How long a RunTask client token is remembered.
+  // How long a RunTask client token is remembered, and how long a task whose
+  // write was never confirmed holds its place: within it a repeat may make it.
   static constexpr std::chrono::hours client_token_life{1};
 
   // How long registering a definition waits on the registries to resolve its
@@ -153,7 +160,19 @@ class Api {
   std::function<void(const std::string&, const std::string&)> skipped() const;
   // The task's status as the node it is placed on last reported it.
   std::optional<model::TaskStatus> status_on_its_node(const model::Task& task) const;
-  void forget_tokens(uint64_t now) DANNAN_REQUIRES(_admission);
+  // Why `count` more tasks of the definition may not run here, if they may
+  // not: the project's quota or this node's capacity.
+  std::optional<Response> refusal(const std::string& project, const model::TaskDefinition& definition, uint32_t count) const DANNAN_REQUIRES(_admission);
+  // Lets go of what has had its time, or is in the store.
+  void forget(uint64_t now) DANNAN_REQUIRES(_admission);
+  // What one write's answer leaves of a pending task.
+  struct Settled {
+    // This answer is the one that confirmed it.
+    bool confirmed = false;
+    // It is in the records, or another of its writes may put it there.
+    bool may_be_there = false;
+  };
+  Settled settle(const std::string& key, const Response& response);
 
   store::Store& _store;
   const dannan::contract::WallClock& _wall;
@@ -167,11 +186,18 @@ class Api {
   const boost::json::value _openapi;
 
   mutable dannan::contract::Mutex _admission;
-  // What this node admitted whose write has not completed, by key.
-  std::map<std::string, model::Task> _pending_tasks DANNAN_GUARDED_BY(_admission);
+  // What this node admitted that is not confirmed as written, by key: its
+  // writes in flight, and whether one passed its deadline and so may yet land.
+  struct Pending {
+    model::Task task;
+    uint32_t writing = 0;
+    bool may_land = false;
+    uint64_t at_unix_ms = 0;
+  };
+  std::map<std::string, Pending> _pending_tasks DANNAN_GUARDED_BY(_admission);
   std::map<std::string, uint32_t> _pending_revisions DANNAN_GUARDED_BY(_admission);
   struct Remembered {
-    std::vector<model::TaskId> tasks;
+    std::vector<model::Task> tasks;
     uint64_t at_unix_ms = 0;
   };
   // By project and client token.

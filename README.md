@@ -429,6 +429,10 @@ without a node. `/v1/status` is the node as it sees itself: its id, version, rea
 and its store's, and for `louhi:admin` its task count and full report. Errors are
 `{"error": code, "message": text}`.
 
+A write is answered by its deadline. 503 `not_written` means the records refused it and
+nothing was made. 503 `not_confirmed` means it was not confirmed in time: it may be in the
+records already or may still land after the answer, so read before writing again.
+
 RunTask admits tasks against the project's quota (409, `quota`) and against the node's
 capacity, its CPU and memory less what the tasks placed on it hold, of every project (409,
 `capacity`; 503, `capacity_unknown`, until the node has reported what it has). A refusal

@@ -26,6 +26,7 @@ add_executable(louhi_tests
   model_records_test.cpp
   net_firewall_test.cpp
   net_host_test.cpp
+  node_reporter_test.cpp
   node_status_test.cpp
   runtime_docker_api_test.cpp
   runtime_docker_driver_test.cpp

@@ -33,6 +33,7 @@
 #include "louhi/runtime/labels.h"
 #include "louhi/store/memory_store.h"
 #include "louhi/test/fixtures/fake_driver.h"
+#include "louhi/test/fixtures/held_store.h"
 #include "louhi/test/fixtures/records.h"
 #include "louhi/version.h"
 
@@ -44,49 +45,13 @@ namespace {
 
 dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(dannan::status::null_sink(), "test"); }
 
-// A store whose writes are held until released, or failed: the Dagda store's
-// writes complete later than a read on this node could see them.
-class HeldStore final : public store::Store {
- public:
-  bool hold = false;
-  bool fail = false;
-  bool unready = false;
-  bool ready() const override { return !unready && _inner.ready(); }
-  std::optional<store::Bytes> get(const std::string& key) const override { return _inner.get(key); }
-  std::vector<std::pair<std::string, store::Bytes>> list(const std::string& prefix) const override { return _inner.list(prefix); }
-  void put(const std::string& key, store::Bytes value, store::Deadline deadline, store::Executor executor, store::Completion<store::Done> done) override {
-    if (fail) {
-      asio::post(executor, [done] { done(runtime::Error{runtime::Error::Kind::timed_out, "no answer"}); });
-      return;
-    }
-    if (!hold) return _inner.put(key, std::move(value), deadline, std::move(executor), std::move(done));
-    _held.push_back([this, key, value = std::move(value), deadline, executor, done]() mutable { _inner.put(key, std::move(value), deadline, executor, done); });
-  }
-  void erase(const std::string& key, store::Deadline deadline, store::Executor executor, store::Completion<store::Done> done) override {
-    _inner.erase(key, deadline, std::move(executor), std::move(done));
-  }
-  uint64_t watch(const std::string& prefix, store::Executor executor, std::function<void()> changed) override {
-    return _inner.watch(prefix, std::move(executor), std::move(changed));
-  }
-  void unwatch(uint64_t id) override { _inner.unwatch(id); }
-  void release() {
-    auto held = std::move(_held);
-    _held.clear();
-    for (auto& f : held) f();
-  }
-
- private:
-  store::MemoryStore _inner;
-  std::vector<std::function<void()>> _held;
-};
-
 api::Grant grant_of(std::vector<std::string> scopes, std::string subject = "alice") { return api::Grant(std::move(subject), scopes, 0); }
 
 const std::string alpine_digest = "sha256:" + std::string(64, 'b');
 
 struct ApiTest : ::testing::Test {
   asio::io_context io;
-  HeldStore store;
+  test::HeldStore store;
   dannan::test::SteppedWall wall{1'800'000'000'000};
   model::NodeId self = test::node_id(0x5e);
   test::FakeDriver images;

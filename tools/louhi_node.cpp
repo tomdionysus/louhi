@@ -12,21 +12,23 @@
 //
 //   {"event":"listening","id":"...","port":N}
 //   {"event":"api","http":N,"https":N}                 when the API is served
-//   {"event":"status","ready":true,"tasks":N,"passes":N,"conditions":N}   every --status-ms
+//   {"event":"node.status","id":"...","health":"...","peers":N,"ready":true,"tasks":N,"passes":N,"conditions":N}
+//                                                      every --node-status-ms, when given
 //   {"event":"stopped"}
 //
-// It runs for --seconds (0: until SIGTERM or SIGINT). Stopping it leaves the
-// tasks running; a node started again adopts them.
+// It is run by Dannan's node program (dannan/supervise/node_program.h), which
+// reads the settings, owns the Dannan node, and stops it on SIGTERM or SIGINT
+// or after --node-seconds; a second signal stops it at once. Stopping it
+// leaves the tasks running; a node started again adopts them.
 //
 // Every setting is also a key in a YAML file (--config PATH, $LOUHI_CONFIG,
 // or <sysconfdir>/louhi/config.yaml when it exists: /etc/louhi for the
 // package, /usr/local/etc/louhi for a source install), in secrets.yaml beside
-// it, or a LOUHI_* variable, the flags winning (reader() below lists them).
+// it, or a LOUHI_* variable, the flags winning (--help lists them).
 //
-//   louhi-node --key FILE --state DIR [--port N] [--listen ADDR]
-//              [--advertise HOST] [--bootstrap HOST:PORT]... [--name NAME]
-//              [--domain NAME] [--heartbeat-ms N] [--status-ms N]
-//              [--seconds N] [--log-level LEVEL] [--log-format text|json]
+//   louhi-node --cluster-key FILE --cluster-state DIR [--cluster-...]...
+//              [--node-status-ms N] [--node-seconds N] [--node-drain-ms N]
+//              [--node-io-threads N] [--log-level LEVEL] [--log-format text|json]
 //              [--docker-socket PATH] [--allow-unenforced-memory]
 //              [--allow-without-user-namespaces] [--allow-unbounded-storage]
 //              [--registry DOMAIN]... [--registry-credential DOMAIN=USER:PASSWORD]...
@@ -34,8 +36,8 @@
 //              [--lugh-issuer URL]... [--lugh-ca FILE]
 //              [--lir [--lir-tls [--lir-tls-trust FILE]]
 //               [--lir-client-id ID (--lir-client-key DER --lir-client-kid KID | --lir-client-secret S)]]
-//   louhi-node --version
-//   louhi-node --key FILE --state DIR --retire NODE_ID...
+//   louhi-node --version | --help
+//   louhi-node --cluster-key FILE --cluster-state DIR --retire NODE_ID...
 //
 // --retire is an operator's word that a node has left the cluster for good
 // (the maintainer, 2026-11-17, as lir-node has it): Dannan takes it out of this node's
@@ -68,14 +70,12 @@
 // recognise. Tasks run through the API are placed on the node that took them
 // (step 6 places across nodes).
 
-#include <signal.h>
-
-#include <atomic>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <future>
 #include <iostream>
@@ -90,18 +90,18 @@
 #include <vector>
 
 #include "dannan/config/config.h"
-#include "dannan/config/node_settings.h"
+#include "dannan/json/json.h"
 #include "dannan/node.h"
+#include "dannan/supervise/node_program.h"
 #include "louhi/agent/agent.h"
 #include "louhi/agent/store_bindings.h"
 #include "louhi/api/api.h"
 #include "louhi/api/auth.h"
 #include "louhi/api/http.h"
 #include "louhi/events/events.h"
-#include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
 #include "louhi/model/names.h"
-#include "louhi/node/status.h"
+#include "louhi/node/reporter.h"
 #include "louhi/runtime/docker/docker_driver.h"
 #include "louhi/runtime/host_files.h"
 #include "louhi/runtime/registries.h"
@@ -126,24 +126,11 @@ namespace {
 using namespace std::chrono_literals;
 namespace asio = boost::asio;
 
-std::atomic<bool> stopping{false};
-std::mutex output;
-
-void say(const std::string& line) {
-  std::lock_guard lock(output);
-  std::cout << line << std::endl;
-}
-
+// Louhi's own settings, as read. The cluster's, the log's and the node's are
+// Dannan's, read by its node program.
 struct Options {
-  // What the layers gave, and the node's own settings from them (Dannan's
-  // shared cluster.* settings, dannan/config/node_settings.h).
-  dannan::config::Settings settings;
-  dannan::NodeConfig node;
-  std::chrono::milliseconds status{10000};
-  int seconds = 0;
-  dannan::status::LogLevel log_level = dannan::status::LogLevel::info;
-  dannan::status::LogFormat log_format = dannan::status::LogFormat::text;
-  bool version = false;
+  std::filesystem::path state;
+  dannan::identity::ClusterKey key;
   std::vector<dannan::identity::NodeId> retire;
   std::string docker_socket = "/var/run/docker.sock";
   bool allow_unenforced_memory = false;
@@ -179,27 +166,16 @@ dannan::net::Endpoint endpoint(const std::string& text) {
   return {text.substr(0, colon), static_cast<uint16_t>(std::stoi(text.substr(colon + 1)))};
 }
 
-// Every setting, its flag, and its variable (LOUHI_ and the key in
-// capitals), read through the stack's one reader (dannan/config/config.h).
-// The node's own (cluster.key, cluster.state, cluster.listen.port and the
-// rest) are Dannan's shared ones.
-dannan::config::Reader reader() {
+// Louhi's settings, each with its flag and its variable (LOUHI_ and the key in
+// capitals), beside those Dannan's node program reads.
+void add_settings(dannan::config::Reader& out) {
   using Kind = dannan::config::Setting::Kind;
-  dannan::config::Reader out;
-  out.config_variable = "LOUHI_CONFIG";
-  out.default_path = LOUHI_DEFAULT_CONFIG;
   const auto add = [&](std::string key, Kind kind, std::string flag, std::string what) {
     std::string variable = "LOUHI_";
     for (const char c : key) variable += c == '.' ? '_' : static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     out.settings.push_back({std::move(key), kind, std::move(flag), std::move(variable), std::move(what)});
   };
-  add("command.version", Kind::toggle, "--version", "print the version and stop");
   add("command.retire", Kind::list, "--retire", "a node id to take out of the agreed roster, with this node stopped; then stop");
-  dannan::config::add_node_settings(out, "LOUHI");
-  add("timing.status_ms", Kind::value, "--status-ms", "milliseconds");
-  add("timing.seconds", Kind::value, "--seconds", "seconds to run, 0 until stopped");
-  add("log.level", Kind::value, "--log-level", "a log level");
-  add("log.format", Kind::value, "--log-format", "text or json");
   add("runtime.docker_socket", Kind::value, "--docker-socket", "the Docker Engine's local socket");
   add("runtime.allow_unenforced_memory", Kind::toggle, "--allow-unenforced-memory", "launch tasks even where the runtime cannot enforce memory limits");
   add("runtime.allow_without_user_namespaces", Kind::toggle, "--allow-without-user-namespaces",
@@ -234,21 +210,12 @@ dannan::config::Reader reader() {
   add("lir.client_key", Kind::value, "--lir-client-key", "the client's signing key, PKCS#8 DER (private_key_jwt)");
   add("lir.client_kid", Kind::value, "--lir-client-kid", "the signing key's kid, as registered in Lugh");
   add("lir.client_secret", Kind::value, "--lir-client-secret", "the client's secret (client_secret_basic); keep it in secrets.yaml");
-  return out;
 }
 
-Options parse(int argc, char** argv) {
+// Throws for a setting that cannot be used. `node` is what Dannan read, to
+// which Louhi's rules are applied.
+Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node) {
   Options out;
-  out.settings = reader().read(std::vector<std::string>(argv + 1, argv + argc));
-  const auto& settings = out.settings;
-  if (!settings.positional.empty()) throw std::runtime_error("unexpected argument " + settings.positional.front());
-  for (const auto& warning : settings.warnings) std::cerr << "louhi-node: " << warning << "\n";
-  out.version = settings.toggle("command.version").value_or(false);
-  if (out.version) return out;
-  const auto ms = [&](const std::string& key, std::chrono::milliseconds otherwise) {
-    const auto value = settings.number(key, 1, 86400000);
-    return value ? std::chrono::milliseconds(*value) : otherwise;
-  };
   for (const auto& text : settings.list("command.retire")) {
     const auto id = dannan::identity::NodeId::parse(text);
     if (!id) throw settings.refuse("command.retire", "a node id, 32 hex digits");
@@ -256,11 +223,11 @@ Options parse(int argc, char** argv) {
   }
   // Louhi's own rule: a state and a cluster key, always.
   if (!settings.find("cluster.state") || !settings.find("cluster.key")) throw std::runtime_error("--cluster-key and --cluster-state are required");
-  out.node = dannan::config::node_config(settings);
-  out.status = ms("timing.status_ms", out.status);
-  out.seconds = static_cast<int>(settings.number("timing.seconds", 0, 31536000).value_or(0));
-  if (const auto level = settings.text("log.level")) out.log_level = dannan::status::parse_log_level(*level);
-  if (const auto format = settings.choice("log.format", {"text", "json"})) out.log_format = dannan::status::parse_log_format(*format);
+  out.state = node.state_path;
+  out.key = node.key;
+  node.version = std::string("louhi-node ") + louhi::kVersion;
+  // A sample a heartbeat, unless the operator said otherwise.
+  if (!settings.find("cluster.telemetry_ms")) node.telemetry_interval = node.heartbeat;
   out.docker_socket = settings.path_of("runtime.docker_socket").value_or(out.docker_socket);
   out.allow_unenforced_memory = settings.toggle("runtime.allow_unenforced_memory").value_or(false);
   out.allow_without_user_namespaces = settings.toggle("runtime.allow_without_user_namespaces").value_or(false);
@@ -284,7 +251,7 @@ Options parse(int argc, char** argv) {
   out.store_dagda = false;
 #endif
   // Dagda seals its ledgers under the node-local key, from Dannan's custody.
-  if (out.store_dagda && !out.node.custody)
+  if (out.store_dagda && !node.custody)
     throw std::runtime_error(
         "the records are kept in Dagda, which needs Dannan's key custody: set cluster.custody.*, or --store-memory for a node "
         "that keeps them in memory");
@@ -336,49 +303,16 @@ Options parse(int argc, char** argv) {
   return std::string(std::istreambuf_iterator<char>(in), {});
 }
 
-uint64_t unix_ms() {
-  return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
-}
-
-// What the runtime says of itself now, waiting at most `deadline` and a
-// margin: the driver completes by its deadline, so the margin is never spent.
-louhi::node::Facts observe(louhi::runtime::Driver& driver, asio::io_context& io, const Options& options, louhi::model::NodeId self, bool store_whole) {
-  auto got = std::make_shared<std::promise<louhi::runtime::Result<louhi::runtime::RuntimeInfo>>>();
-  auto future = got->get_future();
-  const louhi::runtime::Deadline deadline(10'000);
-  driver.describe(deadline, io.get_executor(), [got](louhi::runtime::Result<louhi::runtime::RuntimeInfo> r) { got->set_value(std::move(r)); });
-  louhi::node::Facts facts;
-  facts.self = self;
-  facts.allow_unenforced_memory = options.allow_unenforced_memory;
-  facts.allow_without_user_namespaces = options.allow_without_user_namespaces;
-  facts.allow_unbounded_storage = options.allow_unbounded_storage;
-  facts.store_whole = store_whole;
-  facts.offer_cpu_millis = options.offer_cpu_millis;
-  facts.offer_memory_mib = options.offer_memory_mib;
-  if (future.wait_for(deadline + 5s) != std::future_status::ready) {
-    facts.runtime_error = "no answer within the deadline";
-    return facts;
-  }
-  auto r = future.get();
-  if (r.ok())
-    facts.runtime = r.value();
-  else
-    facts.runtime_error = r.error().message;
-  return facts;
-}
-
 // --retire: opens the node's state without starting it, retires each node,
 // and stops. 0 when every retire ran; 1 if the state could not be opened
 // (the node is running) or a node could not be retired (this node itself).
-int retire(const Options& options) {
+int retire(const Options& options, const dannan::NodeConfig& config) {
   try {
     asio::io_context io;
-    dannan::NodeConfig config = options.node;
-    config.log = dannan::status::console_sink(options.log_format, options.log_level);
     dannan::Node node(io, config);
     for (const auto& id : options.retire) {
       const bool retired = node.context().nodes().retire(id);
-      say("{\"event\":\"retire\",\"id\":\"" + dannan::identity::to_string(id) + "\",\"retired\":" + (retired ? "true" : "false") + "}");
+      std::cout << "{\"event\":\"retire\",\"id\":\"" + dannan::identity::to_string(id) + "\",\"retired\":" + (retired ? "true" : "false") + "}" << std::endl;
     }
     return 0;
   } catch (const std::exception& error) {
@@ -387,293 +321,392 @@ int retire(const Options& options) {
   }
 }
 
-}  // namespace
+#ifdef LOUHI_WITH_DAGDA
+using Dagda = dagda::Node;
+#else
+struct Dagda;
+#endif
 
-int main(int argc, char** argv) {
-  Options options;
-  try {
-    options = parse(argc, argv);
-  } catch (const std::exception& error) {
-    std::cerr << "louhi-node: " << error.what() << "\n";
-    return 2;
-  }
-  if (options.version) {
-    std::cout << louhi::kVersion << "\n";
-    return 0;
-  }
-  if (!options.retire.empty()) return retire(options);
-  signal(SIGPIPE, SIG_IGN);
-  signal(SIGTERM, [](int) { stopping = true; });
-  signal(SIGINT, [](int) { stopping = true; });
+// Louhi's io context and its threads. They are Louhi's own, not the node
+// program's: the Api's and the Dagda space's completions name their object, so
+// those objects stand until the threads that run them have ended, and the
+// program says nothing of when its own end. The context outlives Dagda's node,
+// whose workers hold the last completions, and with them strands of this
+// context, until it goes (a crash on an early stop, 2026-12-11).
+class Io {
+ public:
+  Io() : _work(asio::make_work_guard(_context)) {}
+  ~Io() { end(); }
+  Io(const Io&) = delete;
+  Io& operator=(const Io&) = delete;
 
-  asio::io_context io;
-  auto work = asio::make_work_guard(io);
-  std::vector<std::thread> threads;
-  for (int i = 0; i < 4; ++i) threads.emplace_back([&] { io.run(); });
-
-  int status = 0;
-  try {
-    dannan::NodeConfig config = options.node;
-    config.dead_after = config.heartbeat * 6;
-    config.telemetry_interval = config.heartbeat;
-    config.version = std::string("louhi-node ") + louhi::kVersion;
-    config.log = dannan::status::console_sink(options.log_format, options.log_level);
-    // Held so it can be destroyed before the io threads end: its client's
-    // stop waits on its own strand, so a Node destroyed after io.stop() never
-    // returns (seen on a Pi, 2026-11-16).
-    std::optional<dannan::Node> node_holder;
-    node_holder.emplace(io, config);
-    dannan::Node& node = *node_holder;
-    auto& context = node.context();
-    const louhi::model::NodeId self = context.identity().id();
-
-    // A timer on the io context, for the store, the agent and the service token.
-    const auto after = [&io](std::chrono::milliseconds delay, std::function<void()> fn) {
-      auto timer = std::make_shared<asio::steady_timer>(io, delay);
+  asio::io_context& context() { return _context; }
+  asio::io_context::executor_type executor() { return _context.get_executor(); }
+  // A timer, for the store, the agent, the reporter and the service token.
+  std::function<void(std::chrono::milliseconds, std::function<void()>)> after() {
+    return [this](std::chrono::milliseconds delay, std::function<void()> fn) {
+      auto timer = std::make_shared<asio::steady_timer>(_context, delay);
       timer->async_wait([timer, fn = std::move(fn)](const boost::system::error_code& failed) {
         if (!failed) fn();
       });
     };
+  }
+  void start(int threads) {
+    for (int i = 0; i < threads; ++i) _threads.emplace_back([this] { _context.run(); });
+  }
+  // Joins the threads; what is still queued is destroyed unrun with the
+  // context. Not on one of them.
+  void end() {
+    _work.reset();
+    _context.stop();
+    for (auto& thread : _threads) thread.join();
+    _threads.clear();
+  }
 
-    // The records: on Dagda's register map, when asked for (and built with
-    // Dagda), else in memory, held only since this node started.
-    std::optional<louhi::store::MemoryStore> memory_store;
-#ifdef LOUHI_WITH_DAGDA
-    std::optional<dagda::Node> dagda_holder;
-    std::unique_ptr<louhi::store::DagdaSpace> records_space;
-    std::shared_ptr<louhi::store::DagdaStore> dagda_store;
-#endif
-    louhi::store::Store* store_in_use = nullptr;
-    if (options.store_dagda) {
-#ifdef LOUHI_WITH_DAGDA
-      dagda::NodeOptions dagda_options;
-      dagda_options.state = config.state_path / "dagda";
-      dagda_options.domain = louhi::store::louhi_domain();
-      dagda_options.key = louhi::store::louhi_storage_key(config.key);
-      // Louhi writes no objects yet, so no DATA backend: a node with none
-      // serves register spaces (Dagda 0.5.0, proven 2026-11-24).
-      dagda_holder.emplace(context, std::move(dagda_options));
-      records_space = louhi::store::DagdaSpace::open(dagda_holder->context(), std::chrono::milliseconds(30'000));
-      louhi::store::DagdaStore::Options store_options;
-      store_options.after = after;
-      dagda_store = std::make_shared<louhi::store::DagdaStore>(*records_space, io.get_executor(), context.logger("louhi.store"), store_options);
-      store_in_use = dagda_store.get();
-#endif
-    } else {
-      memory_store.emplace(louhi::store::MemoryStore::Whole::never);
-      store_in_use = &*memory_store;
-    }
-    louhi::store::Store& store = *store_in_use;
-    louhi::agent::StoreDesired desired(store, self, context.logger("louhi.desired"));
-    louhi::agent::StoreReports reports(store, io.get_executor(), context.logger("louhi.reports"));
-    louhi::runtime::LinuxHostFiles host_files;
-    louhi::runtime::docker::DockerDriver driver(
-        std::make_shared<louhi::runtime::docker::LocalHttp>(io.get_executor(), options.docker_socket), dannan::contract::steady_time_source(),
-        louhi::runtime::Registries(options.registries, options.registry_credentials), {options.host_directories, options.output_directory, &host_files});
+ private:
+  asio::io_context _context;
+  asio::executor_work_guard<asio::io_context::executor_type> _work;
+  std::vector<std::thread> _threads;
+};
 
-    // Events on Lir, when asked for: the agent's reports and the node's status
-    // are published as well as stored.
-#ifdef LOUHI_WITH_LUGH
-    // The token's own HTTPS to its issuer, outliving the token.
-    std::unique_ptr<lugh::client::HttpsClient> token_https;
-    std::shared_ptr<lugh::client::TokenSource> service_token;
-#endif
-#ifdef LOUHI_WITH_LIR
-    std::unique_ptr<louhi::events::LirPublisher> lir;
-#endif
-    std::unique_ptr<louhi::events::Events> events;
-    std::unique_ptr<louhi::events::EventReports> event_reports;
-    if (options.lir) {
-#ifdef LOUHI_WITH_LIR
-      louhi::events::LirConfig lir_config;
-      lir_config.nodes = &context.nodes();
-      if (options.lir_tls) {
-        lir::client::Tls tls;
-        tls.trust = options.lir_tls_trust;
-        lir_config.tls = std::move(tls);
-      }
-      lir_config.client_id = "louhi-" + dannan::identity::to_string(self);
-      if (!options.lir_client_id.empty()) {
-#ifdef LOUHI_WITH_LUGH
-        // Lugh's TokenSource: every trusted issuer, in order, failing over.
-        lugh::client::TokenSource::Settings token;
-        token.issuers = options.lugh_issuers;
-        token.identity.client_id = options.lir_client_id;
-        if (!options.lir_client_key.empty()) {
-          const std::string der = read_file(options.lir_client_key);
-          token.identity.method = lugh::client::ClientIdentity::Method::private_key_jwt;
-          token.identity.key = std::make_shared<const dannan::identity::SigningKey>(
-              dannan::identity::SigningKey::from_pkcs8(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(der.data()), der.size())));
-          token.identity.kid = options.lir_client_kid;
-        } else {
-          token.identity.method = lugh::client::ClientIdentity::Method::client_secret_basic;
-          token.identity.secret = std::make_shared<const dannan::identity::Secret>(
-              std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(options.lir_client_secret.data()), options.lir_client_secret.size()));
-        }
-        token_https = std::make_unique<lugh::client::HttpsClient>(io, options.lugh_ca);
-        service_token = lugh::client::TokenSource::make(*token_https, io.get_executor(), std::move(token), dannan::contract::steady_time_source(),
-                                                        dannan::contract::system_wall_clock());
-        lir_config.password = [service_token] { return service_token->current(); };
-#else
-        throw std::runtime_error("this build has no Lugh plugin, so it cannot get a token for Lir");
-#endif
-      }
-      lir = std::make_unique<louhi::events::LirPublisher>(io.get_executor(), std::move(lir_config), louhi::events::node_topic(self),
-                                                          dannan::contract::steady_time_source(), context.logger("louhi.lir"));
-      events = std::make_unique<louhi::events::Events>(*lir, self, dannan::contract::system_wall_clock());
-      event_reports = std::make_unique<louhi::events::EventReports>(reports, desired, *events);
-#else
-      throw std::runtime_error("this build has no Lir client, so it publishes no events");
-#endif
-    }
-    louhi::agent::Reports& agent_reports = event_reports ? static_cast<louhi::agent::Reports&>(*event_reports) : reports;
+// Everything Louhi runs on a started Dannan node, wired by hand. Made, started,
+// drained, stopped and freed in that order, on the main thread; freed only once
+// the threads of `io` have ended, since their handlers name what is here.
+class Hosted {
+ public:
+  Hosted(dannan::supervise::Program& program, const Options& options, Io& io, Dagda* dagda)
+      : _program(program),
+        _options(options),
+        _context(program.context()),
+        _self(_context.identity().id()),
+        _logger(_context.logger("louhi.node")),
+        _io(io),
+        _store(open_records(dagda)),
+        _desired(_store, _self, _context.logger("louhi.desired")),
+        _reports(_store, _io.executor(), _context.logger("louhi.reports")),
+        _driver(std::make_shared<louhi::runtime::docker::LocalHttp>(_io.executor(), options.docker_socket), dannan::contract::steady_time_source(),
+                louhi::runtime::Registries(options.registries, options.registry_credentials),
+                {options.host_directories, options.output_directory, &_host_files}) {
+    make_events();
+    const louhi::agent::Clock clock{&dannan::contract::steady_time_source(), &dannan::contract::system_wall_clock(), _io.after()};
 
     louhi::agent::Policy policy;
     policy.allow_unenforced_memory = options.allow_unenforced_memory;
     policy.allow_without_user_namespaces = options.allow_without_user_namespaces;
     policy.allow_unbounded_storage = options.allow_unbounded_storage;
     policy.retain_finished = options.retain_finished;
-    louhi::agent::Clock clock{&dannan::contract::steady_time_source(), &dannan::contract::system_wall_clock(), after};
-    auto agent = std::make_shared<louhi::agent::Agent>(driver, desired, agent_reports, self, clock, io.get_executor(), context.logger("louhi.agent"), policy);
+    louhi::agent::Reports& agent_reports = _event_reports ? static_cast<louhi::agent::Reports&>(*_event_reports) : _reports;
+    _agent = std::make_shared<louhi::agent::Agent>(_driver, _desired, agent_reports, _self, clock, _io.executor(), _context.logger("louhi.agent"), policy);
 
-    node.start();
-    for (const auto& revocation : dannan::config::node_revocations(options.settings)) context.identity().revoke(revocation);
-    context.nodes().advertise("louhi", {});
+    louhi::node::Facts fixed;
+    fixed.self = _self;
+    fixed.allow_unenforced_memory = options.allow_unenforced_memory;
+    fixed.allow_without_user_namespaces = options.allow_without_user_namespaces;
+    fixed.allow_unbounded_storage = options.allow_unbounded_storage;
+    fixed.offer_cpu_millis = options.offer_cpu_millis;
+    fixed.offer_memory_mib = options.offer_memory_mib;
+    louhi::node::StatusReporter::Publish publish;
+    if (_events) publish = [this](const louhi::model::NodeStatus& status) { _events->node_status(status); };
+    _reporter = std::make_shared<louhi::node::StatusReporter>(_driver, _desired, _store, std::move(fixed), clock, _io.executor(), _logger, std::move(publish));
+
+    _api.emplace(_store, dannan::contract::system_wall_clock(), _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000),
+                 _events.get());
+  }
+  Hosted(const Hosted&) = delete;
+  Hosted& operator=(const Hosted&) = delete;
+
+  // Throws when a listener cannot be opened; stop() is then still owed.
+  void start() {
+    _context.nodes().advertise("louhi", {});
 #ifdef LOUHI_WITH_LUGH
-    if (service_token) service_token->start();
+    if (_service_token) _service_token->start();
 #endif
 #ifdef LOUHI_WITH_LIR
-    if (lir) lir->start();
+    if (_lir) _lir->start();
 #endif
     // Desired state moving is a prompt to the agent, never the change itself.
-    const auto tasks_watch = store.watch(louhi::model::tasks_prefix(""), io.get_executor(), [agent] { agent->poke(); });
-    const auto stops_watch = store.watch(louhi::model::task_stops_prefix(""), io.get_executor(), [agent] { agent->poke(); });
-    const auto definitions_watch = store.watch("taskdef/", io.get_executor(), [agent] { agent->poke(); });
+    for (const auto& prefix : {louhi::model::tasks_prefix(""), louhi::model::task_stops_prefix(""), std::string("taskdef/")})
+      _watches.push_back(_store.watch(prefix, _io.executor(), [agent = _agent] { agent->poke(); }));
 #ifdef LOUHI_WITH_DAGDA
     // Loaded and caught up with the peers once the node is up; its watchers,
     // the agent's included, are prompted as it is.
-    if (dagda_store) dagda_store->start();
+    if (_dagda_store) _dagda_store->start();
 #endif
-    agent->start();
+    _agent->start();
+    dannan::json::object line;
+    line["event"] = "listening";
+    line["id"] = dannan::identity::to_string(_self);
+    line["port"] = _program.node().port();
+    _program.say(line);
+    serve();
+    _reporter->start();
+  }
 
-    say("{\"event\":\"listening\",\"id\":\"" + dannan::identity::to_string(self) + "\",\"port\":" + std::to_string(node.port()) + "}");
+  // Calls `done` when the agent's pass in flight has finished. Waits on nothing.
+  void drain(std::function<void()> done) { _agent->stop(std::move(done)); }
 
-    auto logger = context.logger("louhi.node");
+  // Adds Louhi's fields to a status line. Waits on nothing; thread-safe.
+  void describe(dannan::json::object& line) const {
+    const auto last = _reporter->last();
+    line["ready"] = last && last->ready;
+    line["tasks"] = last ? static_cast<uint64_t>(last->tasks) : 0;
+    line["passes"] = static_cast<uint64_t>(_agent->passes());
+    line["conditions"] = last ? static_cast<uint64_t>(last->conditions.size()) : 0;
+  }
 
-    // The API, when an issuer and a listener are given.
-    louhi::api::Api api(store, dannan::contract::system_wall_clock(), self, driver, io.get_executor(), context.logger("louhi.api"),
-                        louhi::store::Deadline(10'000), events.get());
+  // Before the Dannan node stops. Waits at most 10 s for Lir's client and as
+  // long as the server's stop says; not on an io thread.
+  void stop() {
+    _reporter->stop();
+    if (_server) _server->stop();
 #ifdef LOUHI_WITH_LUGH
-    std::unique_ptr<louhi::auth::LughPlugin> lugh;
-    std::unique_ptr<louhi::api::Authenticator> authenticator;
+    if (_lugh) _lugh->stop();
 #endif
-    std::unique_ptr<louhi::api::HttpServer> server;
-    if (options.api_http || options.api_https) {
-#ifdef LOUHI_WITH_LUGH
-      louhi::auth::LughConfig lugh_config;
-      lugh_config.issuers = options.lugh_issuers;
-      lugh_config.ca_path = options.lugh_ca;
-      lugh =
-          std::make_unique<louhi::auth::LughPlugin>(io, std::move(lugh_config), dannan::contract::steady_time_source(), dannan::contract::system_wall_clock());
-      lugh->start();
-      authenticator = std::make_unique<louhi::api::Authenticator>(lugh->verifier(), dannan::contract::system_wall_clock());
-      louhi::api::HttpConfig http;
-      if (options.api_http) http.plain = louhi::api::HttpListen{options.api_http->host, options.api_http->port};
-      if (options.api_https) {
-        louhi::api::HttpsListen https;
-        https.host = options.api_https->host;
-        https.port = options.api_https->port;
-        https.certificates.chain = options.api_tls_chain;
-        https.certificates.key = options.api_tls_key;
-        http.tls = std::move(https);
-      }
-      server = std::make_unique<louhi::api::HttpServer>(io, api, *authenticator, std::move(http), context.logger("louhi.http"));
-      server->start();
-      say("{\"event\":\"api\",\"http\":" + std::to_string(server->port()) + ",\"https\":" + std::to_string(server->tls_port()) + "}");
-#else
-      throw std::runtime_error("this build has no Lugh plugin, so it serves no API");
-#endif
-    }
-    std::optional<louhi::model::NodeStatus> last;
-    uint64_t sequence = 0;
-    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(options.seconds);
-    auto next_status = std::chrono::steady_clock::now();
-    while (!stopping && (options.seconds == 0 || std::chrono::steady_clock::now() < until)) {
-      if (std::chrono::steady_clock::now() >= next_status) {
-        const auto facts = observe(driver, io, options, self, store.ready());
-        auto now = louhi::node::node_status(facts, desired.assignments(), sequence + 1, unix_ms());
-        if (!last || !louhi::node::same_report(*last, now)) {
-          ++sequence;
-          for (const auto& condition : now.conditions) logger.warn(condition);
-          const auto key = louhi::model::key(now);
-          store.put(key, louhi::model::encode(now), louhi::store::Deadline(30'000), io.get_executor(),
-                    [logger, key](louhi::runtime::Result<louhi::runtime::Done> r) {
-                      if (!r.ok()) logger.warn("writing " + key + ": " + r.error().message);
-                    });
-          if (events) events->node_status(now);
-          last = now;
-        }
-        say(std::string("{\"event\":\"status\",\"ready\":") + (now.ready ? "true" : "false") + ",\"tasks\":" + std::to_string(now.tasks) +
-            ",\"passes\":" + std::to_string(agent->passes()) + ",\"conditions\":" + std::to_string(now.conditions.size()) + "}");
-        next_status = std::chrono::steady_clock::now() + options.status;
-      }
-      std::this_thread::sleep_for(50ms);
-    }
-
-    if (server) server->stop();
-#ifdef LOUHI_WITH_LUGH
-    if (lugh) lugh->stop();
-#endif
-    store.unwatch(tasks_watch);
-    store.unwatch(stops_watch);
-    store.unwatch(definitions_watch);
-    std::promise<void> agent_stopped;
-    agent->stop([&agent_stopped] { agent_stopped.set_value(); });
-    if (agent_stopped.get_future().wait_for(60s) != std::future_status::ready) logger.warn("the agent's pass did not finish within 60 s; stopping anyway");
+    for (const auto watch : _watches) _store.unwatch(watch);
+    _watches.clear();
+    // Stopped by the drain already, but for a start that failed.
+    _agent->stop([] {});
 #ifdef LOUHI_WITH_LIR
     // A clean stop sends DISCONNECT, so the will does not run: the node's
     // retained status is cleared here first, as the will would have.
-    if (lir) {
-      events->node_gone();
-      std::promise<void> lir_stopped;
-      lir->stop([&lir_stopped] { lir_stopped.set_value(); });
-      if (lir_stopped.get_future().wait_for(10s) != std::future_status::ready) logger.warn("Lir's client did not stop within 10 s; stopping anyway");
-      if (lir->dropped() > 0) logger.warn(std::to_string(lir->dropped()) + " events were not taken by Lir");
+    if (_lir) {
+      _events->node_gone();
+      auto stopped = std::make_shared<std::promise<void>>();
+      auto future = stopped->get_future();
+      _lir->stop([stopped] { stopped->set_value(); });
+      if (future.wait_for(10s) != std::future_status::ready) _logger.warn("Lir's client did not stop within 10 s; stopping anyway");
+      if (_lir->dropped() > 0) _logger.warn(std::to_string(_lir->dropped()) + " events were not taken by Lir");
     }
 #endif
 #ifdef LOUHI_WITH_LUGH
-    if (service_token) service_token->stop();
+    if (_service_token) _service_token->stop();
 #endif
-    context.nodes().withdraw("louhi");
+    _context.nodes().withdraw("louhi");
 #ifdef LOUHI_WITH_DAGDA
-    if (dagda_store) dagda_store->stop();
+    if (_dagda_store) _dagda_store->stop();
 #endif
-    node.stop();
-#ifdef LOUHI_WITH_DAGDA
-    // Dagda's node goes before Dannan's, which it names.
-    dagda_store.reset();
-    records_space.reset();
-    dagda_holder.reset();
-#endif
-    // Dannan's node goes while its io threads still run, as dannan-node's
-    // does; nothing of Louhi's names it any more, everything Louhi started
-    // having stopped above.
-    node_holder.reset();
-    // The io threads end here, while everything their handlers name (the
-    // Api, the store, the plugin) still stands; what is still queued is
-    // destroyed unrun with the io context.
-    work.reset();
-    io.stop();
-    for (auto& thread : threads) thread.join();
-    threads.clear();
-  } catch (const std::exception& error) {
-    std::cerr << "louhi-node: " << error.what() << "\n";
-    status = 1;
   }
-  work.reset();
-  io.stop();
-  for (auto& thread : threads)
-    if (thread.joinable()) thread.join();
-  say("{\"event\":\"stopped\"}");
-  return status;
+
+ private:
+  // The records: on Dagda's register map when its node is given, else in
+  // memory, held only since this node started.
+  louhi::store::Store& open_records([[maybe_unused]] Dagda* dagda) {
+#ifdef LOUHI_WITH_DAGDA
+    if (dagda) {
+      _records_space = louhi::store::DagdaSpace::open(dagda->context(), std::chrono::milliseconds(30'000));
+      louhi::store::DagdaStore::Options store_options;
+      store_options.after = _io.after();
+      _dagda_store = std::make_shared<louhi::store::DagdaStore>(*_records_space, _io.executor(), _context.logger("louhi.store"), store_options);
+      return *_dagda_store;
+    }
+#endif
+    return _memory_store.emplace(louhi::store::MemoryStore::Whole::never);
+  }
+
+  // Events on Lir, when asked for: the agent's reports and the node's status
+  // are published as well as stored.
+  void make_events() {
+    if (!_options.lir) return;
+#ifdef LOUHI_WITH_LIR
+    louhi::events::LirConfig lir_config;
+    lir_config.nodes = &_context.nodes();
+    if (_options.lir_tls) {
+      lir::client::Tls tls;
+      tls.trust = _options.lir_tls_trust;
+      lir_config.tls = std::move(tls);
+    }
+    lir_config.client_id = "louhi-" + dannan::identity::to_string(_self);
+    if (!_options.lir_client_id.empty()) {
+#ifdef LOUHI_WITH_LUGH
+      // Lugh's TokenSource: every trusted issuer, in order, failing over.
+      lugh::client::TokenSource::Settings token;
+      token.issuers = _options.lugh_issuers;
+      token.identity.client_id = _options.lir_client_id;
+      if (!_options.lir_client_key.empty()) {
+        const std::string der = read_file(_options.lir_client_key);
+        token.identity.method = lugh::client::ClientIdentity::Method::private_key_jwt;
+        token.identity.key = std::make_shared<const dannan::identity::SigningKey>(
+            dannan::identity::SigningKey::from_pkcs8(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(der.data()), der.size())));
+        token.identity.kid = _options.lir_client_kid;
+      } else {
+        token.identity.method = lugh::client::ClientIdentity::Method::client_secret_basic;
+        token.identity.secret = std::make_shared<const dannan::identity::Secret>(
+            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(_options.lir_client_secret.data()), _options.lir_client_secret.size()));
+      }
+      _token_https = std::make_unique<lugh::client::HttpsClient>(_io.context(), _options.lugh_ca);
+      _service_token = lugh::client::TokenSource::make(*_token_https, _io.executor(), std::move(token), dannan::contract::steady_time_source(),
+                                                       dannan::contract::system_wall_clock());
+      lir_config.password = [source = _service_token] { return source->current(); };
+#else
+      throw std::runtime_error("this build has no Lugh plugin, so it cannot get a token for Lir");
+#endif
+    }
+    _lir = std::make_unique<louhi::events::LirPublisher>(_io.executor(), std::move(lir_config), louhi::events::node_topic(_self),
+                                                         dannan::contract::steady_time_source(), _context.logger("louhi.lir"));
+    _events = std::make_unique<louhi::events::Events>(*_lir, _self, dannan::contract::system_wall_clock());
+    _event_reports = std::make_unique<louhi::events::EventReports>(_reports, _desired, *_events);
+#else
+    throw std::runtime_error("this build has no Lir client, so it publishes no events");
+#endif
+  }
+
+  // The API, when an issuer and a listener are given.
+  void serve() {
+    if (!_options.api_http && !_options.api_https) return;
+#ifdef LOUHI_WITH_LUGH
+    louhi::auth::LughConfig lugh_config;
+    lugh_config.issuers = _options.lugh_issuers;
+    lugh_config.ca_path = _options.lugh_ca;
+    _lugh = std::make_unique<louhi::auth::LughPlugin>(_io.context(), std::move(lugh_config), dannan::contract::steady_time_source(),
+                                                      dannan::contract::system_wall_clock());
+    _lugh->start();
+    _authenticator = std::make_unique<louhi::api::Authenticator>(_lugh->verifier(), dannan::contract::system_wall_clock());
+    louhi::api::HttpConfig http;
+    if (_options.api_http) http.plain = louhi::api::HttpListen{_options.api_http->host, _options.api_http->port};
+    if (_options.api_https) {
+      louhi::api::HttpsListen https;
+      https.host = _options.api_https->host;
+      https.port = _options.api_https->port;
+      https.certificates.chain = _options.api_tls_chain;
+      https.certificates.key = _options.api_tls_key;
+      http.tls = std::move(https);
+    }
+    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, std::move(http), _context.logger("louhi.http"));
+    _server->start();
+    dannan::json::object line;
+    line["event"] = "api";
+    line["http"] = _server->port();
+    line["https"] = _server->tls_port();
+    _program.say(line);
+#else
+    throw std::runtime_error("this build has no Lugh plugin, so it serves no API");
+#endif
+  }
+
+  dannan::supervise::Program& _program;
+  const Options& _options;
+  dannan::Context& _context;
+  const louhi::model::NodeId _self;
+  const dannan::status::ScopedLogger _logger;
+  Io& _io;
+  std::optional<louhi::store::MemoryStore> _memory_store;
+#ifdef LOUHI_WITH_DAGDA
+  std::unique_ptr<louhi::store::DagdaSpace> _records_space;
+  std::shared_ptr<louhi::store::DagdaStore> _dagda_store;
+#endif
+  louhi::store::Store& _store;
+  louhi::agent::StoreDesired _desired;
+  louhi::agent::StoreReports _reports;
+  louhi::runtime::LinuxHostFiles _host_files;
+  louhi::runtime::docker::DockerDriver _driver;
+#ifdef LOUHI_WITH_LUGH
+  // The token's own HTTPS to its issuer, outliving the token.
+  std::unique_ptr<lugh::client::HttpsClient> _token_https;
+  std::shared_ptr<lugh::client::TokenSource> _service_token;
+#endif
+#ifdef LOUHI_WITH_LIR
+  std::unique_ptr<louhi::events::LirPublisher> _lir;
+#endif
+  std::unique_ptr<louhi::events::Events> _events;
+  std::unique_ptr<louhi::events::EventReports> _event_reports;
+  std::shared_ptr<louhi::agent::Agent> _agent;
+  std::shared_ptr<louhi::node::StatusReporter> _reporter;
+  std::vector<uint64_t> _watches;
+  std::optional<louhi::api::Api> _api;
+#ifdef LOUHI_WITH_LUGH
+  std::unique_ptr<louhi::auth::LughPlugin> _lugh;
+  std::unique_ptr<louhi::api::Authenticator> _authenticator;
+#endif
+  std::unique_ptr<louhi::api::HttpServer> _server;
+};
+
+// What the program's threads reach Louhi's objects by, for a status line and
+// for the drain: a signal may come before they are made, and the threads
+// outlive them, so it is null before and after.
+struct Shown {
+  std::mutex mutex;
+  Hosted* hosted = nullptr;
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Options options;
+  dannan::supervise::ProgramSpec spec;
+  spec.name = "louhi-node";
+  spec.prefix = "LOUHI";
+  spec.version = louhi::kVersion;
+  spec.default_config = LOUHI_DEFAULT_CONFIG;
+  spec.settings = add_settings;
+  spec.configure = [&](const dannan::config::Settings& settings, dannan::NodeConfig& node) { options = parse(settings, node); };
+  spec.before_start = [&](const dannan::config::Settings&, dannan::NodeConfig& node) -> std::optional<int> {
+    if (options.retire.empty()) return std::nullopt;
+    return retire(options, node);
+  };
+
+  Io io;
+  Dagda* dagda = nullptr;
+#ifdef LOUHI_WITH_DAGDA
+  // Made before the Dannan node starts, for its message types, and opened once
+  // it has. A start that fails leaves this one unopened, which names nothing of
+  // the Dannan node's as it goes.
+  std::unique_ptr<dagda::Node> dagda_node;
+  spec.prepare = [&](dannan::Node& node) {
+    if (!options.store_dagda) return;
+    dagda::NodeOptions dagda_options;
+    dagda_options.state = options.state / "dagda";
+    dagda_options.domain = louhi::store::louhi_domain();
+    dagda_options.key = louhi::store::louhi_storage_key(options.key);
+    // Louhi writes no objects yet, so no DATA backend: a node with none
+    // serves register spaces (Dagda 0.5.0, proven 2026-11-24).
+    dagda_node = std::make_unique<dagda::Node>(node.context(), std::move(dagda_options), dagda::Node::OpenLater{});
+    dagda = dagda_node.get();
+  };
+#endif
+
+  std::unique_ptr<Hosted> hosted;
+  return dannan::supervise::run_node_program(argc, argv, std::move(spec), [&](dannan::supervise::Program& program) {
+    const auto shown = std::make_shared<Shown>();
+    // First, so that a start that fails part way is undone too. Dagda's node
+    // goes after what uses it and before Dannan's, which it names.
+    program.on_exit([&, shown] {
+      {
+        std::lock_guard lock(shown->mutex);
+        shown->hosted = nullptr;
+      }
+      io.end();
+      hosted.reset();
+#ifdef LOUHI_WITH_DAGDA
+      dagda_node.reset();
+#endif
+      dannan::json::object line;
+      line["event"] = "stopped";
+      program.say(line);
+    });
+    program.on_stop([&] {
+      if (hosted) hosted->stop();
+    });
+    program.on_drain([shown](dannan::contract::Deadline, std::function<void()> done) {
+      {
+        std::lock_guard lock(shown->mutex);
+        if (shown->hosted) return shown->hosted->drain(std::move(done));
+      }
+      done();
+    });
+    program.on_status([shown](dannan::json::object& line) {
+      std::lock_guard lock(shown->mutex);
+      if (shown->hosted) shown->hosted->describe(line);
+    });
+#ifdef LOUHI_WITH_DAGDA
+    // On the main thread: it waits on the disk.
+    if (dagda_node) dagda_node->open_store();
+#endif
+    io.start(4);
+    hosted = std::make_unique<Hosted>(program, options, io, dagda);
+    {
+      std::lock_guard lock(shown->mutex);
+      shown->hosted = hosted.get();
+    }
+    hosted->start();
+  });
 }

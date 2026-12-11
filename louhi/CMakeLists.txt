@@ -32,6 +32,7 @@ add_library(louhi STATIC
   model/records.cpp
   net/firewall.cpp
   net/host.cpp
+  node/reporter.cpp
   node/status.cpp
   runtime/docker/api.cpp
   runtime/docker/docker_driver.cpp

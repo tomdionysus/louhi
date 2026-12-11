@@ -1,7 +1,7 @@
 .\" Louhi - The Distributed Compute Layer
 .\" Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 .\" Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
-.TH LOUHI-NODE 1 2026-12-10 Louhi "Louhi"
+.TH LOUHI-NODE 1 2026-12-11 Louhi "Louhi"
 .SH NAME
 louhi-node \- one node of a Louhi compute cluster
 .SH SYNOPSIS
@@ -14,7 +14,8 @@ louhi-node \- one node of a Louhi compute cluster
 .B \-\-retire
 .IR NODE_ID ...
 .br
-.B louhi-node \-\-version
+.B louhi-node
+.BR \-\-version " | " \-\-help " | " \-\-init-custody " | " \-\-show-identity
 .SH DESCRIPTION
 .B louhi-node
 is one node of Louhi: a Dannan node that advertises
@@ -22,10 +23,8 @@ is one node of Louhi: a Dannan node that advertises
 and runs the tasks placed on it as Docker containers, restarts them by their
 policy, and serves Louhi's HTTP API when a Lugh issuer and a listener are
 given. It reports what it does as one JSON object per line on standard output,
-a status line every
-.B \-\-status-ms
-milliseconds, and runs until SIGTERM or SIGINT. Stopping it leaves the tasks
-running; started again, it adopts them.
+and runs until SIGTERM or SIGINT; a second signal stops it at once. Stopping it
+leaves the tasks running; started again, it adopts them.
 .PP
 Every setting is a flag, a key in the configuration file and a
 .B LOUHI_*
@@ -86,8 +85,14 @@ node of the cluster, under
 .I dagda
 in the state directory, and the node needs its key custody.
 .TP
-.BR \-\-status-ms ", " \-\-seconds
-The status interval (10000), and seconds to run (0, until stopped).
+.BR \-\-node-status-ms ", " \-\-node-seconds
+Milliseconds between
+.B node.status
+lines on standard output (0, none), and seconds to run (0, until stopped).
+.TP
+.BR \-\-node-drain-ms ", " \-\-node-io-threads
+How long a stop waits for the work in hand (30000), and Dannan's io threads (the
+cores, at least 2).
 .TP
 .BR \-\-log-level ", " \-\-log-format " text|json"
 Logging.
@@ -138,6 +143,13 @@ names the roots its HTTPS chains to.
 .BI \-\-retire " NODE_ID"
 Take a node that has left for good out of this node's agreed roster, with this
 node stopped, then stop.
+.TP
+.BR \-\-init-custody ", " \-\-show-identity
+Make the node's key custody and print its root, once; or print the node's id
+and public key. Then stop.
+.TP
+.BR \-\-version ", " \-\-help
+Print the version, or every setting, then stop.
 .SH KEY CUSTODY
 The node's private key, and the key its stored records are sealed under, are
 kept encrypted in
@@ -145,7 +157,9 @@ kept encrypted in
 in the state directory. What opens them is a systemd credential or a passphrase,
 never on disk in clear.
 .B louhi-node
-opens custody and never makes it: unless
+makes custody only when told to, by
+.BR \-\-init-custody :
+unless
 .B \-\-store-memory
 is given, it refuses to start when no custody is named or when none has been
 made.

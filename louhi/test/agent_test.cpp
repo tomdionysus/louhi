@@ -41,6 +41,7 @@
 
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/runtime/labels.h"
+#include "louhi/test/fixtures/fake_desired.h"
 #include "louhi/test/fixtures/fake_driver.h"
 #include "louhi/test/fixtures/records.h"
 #include "louhi/test/fixtures/timers.h"
@@ -52,28 +53,6 @@ using std::chrono::milliseconds;
 using std::chrono::seconds;
 
 namespace {
-
-class FakeDesired final : public Desired {
- public:
-  bool ready() const override {
-    std::lock_guard<std::mutex> lock(_mutex);
-    return _ready;
-  }
-  std::vector<Assignment> assignments() const override {
-    std::lock_guard<std::mutex> lock(_mutex);
-    return _assignments;
-  }
-  void set(std::vector<Assignment> assignments, bool ready = true) {
-    std::lock_guard<std::mutex> lock(_mutex);
-    _assignments = std::move(assignments);
-    _ready = ready;
-  }
-
- private:
-  mutable std::mutex _mutex;
-  std::vector<Assignment> _assignments;
-  bool _ready = true;
-};
 
 class RecordedReports final : public Reports {
  public:
@@ -114,7 +93,7 @@ Assignment assignment(uint8_t id, std::string service = "frontend") {
 struct AgentTest : ::testing::Test {
   asio::io_context io;
   test::FakeDriver driver;
-  FakeDesired desired;
+  test::FakeDesired desired;
   RecordedReports reports;
   dannan::test::SteppedTime time;
   dannan::test::SteppedWall wall;

@@ -152,15 +152,18 @@ registries:
 louhi-node                             # or: sudo systemctl start louhi
 #   {"event":"listening","id":"...","port":7437}
 #   {"event":"api","http":7480,"https":0}
-#   {"event":"status","ready":true,"tasks":0,"passes":1,"conditions":0}
+#   {"event":"node.status","id":"...","health":"ready","peers":2,"ready":true,"tasks":0,"passes":1,"conditions":0}
 ```
 
-It reports what it does as one JSON object per line on stdout, a status line every
-`--status-ms` (10 seconds by default), and logs through `--log-level` and
-`--log-format text|json`. It runs until SIGTERM or SIGINT (or for `--seconds`). Stopping it
-leaves the tasks running; started again, it adopts them.
+It reports what it does as one JSON object per line on stdout, with a `node.status` line
+every `--node-status-ms` when that is given (none otherwise), and logs through
+`--log-level` and `--log-format text|json`. Its status record, which the API and placement
+read, is kept up to date every 10 seconds whatever is printed. It runs until SIGTERM or
+SIGINT (or for `--node-seconds`), then lets the pass in hand finish for up to
+`--node-drain-ms`; a second signal stops it at once. Stopping it leaves the tasks running;
+started again, it adopts them.
 
-The settings, by key and flag:
+The settings, by key and flag (`louhi-node --help` lists every one):
 
 | Key | Flag | Meaning |
 |---|---|---|
@@ -170,7 +173,8 @@ The settings, by key and flag:
 | `cluster.listen.address`, `.port`, `.advertise` | `--cluster-listen-address`, `-port`, `-advertise` | Dannan's listener and the host others reach |
 | `cluster.name`, `cluster.domain` | `--cluster-name`, `--cluster-domain` | A name, and a failure domain |
 | `cluster.heartbeat_ms` and the rest of `cluster.*` | `--cluster-...` | Dannan's node settings, shared by every node binary in the stack: Dannan's `docs/config.md` lists them all |
-| `timing.status_ms`, `timing.seconds` | `--status-ms`, `--seconds` | Status interval (10000), seconds to run (0, until stopped) |
+| `node.status_ms`, `node.seconds` | `--node-status-ms`, `--node-seconds` | Milliseconds between `node.status` lines (0, none), seconds to run (0, until stopped) |
+| `node.drain_ms`, `node.io_threads` | `--node-drain-ms`, `--node-io-threads` | How long a stop waits for the work in hand (30000), Dannan's io threads (the cores, at least 2) |
 | `log.level`, `log.format` | `--log-level`, `--log-format` | Logging |
 | `runtime.docker_socket` | `--docker-socket` | Docker's socket (default `/var/run/docker.sock`) |
 | `runtime.allow_*` | `--allow-*` | The three overrides above |
@@ -190,6 +194,11 @@ The settings, by key and flag:
 | `lir.client_key`, `lir.client_kid` | `--lir-client-key`, `--lir-client-kid` | Its signing key (PKCS#8 DER, `private_key_jwt`) and the key's kid |
 | `lir.client_secret` | `--lir-client-secret` | Or its secret (`client_secret_basic`); keep in `secrets.yaml` |
 | `store.memory` | `--store-memory` | Keep the records in memory (tests and trials) instead of Dagda |
+
+**Renamed since 0.3.0.** `timing.status_ms` is `node.status_ms`, and prints nothing unless
+it is given; `timing.seconds` is `node.seconds`; the flags follow (`--status-ms` is
+`--node-status-ms`, `--seconds` is `--node-seconds`). The `status` line on stdout is
+`node.status`, and `--version` also names Dannan's version.
 
 **Renamed in 0.3.0.** The node's own settings are Dannan's shared ones now. A
 configuration from 0.2 renames `node.state` to `cluster.state`, `node.name` and

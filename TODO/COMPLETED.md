@@ -4,6 +4,32 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## louhi-node on Dannan's node program (2026-12-11)
+
+The gate, on node-a: release with g++ and with clang, **453 passed, 2 skipped** each (no xfs
+there); tidy and check clean.
+
+- **The status reporter** (`louhi/node/reporter.h`), out of `main`'s loop: on its own timer
+  every 10 s, whatever the node prints, and a report the store did not take is written
+  again (the loop never did, so a stored status could stay missing). **Red first:** its 8
+  tests failed on the stub, with the agent's and API's 77 passing. Then the suite, release,
+  g++, on node-a: **453 passed, 2 skipped** (no xfs), 455 being 447 and the 8.
+- **`main`** is `dannan::supervise::run_node_program`: settings, signals, the drain, the io
+  threads and the node are Dannan's. Operators see `node.status_ms` and `node.seconds` for
+  `timing.*`, a `node.status` line only when asked for, `--help`, `--init-custody`,
+  `--show-identity`, and a second signal that stops at once (README, man page).
+- **Run on node-a**, loopback, throwaway state: `--help`; no key, an old flag and no
+  custody, each exit 2; records in memory; `--init-custody`, then two starts on Dagda with
+  one id; `--retire`; a port in use, for the API and for Dannan, each exit 1; the API
+  served. Every stop returned, so Dannan's node destroyed after the io threads end is safe
+  in 0.14.1 (it hung once, 2026-11-16).
+- **A crash found by running it and fixed before it landed:** SIGTERM within 0.35 s of the
+  start crashed 20 of 60 runs. Three core files, one trace: Dagda's `Spaces::worker` freed
+  the last store write's completion, and with it a strand of Louhi's io context, after that
+  context had gone. The context now outlives Dagda's node: 250 early stops, no crash (9
+  were signalled before the handler was installed). No unit test holds it: it is the
+  root's order, and the root is run by hand until the two-node run is a script.
+
 ## Dannan's command runner in place of Louhi's (2026-12-11)
 
 `feature/dannan-commands`.
@@ -20,6 +46,9 @@ wiped that day.
 - **Gate on node-b:** release, g++, **445 passed, 2 skipped** (no xfs: project quotas and
   the bounded disk volume); clang, the same; clang-tidy, 81 files, nothing found; the
   check passes.
+- Tip `265ff14`, squashed onto `develop` as `e7eac12` with the branch's exact tree, pushed
+  to origin and forge. Hosted run 48716945314 passed, all six jobs. The
+  branch is deleted on both servers.
 
 ## A scope of Louhi's on every route, and no hollow check (2026-12-11)
 

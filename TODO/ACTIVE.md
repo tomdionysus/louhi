@@ -9,14 +9,31 @@ The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. 
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
-   branch and step. The command runner is done (`COMPLETED.md`). **Next:
-   `run_node_program` for `tools/louhi_node.cpp`**, nothing written yet. `--retire` goes
-   to `before_start`; `timing.status_ms` and `timing.seconds` become Dannan's
-   `node.status_ms` and `node.seconds`, a rename for operators to note in the README.
+   branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`.
+   **Next: readiness and health.** The reporter also pushes what it finds to Dannan's
+   `Readiness` as `louhi.runtime` and `louhi.store`, each with an expiry, so placement
+   passes over a node whose Docker has died. Then `agree::Registers`, and, with Dannan
+   0.14.2, `http::Server`, Router and Client.
 
-The five branches before it are on `develop` since 2026-12-11, hosted CI passing on each
-(`COMPLETED.md`). Nothing waits on the
-maintainer but the signing of Louhi's staged debs.
+Everything before it is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer
+but the signing of Louhi's staged debs.
+
+**`louhi-node`'s rules on `run_node_program`** (the design is in `tools/louhi_node.cpp`):
+- Dagda's node is made in `prepare` with `OpenLater` and opened in `host`, never in
+  `prepare`: a failed start destroys Dannan's node first, and only an unopened Dagda node
+  touches no context as it goes.
+- **The order of freeing is Louhi's threads, the hosted objects, Dagda's node, Louhi's io
+  context.** Dagda's workers hold the last completions, and with them strands of that
+  context, until its node goes. Louhi's io is its own, and not the helper's, because the
+  helper has no hook after its own threads end; it can move there once the API is on
+  `http::Server`.
+- `on_status` and `on_drain` reach Louhi's objects through one guarded pointer, null before
+  they are made and before they are freed: both run on the helper's io threads, and a
+  signal may come while `host` is still building.
+- `on_stop` stops the reporter first, before Lir's `node_gone` clears the retained status,
+  and the agent again, for a start that failed and so had no drain.
+- `dead_after` is Dannan's (six heartbeats); the telemetry interval is the heartbeat only
+  where `cluster.telemetry_ms` is absent.
 
 **State.** 0.3.0 is released (tag `0.3.0` on `main`: Dannan 0.11.1, Dagda 0.4.0, Lugh
 0.6.0, fetched by FetchContent). `develop` is ahead of it, unreleased and deployed
@@ -69,9 +86,8 @@ cores, a board note, the container removed after).
 **The IoC check** is Louhi's own until Dannan's testing library has its mechanism (put to
 Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 
-**Owed after the update:** the two-node run of the Dagda
-store; the moves onto
-Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
+**Owed after the update:** the two-node run of the Dagda store; the moves onto Dannan's
+own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 ## Next, in order
 
@@ -82,9 +98,7 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
    they are run exactly as written, from the built package on a clean machine;
    this run counts only if it does that.
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
-   tests first): `supervise::run_node_program` for
-   `louhi_node.cpp`'s scaffolding (it has the default configuration path,
-   a `before_start` hook for `--retire`, `node.seconds`, `on_status`);
+   tests first):
    readiness and health (`status/readiness.h`); `agree::Registers` (0.13.0)
    for `admit::AgreementRegisters`, `take_revision`, `admit_tasks` and
    `release_task` staying Louhi's; `http::Server`, Router and Client for
@@ -147,7 +161,7 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
 | Dagda | the collector's fix (Resume here) | 0.8.5 | in work |
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` | 0.11.0 | planned, no date |
-| Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp:295` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
+| Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | in progress |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
@@ -271,6 +285,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 - 2026-12-11 (this session's, not the maintainer's): a step of `IpHost` that got no answer (timed out, cancelled, could not be
   started) fails with that fault, never `refused`: refused means the program ran and said
   no, and after a timeout what it did is not known. The pair's removal is tried either way.
+- 2026-12-11 (this session's): the node's status is written by a component with its own
+  timer, not by Dannan's `on_status` hook. The hook runs on an io thread and must not wait,
+  and its interval is none by default, while capacity is read from the stored status.
 - **Scope:** ECS and Fargate style container compute, with the networking
   and storage substrate for it, on the Tir stack (Dannan, Dagda, Lugh, Lir;
   named by the maintainer, 2026-12-10, by way of the Dannan session).

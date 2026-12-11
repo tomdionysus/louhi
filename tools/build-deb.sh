@@ -6,8 +6,9 @@
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # Builds the Debian package (louhi and its debug symbols) on Debian trixie
-# from a git checkout, natively for the machine's architecture, with Dannan's
-# and Dagda's packages installed. The packages are written to build-deb/.
+# from a git checkout, natively for the machine's architecture, with Dannan's,
+# Dagda's and Lugh's packages installed. The packages are written to
+# build-deb/.
 #
 #   sudo apt install dpkg-dev && sudo apt build-dep ./
 #   tools/build-deb.sh [dpkg-buildpackage options]
@@ -16,10 +17,6 @@
 # three commits later 0.1.0+git3.gabc1234, which sorts after 0.1.0 and before
 # 0.1.1; where no tag is reachable (develop), the tree's version and the commit,
 # 0.1.0+git.gabc1234. Uncommitted changes add .dirty.
-#
-# Lugh's client, which has no package, is fetched at its pinned commit from
-# LOUHI_LUGH_REPOSITORY, else the sibling checkout ../lugh, else its public
-# repository.
 
 set -eu
 
@@ -46,15 +43,6 @@ case "$version" in
         exit 1
         ;;
 esac
-
-if [ -z "${LOUHI_LUGH_REPOSITORY:-}" ]; then
-    if [ -d "$top/../lugh/.git" ]; then
-        LOUHI_LUGH_REPOSITORY=$(cd "$top/../lugh" && pwd)
-    else
-        LOUHI_LUGH_REPOSITORY=https://github.com/tomdionysus/lugh.git
-    fi
-fi
-export LOUHI_LUGH_REPOSITORY
 
 # One job per CPU unless the caller says otherwise.
 case " ${DEB_BUILD_OPTIONS:-} " in

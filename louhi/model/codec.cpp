@@ -195,7 +195,7 @@ ContainerDefinition get_container(Reader& reader) {
 
 Kind peek_kind(std::span<const uint8_t> bytes) {
   if (bytes.size() < 2) throw DecodeError("record is too short to have a kind");
-  if (bytes[0] < static_cast<uint8_t>(Kind::project) || bytes[0] > static_cast<uint8_t>(Kind::security_group))
+  if (bytes[0] < static_cast<uint8_t>(Kind::project) || bytes[0] > static_cast<uint8_t>(Kind::task_stop))
     throw DecodeError("record kind is not one this build knows");
   return static_cast<Kind>(bytes[0]);
 }
@@ -372,6 +372,29 @@ Task decode_task(std::span<const uint8_t> bytes) {
   record.placement_epoch = reader.u64();
   record.started_by = reader.string(max_principal);
   record.created_unix_ms = reader.u64();
+  return end_record(reader, std::move(record));
+}
+
+Bytes encode(const TaskStop& record) {
+  record.validate();
+  Writer writer = begin_record(Kind::task_stop);
+  put_task_id(writer, record.task);
+  writer.string(record.project);
+  writer.string(record.reason);
+  writer.string(record.requested_by);
+  writer.u64(record.requested_unix_ms);
+  return writer.take();
+}
+
+TaskStop decode_task_stop(std::span<const uint8_t> bytes) {
+  Reader reader(bytes);
+  expect(reader, Kind::task_stop);
+  TaskStop record;
+  record.task = get_task_id(reader);
+  record.project = reader.string(max_name);
+  record.reason = reader.string(max_reason);
+  record.requested_by = reader.string(max_principal);
+  record.requested_unix_ms = reader.u64();
   return end_record(reader, std::move(record));
 }
 

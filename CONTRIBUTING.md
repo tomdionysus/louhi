@@ -47,28 +47,30 @@ which discipline it follows.
 
 ## Building and testing
 
-Louhi builds against Dannan at a pinned tag, fetched from the sibling checkout
-into the build tree.
+Louhi builds on Debian 13 against the stack's installed `-dev` packages, found
+by `find_package` at pinned versions (README, "From source").
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLOUHI_BUILD_TESTING=ON \
-  -DLOUHI_WARNINGS_AS_ERRORS=ON -DCMAKE_PREFIX_PATH="/opt/local/libexec/boost/1.88;/opt/local"
+  -DLOUHI_WARNINGS_AS_ERRORS=ON
 cmake --build build -j8
 ./build/louhi_tests
 ```
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` runs one step of
-the hosted CI the same way anywhere: `check`, `release`, `clang`, `asan`,
-`tsan`, `coverage`. Sanitizers run before a release, or to hunt a bug that
-cannot be pinned any other way. What starts real containers or changes a
-host's network configuration cannot run in hosted CI: those gates are run by
-hand on real nodes, as are multi-node beds (`test/compose/`).
+the gate: `check`, `release`, `events`, `clang`, `asan`, `tsan`, `coverage`,
+`tidy`, `fuzz`. GitHub runs all but the sanitizers and the fuzz targets on each push to
+develop and main, on arm64 against the published packages (`tools/ci-packages.sh`
+installs them); it is not the release gate. Sanitizers run before a release, or to hunt a bug that
+cannot be pinned any other way; they and the fuzz targets build the stack's
+libraries from source, instrumented. What starts real containers or changes a
+host's network configuration is run by hand on real nodes, as are multi-node beds (`test/compose/`).
 
 Write tests from the design and the laws, not from the current behaviour.
 
 ## Dependencies
 
-Dannan, Dagda, Boost (Asio) and OpenSSL, plus GoogleTest for the test build.
+Dannan, Dagda, Lugh's and Lir's clients, Boost (Asio), OpenSSL and yaml-cpp, plus GoogleTest for the test build.
 Prefer writing something by hand over adding a library, and say so if a
 dependency really is the right call.
 

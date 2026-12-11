@@ -22,6 +22,7 @@
 #include "louhi/model/keys.h"
 #include "louhi/model/names.h"
 #include "louhi/runtime/labels.h"
+#include "louhi/store/tasks.h"
 #include "louhi/version.h"
 
 namespace louhi::api {
@@ -416,15 +417,13 @@ void Api::describe_task_definition(const Path& path, Done done) {
   answer(done, {200, to_json(model::decode_task_definition(*bytes))});
 }
 
+store::Skipped Api::skipped() const {
+  return [this](const std::string& key, const std::string& why) { _logger.warn("skipping record " + key + ": " + why); };
+}
+
 Api::Usage Api::usage(const std::string& project) const {
   std::map<std::string, model::Task> tasks;
-  for (const auto& [key, bytes] : _store.list(model::tasks_prefix(project))) {
-    try {
-      tasks.emplace(key, model::decode_task(bytes));
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("skipping record " + key + ": " + bad.what());
-    }
-  }
+  for (auto& [key, task] : store::read_tasks(_store, project, skipped())) tasks.emplace(key, std::move(task));
   for (const auto& [key, task] : _pending_tasks)
     if (task.project == project) tasks.emplace(key, task);
   Usage out;
@@ -447,14 +446,8 @@ Api::Usage Api::usage(const std::string& project) const {
 
 Api::Usage Api::node_usage() const {
   std::map<std::string, model::Task> tasks;
-  for (const auto& [key, bytes] : _store.list(model::tasks_prefix(""))) {
-    try {
-      auto task = model::decode_task(bytes);
-      if (task.node == _self) tasks.emplace(key, std::move(task));
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("skipping record " + key + ": " + bad.what());
-    }
-  }
+  for (auto& [key, task] : store::read_tasks(_store, "", skipped()))
+    if (task.node == _self) tasks.emplace(key, std::move(task));
   for (const auto& [key, task] : _pending_tasks)
     if (task.node == _self) tasks.emplace(key, task);
   Usage out;
@@ -517,8 +510,8 @@ void Api::run_task(const Grant& grant, const Path& path, const Request& request,
           const std::string key = model::key(t);
           if (const auto pending = _pending_tasks.find(key); pending != _pending_tasks.end())
             tasks.push_back(to_json(pending->second));
-          else if (const auto bytes = _store.get(key))
-            tasks.push_back(to_json(model::decode_task(*bytes)));
+          else if (const auto stored = store::read_task(_store, path.project, id))
+            tasks.push_back(to_json(*stored));
         }
         return answer(done, {200, json::object{{"tasks", std::move(tasks)}}});
       }
@@ -606,16 +599,12 @@ void Api::list_tasks(const Path& path, const Request& request, Done done) {
   const Page page = page_of(request);
   json::array tasks;
   std::string last;
-  for (const auto& [key, bytes] : _store.list(model::tasks_prefix(path.project))) {
+  for (const auto& [key, task] : store::read_tasks(_store, path.project, skipped())) {
     const std::string id = last_segment(key);
     if (id <= page.next) continue;
     if (tasks.size() == page.limit) break;
-    try {
-      tasks.push_back(to_json(model::decode_task(bytes)));
-      last = id;
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("skipping record " + key + ": " + bad.what());
-    }
+    tasks.push_back(to_json(task));
+    last = id;
   }
   json::object out{{"tasks", tasks}};
   if (tasks.size() == page.limit) out["next"] = last;
@@ -623,12 +612,9 @@ void Api::list_tasks(const Path& path, const Request& request, Done done) {
 }
 
 void Api::describe_task(const Path& path, Done done) {
-  model::Task probe;
-  probe.id = path.task;
-  probe.project = path.project;
-  const auto bytes = _store.get(model::key(probe));
-  if (!bytes) return answer(done, not_found("the task"));
-  json::object out = to_json(model::decode_task(*bytes));
+  const auto task = store::read_task(_store, path.project, path.task);
+  if (!task) return answer(done, not_found("the task"));
+  json::object out = to_json(*task);
   json::array statuses;
   for (const auto& [key, status] : _store.list(model::task_statuses_prefix(path.task))) {
     try {
@@ -643,30 +629,31 @@ void Api::describe_task(const Path& path, Done done) {
 
 void Api::stop_task(const Grant& grant, const Path& path, const Request& request, Done done) {
   const auto body = stop_task_body(parse_body(request.body));
-  model::Task probe;
-  probe.id = path.task;
-  probe.project = path.project;
-  const auto bytes = _store.get(model::key(probe));
-  if (!bytes) return answer(done, not_found("the task"));
-  auto task = model::decode_task(*bytes);
+  const auto stored = store::read_task(_store, path.project, path.task);
+  if (!stored) return answer(done, not_found("the task"));
   // Stopping a stopped task changes nothing and succeeds.
-  if (task.desired == model::DesiredState::stopped) return answer(done, {200, to_json(task)});
-  task.desired = model::DesiredState::stopped;
-  task.stop_reason = body.reason.empty() ? "stopped by " + grant.subject().substr(0, 256) : body.reason;
+  if (stored->desired == model::DesiredState::stopped) return answer(done, {200, to_json(*stored)});
+  // The stop is a record of its own, never the task rewritten: it absorbs
+  // whatever write of the task arrives after it (records.h, TaskStop).
+  model::TaskStop stop;
+  stop.task = stored->id;
+  stop.project = stored->project;
+  stop.reason = body.reason.empty() ? "stopped by " + grant.subject().substr(0, 256) : body.reason;
+  stop.requested_by = grant.subject().substr(0, model::max_principal);
+  stop.requested_unix_ms = _wall.unix_ms();
+  const auto task = model::with_stop(*stored, stop);
   task.validate();
-  write(model::key(task), model::encode(task), {200, to_json(task)}, [this, task, done = std::move(done)](Response response) {
+  auto [key, bytes] = store::stop_record(stop);
+  write(key, std::move(bytes), {200, to_json(task)}, [this, task, done = std::move(done)](Response response) {
     if (response.status == 200 && _events) _events->task_stop_requested(task);
     done(std::move(response));
   });
 }
 
 void Api::get_task_logs(const Path& path, const Request& request, Done done) {
-  model::Task probe;
-  probe.id = path.task;
-  probe.project = path.project;
-  const auto bytes = _store.get(model::key(probe));
-  if (!bytes) return answer(done, not_found("the task"));
-  const auto task = model::decode_task(*bytes);
+  const auto stored = store::read_task(_store, path.project, path.task);
+  if (!stored) return answer(done, not_found("the task"));
+  const auto& task = *stored;
   if (task.node != _self) {
     const std::string where = task.node ? dannan::identity::to_string(*task.node) : std::string("no node yet");
     return answer(done, error_response(409, "elsewhere", "the task's containers are on node " + where + ": ask its API"));

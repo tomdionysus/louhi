@@ -57,7 +57,7 @@ const char* status_text(unsigned status) {
 
 std::string decoded(std::string_view text) {
   try {
-    return dannan::encoding::percent_decode(text);
+    return dannan::encoding::percent_decode(text, dannan::encoding::Decoding::strict, dannan::encoding::MalformedEscape::refuse);
   } catch (const std::invalid_argument&) {
     throw Invalid("the query holds a malformed escape");
   }

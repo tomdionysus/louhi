@@ -1,7 +1,7 @@
 .\" Louhi - The Distributed Compute Layer
 .\" Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 .\" Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
-.TH LOUHI-NODE 1 2026-11-20 Louhi "Louhi"
+.TH LOUHI-NODE 1 2026-12-10 Louhi "Louhi"
 .SH NAME
 louhi-node \- one node of a Louhi compute cluster
 .SH SYNOPSIS
@@ -67,6 +67,25 @@ The heartbeat. The rest of
 are Dannan's node settings, shared by every node binary in the stack, as
 Dannan's docs/config.md lists them.
 .TP
+.BI \-\-cluster-custody-credential " NAME"
+The systemd credential that opens the node's key custody, read from
+.B $CREDENTIALS_DIRECTORY
+or from
+.BR \-\-cluster-custody-credentials-dir .
+See
+.BR "KEY CUSTODY" .
+.TP
+.BI \-\-cluster-custody-passphrase-env " VAR"
+The environment variable that holds the custody's passphrase, in place of a
+credential.
+.TP
+.B \-\-store-memory
+Keep the records in memory: held only since this node started, and shared with
+no other node. For tests and trials. Without it they are kept in Dagda, on every
+node of the cluster, under
+.I dagda
+in the state directory, and the node needs its key custody.
+.TP
 .BR \-\-status-ms ", " \-\-seconds
 The status interval (10000), and seconds to run (0, until stopped).
 .TP
@@ -119,6 +138,26 @@ names the roots its HTTPS chains to.
 .BI \-\-retire " NODE_ID"
 Take a node that has left for good out of this node's agreed roster, with this
 node stopped, then stop.
+.SH KEY CUSTODY
+The node's private key, and the key its stored records are sealed under, are
+kept encrypted in
+.I identity/custody
+in the state directory. What opens them is a systemd credential or a passphrase,
+never on disk in clear.
+.B louhi-node
+opens custody and never makes it: unless
+.B \-\-store-memory
+is given, it refuses to start when no custody is named or when none has been
+made.
+.PP
+.B dannan-custody init
+(package
+.BR dannan-tools )
+makes it once for each node, with the node stopped and as the user the node runs
+as. It prints a new credential's root once, to be sealed by
+.BR systemd-creds (1).
+Nothing recovers custody whose root or passphrase is lost. Louhi's
+docs/packaging.md has the steps for the packaged service.
 .SH FILES
 .TP
 .I /etc/louhi/config.yaml
@@ -129,7 +168,14 @@ Secrets, readable by the node's user alone.
 .TP
 .I /var/lib/louhi
 The node's state, as the packaged service has it.
+.TP
+.I /var/lib/louhi/identity/custody
+The node's key custody.
+.TP
+.I /var/lib/louhi/dagda
+The records, as this node keeps them.
 .SH EXIT STATUS
 0 when it stops cleanly, 1 when it fails, 2 for a usage error.
 .SH SEE ALSO
-.BR louhi-ctl (1)
+.BR louhi-ctl (1),
+.BR systemd-creds (1)

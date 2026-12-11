@@ -4,6 +4,34 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The dependency update builds and passes (2026-12-10)
+
+On `feature/dagda-store`, not yet on develop; what is left is in `ACTIVE.md`.
+
+- **Found by building it:** Dagda 0.8.2's node makes its one `Context`, so
+  `louhi-node` takes it from there (`30c6b1e`); the quota code is kept to Linux
+  (`fc0a0c4`); `test/events_lir_test.cpp` used a Lir header that `liblir-dev`
+  does not ship, and its fake roster lacked an overload of Dannan 0.13.0.
+- **Gate on node-c:** release, g++, warnings as errors, with Dannan 0.14.1,
+  Dagda 0.8.2, Lugh 0.8.0 (staged) and Lir 0.2.1: **432 passed, 14 skipped** of
+  446. The skips: 13 real-Docker tests, 1 XFS quota test.
+- **The events job's one hosted failure** (main, 2026-11-23): a test fault. The
+  stepped clock was moved on as Lir's client reconnected, which ran out the new
+  attempt's CONNACK timeout, and its retry waited for a clock nobody moved. With
+  that order forced, the test fails 3 of 3, at the hosted run's assertion and
+  after the same 10 seconds; the same wait with the clock left alone passes 50
+  of 50. With the fix the three events tests passed 200 times running.
+
+## LLMS.yaml written (2026-12-10)
+
+- The project's map for people and agents, in the repository root, linked
+  from the README. Valid against version 1 of the schema; every path exists,
+  every interface and standard named has its entry, every URL answered.
+- Documentation only: nothing was built or run, so there are no gate counts.
+- No `distribution` section: no Louhi package can be fetched by the public
+  yet. The API's OpenAPI document is served by a node and is not a file, so
+  the manifest points at the route table it is made from.
+
 ## 0.3.0 released: onto Dannan 0.11.1, a task's logs, and the neptune trial (2026-11-23)
 
 - **Pins:** Dannan 0.11.1, Dagda 0.4.0, Lugh 0.6.0; Lir develop `1223ea2`

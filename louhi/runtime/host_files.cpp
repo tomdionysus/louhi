@@ -8,14 +8,16 @@
 #include "louhi/runtime/host_files.h"
 
 #include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#ifdef __linux__
 #include <linux/dqblk_xfs.h>
 #include <linux/fs.h>
 #include <linux/quota.h>
 #include <sys/ioctl.h>
-#include <sys/stat.h>
 #include <sys/syscall.h>
-#include <sys/types.h>
-#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -37,6 +39,10 @@ void require_segment(const std::string& name) {
   if (name.empty() || name == "." || name == ".." || name.find('/') != std::string::npos || name.find('\0') != std::string::npos)
     throw std::invalid_argument("an output directory's name is not one path segment");
 }
+
+// Project quotas are Linux's. Nodes are Linux only; elsewhere the library
+// builds for its unit tests, and a bound is refused, never dropped.
+#ifdef __linux__
 
 class Descriptor {
  public:
@@ -99,6 +105,22 @@ void unbound(const std::string& root, uint32_t project) {
 #endif
 }
 
+// The project a directory is kept under; zero when it has none to read.
+uint32_t project_kept(const std::string& path) {
+  const Descriptor dir(::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+  struct fsxattr attributes{};
+  if (dir.get() < 0 || ::ioctl(dir.get(), FS_IOC_FSGETXATTR, &attributes) != 0) return 0;
+  return attributes.fsx_projid;
+}
+
+#else
+
+void bound(const std::string& path, uint64_t) { throw std::runtime_error("bounding " + path + ": project quotas need Linux"); }
+void unbound(const std::string&, uint32_t) {}
+uint32_t project_kept(const std::string&) { return 0; }
+
+#endif
+
 }  // namespace
 
 std::string LinuxHostFiles::resolve_inside(const std::string& root, const std::string& relative) {
@@ -132,12 +154,7 @@ void LinuxHostFiles::remove_output(const std::string& root, const std::string& n
   require_segment(name);
   const std::string path = (fs::path(root) / name).string();
   // The project its bound was kept under, read before the directory goes.
-  uint32_t project = 0;
-  {
-    const Descriptor dir(::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
-    struct fsxattr attributes{};
-    if (dir.get() >= 0 && ::ioctl(dir.get(), FS_IOC_FSGETXATTR, &attributes) == 0) project = attributes.fsx_projid;
-  }
+  const uint32_t project = project_kept(path);
   std::error_code ec;
   // remove_all removes a link, never what it points to.
   fs::remove_all(path, ec);

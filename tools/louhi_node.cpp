@@ -62,11 +62,11 @@
 // docker.io for Docker Hub): none listed allows none. A tag is resolved to a
 // digest when a definition is registered (design, "Images in detail").
 //
-// The store is the in-memory one until the Dagda store exists (ACTIVE.md):
-// it holds only what was declared since this node started, so the node
-// treats it as never whole and removes nothing it does not recognise. Tasks
-// run through the API are placed on the node that took them (step 6 places
-// across nodes).
+// The records are on Dagda's register map, shared with the other nodes, or in
+// memory: there they hold only what was declared since this node started, so
+// the node treats them as never whole and removes nothing it does not
+// recognise. Tasks run through the API are placed on the node that took them
+// (step 6 places across nodes).
 
 #include <signal.h>
 
@@ -106,6 +106,12 @@
 #include "louhi/runtime/host_files.h"
 #include "louhi/runtime/registries.h"
 #include "louhi/store/memory_store.h"
+#ifdef LOUHI_WITH_DAGDA
+#include "dagda/context.h"
+#include "dagda/node.h"
+#include "louhi/store/dagda_space.h"
+#include "louhi/store/dagda_store.h"
+#endif
 #include "louhi/version.h"
 #ifdef LOUHI_WITH_LUGH
 #include "louhi/auth/lugh.h"
@@ -148,6 +154,8 @@ struct Options {
   std::string output_directory;
   uint32_t offer_cpu_millis = 0;
   uint32_t offer_memory_mib = 0;
+  // Records in Dagda (the default) or, with --store-memory, in memory.
+  bool store_dagda = true;
   std::vector<std::string> registries;
   std::map<std::string, louhi::runtime::RegistryCredential> registry_credentials;
   std::optional<dannan::net::Endpoint> api_http;
@@ -207,6 +215,9 @@ dannan::config::Reader reader() {
   add("runtime.offer_cpu_millis", Kind::value, "--offer-cpu-millis",
       "the CPU this node offers tasks, in thousandths of a core, on a shared machine; all of it when absent");
   add("runtime.offer_memory_mib", Kind::value, "--offer-memory-mib", "the memory this node offers tasks, in MiB, on a shared machine; all of it when absent");
+  add("store.memory", Kind::toggle, "--store-memory",
+      "keep the records in memory, held only since this node started and shared with no other node (tests and trials); by default they are in Dagda's "
+      "register map, shared and kept, which needs Dannan's key custody (cluster.custody.*)");
   add("registries.allow", Kind::list, "--registry", "a registry images may come from, by domain (docker.io for Docker Hub); none allows none");
   add("registries.credentials", Kind::list, "--registry-credential",
       "DOMAIN=USER:PASSWORD, or DOMAIN=:IDENTITY_TOKEN, for an allowed registry; keep them in secrets.yaml");
@@ -265,6 +276,18 @@ Options parse(int argc, char** argv) {
   out.output_directory = settings.path_of("runtime.output_directory").value_or("");
   out.offer_cpu_millis = static_cast<uint32_t>(settings.number("runtime.offer_cpu_millis", 1, 4'000'000).value_or(0));
   out.offer_memory_mib = static_cast<uint32_t>(settings.number("runtime.offer_memory_mib", 4, 1'073'741'824).value_or(0));
+  // The records in Dagda by default (the maintainer, 2026-11-24); in memory
+  // when asked, or when this louhi-node is built without Dagda.
+#ifdef LOUHI_WITH_DAGDA
+  out.store_dagda = !settings.toggle("store.memory").value_or(false);
+#else
+  out.store_dagda = false;
+#endif
+  // Dagda seals its ledgers under the node-local key, from Dannan's custody.
+  if (out.store_dagda && !out.node.custody)
+    throw std::runtime_error(
+        "the records are kept in Dagda, which needs Dannan's key custody: set cluster.custody.*, or --store-memory for a node "
+        "that keeps them in memory");
   out.registries = settings.list("registries.allow");
   for (const auto& entry : settings.list("registries.credentials")) {
     // A user name never holds ':' (RFC 7617), so the first ':' ends it; an
@@ -404,20 +427,49 @@ int main(int argc, char** argv) {
     auto& context = node.context();
     const louhi::model::NodeId self = context.identity().id();
 
-    louhi::store::MemoryStore store(louhi::store::MemoryStore::Whole::never);
-    louhi::agent::StoreDesired desired(store, self, context.logger("louhi.desired"));
-    louhi::agent::StoreReports reports(store, io.get_executor(), context.logger("louhi.reports"));
-    louhi::runtime::LinuxHostFiles host_files;
-    louhi::runtime::docker::DockerDriver driver(io.get_executor(), options.docker_socket,
-                                                louhi::runtime::Registries(options.registries, options.registry_credentials),
-                                                {options.host_directories, options.output_directory, &host_files});
-    // A timer on the io context, for the agent and the service token.
+    // A timer on the io context, for the store, the agent and the service token.
     const auto after = [&io](std::chrono::milliseconds delay, std::function<void()> fn) {
       auto timer = std::make_shared<asio::steady_timer>(io, delay);
       timer->async_wait([timer, fn = std::move(fn)](const boost::system::error_code& failed) {
         if (!failed) fn();
       });
     };
+
+    // The records: on Dagda's register map, when asked for (and built with
+    // Dagda), else in memory, held only since this node started.
+    std::optional<louhi::store::MemoryStore> memory_store;
+#ifdef LOUHI_WITH_DAGDA
+    std::optional<dagda::Node> dagda_holder;
+    std::unique_ptr<louhi::store::DagdaSpace> records_space;
+    std::shared_ptr<louhi::store::DagdaStore> dagda_store;
+#endif
+    louhi::store::Store* store_in_use = nullptr;
+    if (options.store_dagda) {
+#ifdef LOUHI_WITH_DAGDA
+      dagda::NodeOptions dagda_options;
+      dagda_options.state = config.state_path / "dagda";
+      dagda_options.domain = louhi::store::louhi_domain();
+      dagda_options.key = louhi::store::louhi_storage_key(config.key);
+      // Louhi writes no objects yet, so no DATA backend: a node with none
+      // serves register spaces (Dagda 0.5.0, proven 2026-11-24).
+      dagda_holder.emplace(context, std::move(dagda_options));
+      records_space = louhi::store::DagdaSpace::open(dagda_holder->context(), std::chrono::milliseconds(30'000));
+      louhi::store::DagdaStore::Options store_options;
+      store_options.after = after;
+      dagda_store = std::make_shared<louhi::store::DagdaStore>(*records_space, io.get_executor(), context.logger("louhi.store"), store_options);
+      store_in_use = dagda_store.get();
+#endif
+    } else {
+      memory_store.emplace(louhi::store::MemoryStore::Whole::never);
+      store_in_use = &*memory_store;
+    }
+    louhi::store::Store& store = *store_in_use;
+    louhi::agent::StoreDesired desired(store, self, context.logger("louhi.desired"));
+    louhi::agent::StoreReports reports(store, io.get_executor(), context.logger("louhi.reports"));
+    louhi::runtime::LinuxHostFiles host_files;
+    louhi::runtime::docker::DockerDriver driver(io.get_executor(), options.docker_socket,
+                                                louhi::runtime::Registries(options.registries, options.registry_credentials),
+                                                {options.host_directories, options.output_directory, &host_files});
 
     // Events on Lir, when asked for: the agent's reports and the node's status
     // are published as well as stored.
@@ -495,7 +547,13 @@ int main(int argc, char** argv) {
 #endif
     // Desired state moving is a prompt to the agent, never the change itself.
     const auto tasks_watch = store.watch(louhi::model::tasks_prefix(""), io.get_executor(), [agent] { agent->poke(); });
+    const auto stops_watch = store.watch(louhi::model::task_stops_prefix(""), io.get_executor(), [agent] { agent->poke(); });
     const auto definitions_watch = store.watch("taskdef/", io.get_executor(), [agent] { agent->poke(); });
+#ifdef LOUHI_WITH_DAGDA
+    // Loaded and caught up with the peers once the node is up; its watchers,
+    // the agent's included, are prompted as it is.
+    if (dagda_store) dagda_store->start();
+#endif
     agent->start();
 
     say("{\"event\":\"listening\",\"id\":\"" + dannan::identity::to_string(self) + "\",\"port\":" + std::to_string(node.port()) + "}");
@@ -567,6 +625,7 @@ int main(int argc, char** argv) {
     if (lugh) lugh->stop();
 #endif
     store.unwatch(tasks_watch);
+    store.unwatch(stops_watch);
     store.unwatch(definitions_watch);
     std::promise<void> agent_stopped;
     agent->stop([&agent_stopped] { agent_stopped.set_value(); });
@@ -586,7 +645,16 @@ int main(int argc, char** argv) {
     if (service_token) service_token->stop();
 #endif
     context.nodes().withdraw("louhi");
+#ifdef LOUHI_WITH_DAGDA
+    if (dagda_store) dagda_store->stop();
+#endif
     node.stop();
+#ifdef LOUHI_WITH_DAGDA
+    // Dagda's node goes before Dannan's, which it names.
+    dagda_store.reset();
+    records_space.reset();
+    dagda_holder.reset();
+#endif
     // Dannan's node goes while its io threads still run, as dannan-node's
     // does; nothing of Louhi's names it any more, everything Louhi started
     // having stopped above.

@@ -8,6 +8,7 @@
 #include "louhi/agent/store_bindings.h"
 
 #include "louhi/model/keys.h"
+#include "louhi/store/tasks.h"
 
 namespace louhi::agent {
 
@@ -18,14 +19,8 @@ bool StoreDesired::ready() const { return _store.ready(); }
 
 std::vector<Assignment> StoreDesired::assignments() const {
   std::vector<Assignment> out;
-  for (const auto& [key, bytes] : _store.list(model::tasks_prefix(""))) {
-    model::Task task;
-    try {
-      task = model::decode_task(bytes);
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("skipping record " + key + ": " + bad.what());
-      continue;
-    }
+  const auto skipped = [this](const std::string& key, const std::string& why) { _logger.warn("skipping record " + key + ": " + why); };
+  for (auto& [key, task] : store::read_tasks(_store, "", skipped)) {
     if (task.node != _self) continue;
     const auto definition_bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
     if (!definition_bytes) {

@@ -6,15 +6,12 @@ never which machine, and Louhi places it, runs it in a hardened container, resta
 its policy, and reports what it sees. Each node runs `louhi-node`; people and scripts use
 the HTTP API or `louhi-ctl`.
 
-It runs on the rest of the stack: [Dannan](https://github.com/tomdionysus/dannan) is its
+It runs on the rest of the Tir stack: [Dannan](https://github.com/tomdionysus/dannan) is its
 network (membership, node identity, agreement), [Dagda](https://github.com/tomdionysus/dagda)
-is to keep its records, [Lugh](https://github.com/tomdionysus/lugh) signs callers in, and
+keeps its records, [Lugh](https://github.com/tomdionysus/lugh) signs callers in, and
 [Lir](https://github.com/tomdionysus/lir) carries its events.
 
 [![Release](https://img.shields.io/github/v/tag/tomdionysus/louhi?sort=semver&label=release)](https://github.com/tomdionysus/louhi/tags)
-[![CI](https://github.com/tomdionysus/louhi/actions/workflows/ci.yml/badge.svg)](https://github.com/tomdionysus/louhi/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/tomdionysus/louhi/graph/badge.svg)](https://codecov.io/gh/tomdionysus/louhi)
-[![CodeQL](https://github.com/tomdionysus/louhi/actions/workflows/codeql.yml/badge.svg)](https://github.com/tomdionysus/louhi/actions/workflows/codeql.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey.svg)](#)
@@ -24,9 +21,8 @@ is to keep its records, [Lugh](https://github.com/tomdionysus/lugh) signs caller
 
 ### From the Debian package
 
-On Debian 13, with Dannan's package (`libdannan0.11`) where apt can find it, as the stack's
-apt repository has it (Dagda's comes when records move to Dagda: today the node keeps
-them in memory, so nothing of Dagda's is linked at run time):
+On Debian 13 (arm64), with Dannan's and Dagda's packages where apt can find them, as the
+stack's apt repository has them:
 
 ```
 sudo apt install ./louhi_0.3.0_arm64.deb
@@ -45,27 +41,26 @@ sudoedit /etc/louhi/config.yaml        # see "Running louhi-node" below
 sudo systemctl enable --now louhi
 ```
 
-Louhi publishes no events: no Lir release ships a client yet, so Louhi is built
-without Lir by default (see "Events on Lir"). It keeps records in memory (see Status).
+The package publishes no events: Louhi is built without Lir by default (see "Events on
+Lir").
 [docs/packaging.md](docs/packaging.md) says what it installs where, its dependencies, and
 how to build it.
 
 ### From source
 
-On Debian 13, the nodes' platform:
+On Debian 13, the nodes' platform, with the stack's apt repository configured:
 
 ```
-sudo apt-get install g++ cmake ninja-build git ca-certificates \
-  libboost-dev libssl-dev libyaml-cpp-dev libgtest-dev
+sudo apt-get install g++ cmake ninja-build dannan-boost1.92-dev libdannan-dev \
+  libdagda-dev lugh-dev libssl-dev libyaml-cpp-dev libgtest-dev
 ```
 
-That is a C++20 compiler, CMake 3.24 or later, Boost 1.83 or later, OpenSSL 3 and
-yaml-cpp; GoogleTest only for the tests. The build fetches the sibling projects at pinned
-versions into the build tree: Dannan `0.11.1`, Dagda `0.4.0` and Lugh's client (`0.6.0`), and Lir's
-client only when the events are asked for.
-
-The simplest build is `tools/ci.sh`, which takes each sibling from a checkout beside this
-one when there is one and from its public GitHub repository otherwise:
+That is a C++20 compiler, CMake 3.24 or later, the stack's Boost 1.92.0, OpenSSL 3,
+yaml-cpp, and the rest of the stack: Dannan 0.14.1 and Dagda 0.8.2 (or a later
+patch of 0.14 and of 0.8) and Lugh's client 0.8.0. GoogleTest is only for the tests, and `liblir-dev` 0.2.1
+only for the events. All are found by `find_package`; nothing is fetched. Packages unpacked
+under a directory rather than installed are found by naming its `usr` in
+`CMAKE_PREFIX_PATH`.
 
 ```
 git clone https://github.com/tomdionysus/louhi.git
@@ -75,8 +70,7 @@ tools/ci.sh release
 ```
 
 `LOUHI_CI_JOBS` sets the parallelism and `LOUHI_CI_OUT` the output directory. With plain
-CMake, the siblings default to the checkouts beside this one; name a URL or another
-directory with the `LOUHI_*_REPOSITORY` options:
+CMake:
 
 ```
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -87,20 +81,16 @@ cmake --build build
 | Option | Default | Meaning |
 |---|---|---|
 | `LOUHI_BUILD_LUGH` | `ON` | The Lugh plugin, the API's sign-in and `louhi-ctl`; off, the node serves no API |
-| `LOUHI_BUILD_LIR` | `OFF` | The events publisher on Lir's client, at an unreleased commit (see "Events on Lir") |
-| `LOUHI_BUILD_DAGDA` | `ON` | Fetch and build against Dagda |
-| `LOUHI_FETCH_DEPENDENCIES` | `ON` | Fetch Dannan and Dagda at their tags; off, find the installed `libdannan-dev` and `libdagda-dev` (the package's build) |
+| `LOUHI_BUILD_LIR` | `OFF` | The events publisher on Lir's client (see "Events on Lir") |
+| `LOUHI_BUILD_DAGDA` | `ON` | The store on Dagda; off, records are kept in memory only |
 | `LOUHI_BUILD_TESTING` | `OFF` | Build `louhi_tests` |
 | `LOUHI_BUILD_FUZZING` | `OFF` | Build the libFuzzer targets (clang) |
 | `LOUHI_WARNINGS_AS_ERRORS` | `OFF` | Treat compiler warnings as errors |
-| `LOUHI_DANNAN_REPOSITORY` | `../dannan` | Where Dannan is fetched from: a directory or a URL |
-| `LOUHI_DAGDA_REPOSITORY` | `../dagda` | Where Dagda is fetched from |
-| `LOUHI_LUGH_REPOSITORY` | `../lugh` | Where Lugh is fetched from |
-| `LOUHI_LIR_REPOSITORY` | `../lir` | Where Lir is fetched from |
+| `LOUHI_DANNAN_VERSION`, `LOUHI_DAGDA_VERSION`, `LOUHI_LUGH_VERSION`, `LOUHI_LIR_VERSION` | as above | The version of each to build against |
+| `LOUHI_INSTRUMENTED_DEPENDENCIES` | `OFF` | Build the stack's libraries from source, for sanitizer and fuzz builds; `tools/ci.sh asan`, `tsan` and `fuzz` set it |
+| `LOUHI_DANNAN_REPOSITORY` and the same for `DAGDA`, `LUGH`, `LIR` | `../dannan` and so on | Where an instrumented build takes each from |
 
-Nodes are Linux only. With `LOUHI_FETCH_DEPENDENCIES=OFF`, built against the installed
-`libdannan-dev` and `libdagda-dev` as the package is, `cmake --install build` installs the
-binaries, the manual pages, the example configuration (never over an existing one) and the
+Nodes are Linux only. `cmake --install build` installs the binaries, the manual pages, the example configuration (never over an existing one) and the
 systemd unit under the prefix, `/usr/local` by default. It creates no user, so the package
 is the simpler way onto a node.
 
@@ -181,14 +171,6 @@ The settings, by key and flag:
 | `cluster.name`, `cluster.domain` | `--cluster-name`, `--cluster-domain` | A name, and a failure domain |
 | `cluster.heartbeat_ms` and the rest of `cluster.*` | `--cluster-...` | Dannan's node settings, shared by every node binary in the stack: Dannan's `docs/config.md` lists them all |
 | `timing.status_ms`, `timing.seconds` | `--status-ms`, `--seconds` | Status interval (10000), seconds to run (0, until stopped) |
-
-**Renamed in 0.3.0.** The node's own settings are Dannan's shared ones now. A
-configuration from 0.2 renames `node.state` to `cluster.state`, `node.name` and
-`node.domain` to `cluster.name` and `cluster.domain`, `node.listen` and `node.port` to
-`cluster.listen.address` and `cluster.listen.port`, `node.advertise` to
-`cluster.listen.advertise`, and `timing.heartbeat_ms` to `cluster.heartbeat_ms`; the flags
-follow (`--key` is `--cluster-key`, `--state` is `--cluster-state`). An old key in a file
-is warned about and ignored; an old flag is refused.
 | `log.level`, `log.format` | `--log-level`, `--log-format` | Logging |
 | `runtime.docker_socket` | `--docker-socket` | Docker's socket (default `/var/run/docker.sock`) |
 | `runtime.allow_*` | `--allow-*` | The three overrides above |
@@ -207,6 +189,28 @@ is warned about and ignored; an old flag is refused.
 | `lir.client_id` | `--lir-client-id` | This node's Lugh client, for its token to Lir |
 | `lir.client_key`, `lir.client_kid` | `--lir-client-key`, `--lir-client-kid` | Its signing key (PKCS#8 DER, `private_key_jwt`) and the key's kid |
 | `lir.client_secret` | `--lir-client-secret` | Or its secret (`client_secret_basic`); keep in `secrets.yaml` |
+| `store.memory` | `--store-memory` | Keep the records in memory (tests and trials) instead of Dagda |
+
+**Renamed in 0.3.0.** The node's own settings are Dannan's shared ones now. A
+configuration from 0.2 renames `node.state` to `cluster.state`, `node.name` and
+`node.domain` to `cluster.name` and `cluster.domain`, `node.listen` and `node.port` to
+`cluster.listen.address` and `cluster.listen.port`, `node.advertise` to
+`cluster.listen.advertise`, and `timing.heartbeat_ms` to `cluster.heartbeat_ms`; the flags
+follow (`--key` is `--cluster-key`, `--state` is `--cluster-state`). An old key in a file
+is warned about and ignored; an old flag is refused.
+
+### Where the records live
+
+By default the records (projects, quotas, task definitions, tasks and their statuses) are kept
+in Dagda's register map, in a domain of Louhi's own: every node of the cluster holds them, and
+they outlast a restart. louhi-node runs a Dagda node for this, its state under
+`<cluster.state>/dagda`. Dagda seals its ledgers under a key from Dannan's key custody, so a
+node needs `cluster.custody.*` set (Dannan's `docs/config.md`: a passphrase in a variable, or a
+systemd credential), and refuses to start without it, saying so. The node opens custody and
+never makes it: `dannan-custody init`, from `dannan-tools`, makes it once for each node
+([docs/packaging.md](docs/packaging.md) has the steps). `--store-memory` keeps the
+records in memory instead, held only since the node started and shared with no other node: for
+tests and trials.
 
 ### Joining a cluster
 
@@ -218,25 +222,26 @@ cluster:
   bootstrap: [10.0.0.10:7437]
 ```
 
-Any node may serve the API; give each its own listeners and the same issuers. Until
-records are shared (see Status), a task runs on the node whose API took it.
+Any node may serve the API; give each its own listeners and the same issuers. A task
+runs on the node whose API took it (see Status).
 
 ### The API's listeners and Lugh issuers
 
 The API is served when at least one Lugh issuer and at least one listener are given; there
 is no anonymous sign-in, so a listener without an issuer is refused. For HTTPS, set
-`api.https` with `api.tls_chain` and `api.tls_key`; HTTP and HTTPS may both be served. A
+`api.https` with `api.tls_chain` and `api.tls_key`; HTTP and HTTPS may both be served. The
+chain must be ECDSA or Ed25519 throughout: one with an RSA certificate in it is refused. A
 token is accepted from any issuer listed in `lugh.issuer`, when `louhi` is among its
 audiences.
 
 ### Events on Lir
 
 Not yet in a release. The publisher is written and tested, and
-[Lir](https://github.com/tomdionysus/lir) 0.2.0 ships its client, but Lir's broker does
+[Lir](https://github.com/tomdionysus/lir) ships its client, but Lir's broker does
 not yet take the retained messages and wills Louhi's events depend on; they come to a
 Louhi release after it does.
 Until then they build only on request (`-DLOUHI_BUILD_LIR=ON`, or `tools/ci.sh events`),
-against a commit of Lir from before its rewrite. In such a build, with `lir.enabled` the
+against `liblir-dev` 0.2.1. In such a build, with `lir.enabled` the
 node publishes to the Lir nodes it finds in its Dannan cluster.
 It signs in with a token of its own from the Lugh issuers, trying each in turn, as a Lugh
 service principal: `lir.client_id` with either `lir.client_key` and `lir.client_kid`, or
@@ -275,6 +280,11 @@ louhi-ctl login --issuer https://lugh.example --client-id louhi-ctl \
   --endpoint http://10.0.0.10:7480 --endpoint http://10.0.0.11:7480 --scope louhi:admin
 # To sign in, visit https://lugh.example/... and enter the code ...
 ```
+
+The client (`louhi-ctl` here) is an application the operator registers in Lugh, with the
+device code and refresh token grants, and with `offline_access` among its scopes beside
+Louhi's own: login always asks for it, since Lugh gives a refresh token only for it, and is
+refused where the client does not list it.
 
 Login writes the issuer, client id, endpoints and scopes (and `--ca`, when given) to
 `~/.config/louhi/config.yaml`, replacing it, and the tokens to
@@ -367,8 +377,8 @@ or root.
 turn until one answers: past one that cannot be connected to, and for a read past one that
 gives no answer as well. A write that may have reached a node is never sent to another;
 `louhi-ctl` says it may have happened. Any HTTP answer, an error included, is the answer.
-Until records are shared between nodes (see Status), each node answers from what was
-declared to it.
+The nodes share their records, so any of them answers for the cluster; a node run with
+`--store-memory` answers only from what was declared to it.
 
 ## The API in brief
 
@@ -410,7 +420,7 @@ removed.
 
 ## Status
 
-What works today, on one node: the records and their codecs; the Docker driver with the
+What works today, on one node: the records, kept in Dagda's register map; the Docker driver with the
 hardened profile, limits and storage bounds; images by digest from allowed registries;
 read-only host directories and bounded output directories; the agent, with restart,
 backoff, the parked state and the retention of finished tasks; `louhi-node`; the API with
@@ -427,9 +437,8 @@ What it does not do yet:
 - **Placement across nodes.** A task runs on the node that took the request, and quota is
   admitted on that node's view, until Dannan's agreement registers have a durable store
   (Dagda's acceptor store).
-- **Shared, durable records.** Records are kept in memory until Dagda's register map
-  ships: a node holds only what was declared to it since it started, and nodes do not share
-  them.
+- **Records across nodes, proven.** The nodes share their records through Dagda, which is
+  tested against fakes; a run on two nodes is still owed.
 - **Task networking.** The groundwork (network records, security groups as nftables, a
   task's interface on its node) is built and tested but not wired into `louhi-node`; tasks
   have no Docker networking.

@@ -110,7 +110,8 @@ growing and freezes at its slice 4).
 advertises that it does (one process per node, as the stack decided). It
 advertises its capacity (CPU, memory, what is free) and its failure domain
 as Dannan adverts, so placement reads them from the roster. Nodes are Linux
-only (the maintainer); macOS builds the library and runs the unit tests against fakes.
+only (the maintainer), and since 2026-12-10 so is the build: the stack it links
+is packaged for Linux alone.
 
 On each node the agent reconciles: it derives which tasks this node should
 be running, compares that with what the container runtime reports, and acts

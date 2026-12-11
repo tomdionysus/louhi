@@ -38,7 +38,6 @@
 #include <vector>
 
 #include "dannan/test/fixtures/stepped_time.h"
-#include "lir/contract/endpoints.h"
 #include "lir/mqtt/packet.h"
 #include "louhi/events/lir.h"
 
@@ -115,6 +114,8 @@ class FakeNodes final : public dannan::Nodes {
   void withdraw(const std::string&) override {}
   void advertise(const std::string&, std::optional<dannan::net::Bytes>, std::chrono::milliseconds, asio::any_io_executor,
                  std::function<void(dannan::membership::Pushed)>) override {}
+  void advertise(const std::string&, std::optional<dannan::net::Bytes>, std::chrono::milliseconds, dannan::net::PeerBound, asio::any_io_executor,
+                 std::function<void(dannan::membership::Pushed)>) override {}
   dannan::membership::Partition partition() const override { return {}; }
   uint64_t watch_partition(asio::any_io_executor, std::function<void(dannan::membership::Partition)>) override { return 0; }
   void unwatch_partition(uint64_t) override {}
@@ -125,13 +126,14 @@ class FakeNodes final : public dannan::Nodes {
 };
 
 // A node of Lir as the roster shows one: the "lir" advert, and where it
-// serves plain TCP.
+// serves plain TCP. Written out as Lir's contract, version 1, has it on the
+// wire: its development package carries the client and not that header.
 NodeRecord lir_node(uint16_t port) {
   NodeRecord node;
   node.host = "127.0.0.1";
-  node.adverts[std::string(lir::contract::lir_advert)] = {};
-  const auto endpoints = lir::contract::endpoints_advert(lir::contract::Endpoints{{"tcp", "127.0.0.1:" + std::to_string(port)}});
-  node.adverts[std::string(lir::contract::endpoints_advert_key)] = dannan::net::Bytes(endpoints.begin(), endpoints.end());
+  node.adverts["lir"] = {};
+  const std::string endpoints = "tcp=127.0.0.1:" + std::to_string(port);
+  node.adverts["lir.endpoints"] = dannan::net::Bytes(endpoints.begin(), endpoints.end());
   return node;
 }
 
@@ -276,12 +278,13 @@ TEST_F(LirPublisherTest, ConnectsToLirInTheRosterWithAFreshPasswordAndAWillThatC
   ASSERT_TRUE(sink->saw("connected to Lir"));
   EXPECT_TRUE(publisher->connected());
 
-  // Lir goes away and comes back: the password is asked for again.
+  // Lir goes away and comes back: the password is asked for again. The client
+  // tries again at once, so time stands still: moved on here, it could run out
+  // the new attempt's own timeout, and the retry would wait for time to move.
   lir.send(mqtt::Disconnect{mqtt::reason::server_shutting_down, {}});
   lir.close();
   ASSERT_TRUE(sink->saw("not connected to Lir"));
   EXPECT_FALSE(publisher->connected());
-  stepped.advance(std::chrono::minutes(1));
   ASSERT_TRUE(lir.accept());
   const auto again = lir.receive_a<mqtt::Connect>();
   ASSERT_TRUE(again && again->password);
@@ -341,8 +344,8 @@ TEST_F(LirPublisherTest, PublishesAtLeastOnceAndCountsWhatLirRefusesWithoutRetry
   EXPECT_EQ(publisher->dropped(), 2u);
   EXPECT_EQ(sink->count("Lir did not take an event"), 1u) << "the first of a run is logged; the count says the rest";
 
-  // Back again: nothing refused is sent a second time.
-  stepped.advance(std::chrono::minutes(1));
+  // Back again, at once and with no time passed: nothing refused is sent a
+  // second time.
   ASSERT_TRUE(lir.accept());
   ASSERT_TRUE(lir.receive_a<mqtt::Connect>());
   lir.send(mqtt::Connack{});

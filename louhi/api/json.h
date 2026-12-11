@@ -55,8 +55,8 @@ ProjectBody project_body(const boost::json::object& body, std::string_view proje
 model::Quota quota_body(const boost::json::object& body, std::string_view project);
 
 // A definition to register; the revision, the time and the image digests are
-// the system's, left empty here. A volume's kind is "memory" (the default) or
-// "disk".
+// the system's, left empty here. A volume's kind is "memory" (the default),
+// "disk", "host" or "output".
 model::TaskDefinition task_definition_body(const boost::json::object& body, std::string_view project);
 
 struct RunTaskBody {

@@ -43,6 +43,7 @@ enum class Kind : uint8_t {
   subnet = 9,
   route_table = 10,
   security_group = 11,
+  task_stop = 12,
 };
 
 // The format version every kind is written in by this build. 2: a task
@@ -65,6 +66,7 @@ Bytes encode(const Vpc& record);
 Bytes encode(const Subnet& record);
 Bytes encode(const RouteTable& record);
 Bytes encode(const SecurityGroup& record);
+Bytes encode(const TaskStop& record);
 
 Project decode_project(std::span<const uint8_t> bytes);
 Quota decode_quota(std::span<const uint8_t> bytes);
@@ -77,5 +79,6 @@ Vpc decode_vpc(std::span<const uint8_t> bytes);
 Subnet decode_subnet(std::span<const uint8_t> bytes);
 RouteTable decode_route_table(std::span<const uint8_t> bytes);
 SecurityGroup decode_security_group(std::span<const uint8_t> bytes);
+TaskStop decode_task_stop(std::span<const uint8_t> bytes);
 
 }  // namespace louhi::model

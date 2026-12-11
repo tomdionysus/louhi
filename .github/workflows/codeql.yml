@@ -4,7 +4,8 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# CodeQL security analysis of the library, built as in CI.
+# CodeQL security analysis of the library and its programs, built as in CI: on
+# arm64, where the stack's packages are.
 name: CodeQL
 
 # On main, what is released, and weekly.
@@ -24,10 +25,8 @@ permissions:
 
 jobs:
   analyze:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
-    # actions: read lets the analysis find its own run, which a private
-    # repository does not grant by default.
     permissions:
       actions: read
       contents: read
@@ -35,16 +34,16 @@ jobs:
     container:
       image: debian:trixie
     steps:
-      - name: Install packages
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            g++ cmake ninja-build git ca-certificates libboost-dev libssl-dev libyaml-cpp-dev
+      - name: Install git
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install packages
+        run: tools/ci-packages.sh
 
       - uses: github/codeql-action/init@v4
         with:
@@ -54,7 +53,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLOUHI_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git -DLOUHI_LUGH_REPOSITORY=https://github.com/tomdionysus/lugh.git -DLOUHI_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git -DLOUHI_LIR_REPOSITORY=https://github.com/tomdionysus/lir.git
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j "$(nproc)"
 
       - uses: github/codeql-action/analyze@v4

@@ -16,13 +16,15 @@
 
 #include <fcntl.h>
 #include <gtest/gtest.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#ifdef __linux__
 #include <linux/dqblk_xfs.h>
 #include <linux/fs.h>
 #include <linux/quota.h>
 #include <sys/ioctl.h>
-#include <sys/stat.h>
 #include <sys/syscall.h>
-#include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <filesystem>
@@ -37,6 +39,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+#ifdef __linux__
 // A project's hard block limit on the file system holding `path`; zero when it
 // has none.
 uint64_t hard_limit(const std::string& path, uint32_t project) {
@@ -47,6 +50,7 @@ uint64_t hard_limit(const std::string& path, uint32_t project) {
   ::close(fd);
   return got == 0 ? quota.d_blk_hardlimit : 0;
 }
+#endif
 
 struct HostFilesTest : ::testing::Test {
   dannan::test::TempDir dir;
@@ -84,8 +88,10 @@ TEST_F(HostFilesTest, APathThatLeadsOutIsMissingOrIsNotADirectoryIsRefused) {
 TEST_F(HostFilesTest, AnOutputDirectoryIsMadeItsOwnersAloneAndRemovedFollowingNoLink) {
   const fs::path out = dir.path() / "out";
   fs::create_directory(out);
-  const uint32_t uid = ::geteuid() == 0 ? 100000 : ::geteuid();
-  const uint32_t gid = ::geteuid() == 0 ? 100000 : ::getegid();
+  // Root gives it to another user: one below 65536, which a container whose
+  // users are remapped has too (an id it has not is refused, EINVAL).
+  const uint32_t uid = ::geteuid() == 0 ? 1000 : ::geteuid();
+  const uint32_t gid = ::geteuid() == 0 ? 1000 : ::getegid();
   files.make_output(out.string(), "louhi-a", uid, gid, 0);
   struct stat info{};
   ASSERT_EQ(::stat((out / "louhi-a").c_str(), &info), 0);
@@ -127,6 +133,7 @@ TEST_F(HostFilesTest, ABoundNeedsProjectQuotas) {
     EXPECT_THROW(files.make_output(out.string(), "louhi-b", ::geteuid(), ::getegid(), 1 << 20), std::runtime_error);
     GTEST_SKIP() << "LOUHI_TEST_XFS_OUTPUT is not set: the bound itself is not tried";
   }
+#ifdef __linux__
   const std::string name = "louhi-test-" + std::to_string(::getpid());
   files.make_output(xfs, name, ::geteuid(), ::getegid(), 1 << 20);
   // Two MiB into a one MiB bound fails.
@@ -151,4 +158,7 @@ TEST_F(HostFilesTest, ABoundNeedsProjectQuotas) {
   files.remove_output(xfs, name);
   EXPECT_FALSE(fs::exists(fs::path(xfs) / name));
   EXPECT_EQ(hard_limit(xfs, project), 0u) << "the project's limit is cleared with its directory";
+#else
+  FAIL() << "LOUHI_TEST_XFS_OUTPUT is set where there are no project quotas";
+#endif
 }

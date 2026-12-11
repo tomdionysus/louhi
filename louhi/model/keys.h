@@ -23,6 +23,7 @@
 //   taskdef/<project>/<family>/<revision, ten digits>
 //   service/<project>/<service>
 //   task/<project>/<task id>
+//   taskstop/<project>/<task id>       the task's stop, absorbing (records.h)
 //   taskstatus/<task id>/<node id>     one per node that ran it
 //   node/<node id>
 //   vpc/<project>/<vpc>
@@ -42,6 +43,7 @@ std::string key(const Vpc& record);
 std::string key(const Subnet& record);
 std::string key(const RouteTable& record);
 std::string key(const SecurityGroup& record);
+std::string key(const TaskStop& record);
 
 // The key of one revision, as a task names it.
 std::string task_definition_key(std::string_view project, std::string_view family, uint32_t revision);
@@ -53,6 +55,8 @@ std::string task_definitions_prefix(std::string_view project, std::string_view f
 std::string services_prefix(std::string_view project);
 std::string tasks_prefix(std::string_view project);
 std::string task_statuses_prefix(const TaskId& task);
+// Every project's stops when empty, as tasks_prefix.
+std::string task_stops_prefix(std::string_view project);
 // A VPC's subnets, route tables and security groups.
 std::string subnets_prefix(std::string_view project, std::string_view vpc);
 std::string route_tables_prefix(std::string_view project, std::string_view vpc);

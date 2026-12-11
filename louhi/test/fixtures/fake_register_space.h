@@ -1,0 +1,152 @@
+//
+// Louhi - The Distributed Compute Layer
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#pragma once
+
+#include <boost/asio/post.hpp>
+#include <map>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "louhi/store/register_space.h"
+
+// A register space in memory (store/register_space.h): every head kept as a
+// snapshot by its generation, so the changes between any two are a diff of
+// two snapshots; a peer's write is a commit no caller waits on. A test fails
+// the next load, change read or caught-up answer as it likes, and has a peer's
+// commit arrive with that answer. Thread-safe.
+namespace louhi::test {
+
+class FakeRegisterSpace final : public store::RegisterSpace {
+ public:
+  FakeRegisterSpace() : _snapshots(1) {}
+
+  int fail_loads = 0;
+  int fail_changes = 0;
+  int fail_caught_up = 0;
+  // Folded in by the next caught-up answer, as Dagda moves the view to the head
+  // it names.
+  std::vector<store::Op> arrives_with_caught_up;
+
+  store::Head current() const override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return head_of(_snapshots.size() - 1);
+  }
+  void load(store::Deadline, store::Executor executor, store::Completion<std::pair<store::Head, std::vector<store::Entry>>> done) override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    ++loads;
+    if (fail_loads > 0) {
+      --fail_loads;
+      return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "no answer"});
+    }
+    std::vector<store::Entry> entries;
+    for (const auto& [key, value] : _snapshots.back()) entries.push_back({key, value});
+    post(executor, std::move(done), std::make_pair(head_of(_snapshots.size() - 1), std::move(entries)));
+  }
+  void changes(store::Head before, store::Head after, store::Deadline, store::Executor executor, store::Completion<std::vector<store::Change>> done) override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (fail_changes > 0) {
+      --fail_changes;
+      return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "no answer"});
+    }
+    const auto& a = _snapshots.at(before.generation);
+    const auto& b = _snapshots.at(after.generation);
+    std::vector<store::Change> out;
+    for (const auto& [key, value] : b) {
+      const auto old = a.find(key);
+      if (old == a.end() || old->second != value) out.push_back({key, value});
+    }
+    for (const auto& [key, value] : a)
+      if (b.count(key) == 0) out.push_back({key, std::nullopt});
+    post(executor, std::move(done), std::move(out));
+  }
+  void commit(std::vector<store::Op> ops, store::Deadline, store::Executor executor, store::Completion<store::Done> done) override {
+    std::vector<Moved> told;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      told = apply(ops);
+      post(executor, std::move(done), store::Done{});
+    }
+    for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
+  }
+  void caught_up(store::Deadline, store::Executor executor, store::Completion<store::Head> done) override {
+    std::vector<Moved> told;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      if (fail_caught_up > 0) {
+        --fail_caught_up;
+        return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "a peer did not answer"});
+      }
+      if (!arrives_with_caught_up.empty()) told = apply(std::exchange(arrives_with_caught_up, {}));
+      post(executor, std::move(done), head_of(_snapshots.size() - 1));
+    }
+    for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
+  }
+  uint64_t watch(store::Executor executor, std::function<void(store::Head, store::Head)> moved) override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    const uint64_t id = _next++;
+    _watchers.emplace(id, std::make_pair(std::move(executor), std::move(moved)));
+    return id;
+  }
+  void unwatch(uint64_t id) override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _watchers.erase(id);
+  }
+
+  // A peer's commit arriving: the head moves, no caller waits.
+  void peer(std::vector<store::Op> ops) {
+    std::vector<Moved> told;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      told = apply(ops);
+    }
+    for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
+  }
+
+  int loads = 0;
+
+ private:
+  using Watcher = std::pair<store::Executor, std::function<void(store::Head, store::Head)>>;
+  using Moved = std::pair<Watcher, std::pair<store::Head, store::Head>>;
+
+  static store::Head head_of(size_t generation) {
+    store::Head head;
+    head.generation = generation;
+    head.hash[0] = static_cast<uint8_t>(generation);
+    return head;
+  }
+  // Under _mutex.
+  std::vector<Moved> apply(const std::vector<store::Op>& ops) {
+    auto next = _snapshots.back();
+    for (const auto& op : ops) {
+      if (op.value)
+        next[op.key] = *op.value;
+      else
+        next.erase(op.key);
+    }
+    const store::Head before = head_of(_snapshots.size() - 1);
+    _snapshots.push_back(std::move(next));
+    const store::Head after = head_of(_snapshots.size() - 1);
+    std::vector<Moved> told;
+    for (const auto& [id, watcher] : _watchers) told.push_back({watcher, {before, after}});
+    return told;
+  }
+  // The completion takes the value or the error as its Result.
+  template <class Done, class Value>
+  static void post(const store::Executor& executor, Done done, Value value) {
+    boost::asio::post(executor, [done = std::move(done), value = std::move(value)]() mutable { done(std::move(value)); });
+  }
+
+  mutable std::mutex _mutex;
+  std::vector<std::map<std::string, store::Bytes>> _snapshots;
+  std::map<uint64_t, Watcher> _watchers;
+  uint64_t _next = 1;
+};
+
+}  // namespace louhi::test

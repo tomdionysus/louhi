@@ -1,344 +1,292 @@
 # Louhi - Active Work
 
-Last updated: 2026-11-22. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-10. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
 
-**State.** **0.3.0 is released** (2026-11-23): tag `0.3.0` on `main`;
-`develop` is `main` merged back. No feature branch is open (COMPLETED.md,
-"0.3.0 released"). Items 1 and 2 are done, the trial included; every other
-item waits on another project's release (Dagda's register map, Dannan
-0.12.0 and 0.13.0, Lir 0.3.0), or (item 4) on the maintainer's go-ahead.
+**Resumed 2026-12-10** (the maintainer, directly and by the coordinating
+session). The focus is still the cryptography work: the latest Dannan and
+Dagda Louhi can take. In progress: the update below, **built and passing** (2026-12-10: 432 passed,
+14 skipped, 0 failed). It waits on
+`lugh-dev` 0.8.0, signed and not yet on the site; the coordinating session says
+when it is. Then Dannan 0.15.0
+and Dagda's post-quantum releases as each lands (Next, item 3). On cores,
+the release gates of Dannan, Dagda, Ilmarinen and Lugh go first.
 
-- **Pins:** Dannan `0.11.1`, Dagda `0.4.0`, Lugh `0.6.0`; Lir develop
-  `1223ea2` only when `LOUHI_BUILD_LIR` is on (off by default: Lir's broker
-  does not take retain and wills yet).
-- **Tests:** 429 with Lir off (427 run where there is no xfs with project
-  quotas, 2 skipped); 431 with it on.
+**State.** 0.3.0 is released (tag `0.3.0` on `main`, Dannan 0.11.1, Dagda
+0.4.0, Lugh 0.6.0, all fetched by FetchContent). `develop` is at the store
+design (`e129a73`). `feature/dagda-store` (pushed to origin and forge) holds
+item 3: the absorbing stop in its own key, `DagdaStore` over a
+`RegisterSpace` seam, `DagdaSpace` on Dagda's `Context`, and `louhi-node`
+with the records in Dagda by default (`--store-memory` for tests and
+trials; key custody required; a Dagda node with no DATA backend). It was
+built against Dagda develop `00e0a9f` first (441 passed), and now as below.
 
-**The deb on node-c.** Dannan 0.9.2's and Dagda 0.3.2's packages and
-lintian are installed there (the maintainer's go-ahead, 2026-11-20, kept
-for every project). The mirrors are `/root/louhi-pkg/*.git`; refresh
-`louhi.git` and `lugh.git` with rsync first, then `chown -R root:root`
-them (rsync keeps the Mac's owner, and git refuses a clone from a
-repository another user owns). Then, in `/root/louhi-pkg`:
-clone `louhi.git`, check out the release, and run
-`DEB_BUILD_OPTIONS="nocheck parallel=2" LOUHI_LUGH_REPOSITORY=/root/louhi-pkg/lugh.git nice -n 19 tools/build-deb.sh`,
-then `lintian --fail-on error,warning build-deb/*.changes`.
-`build/pkg.sh` (untracked) is the whole script, including the
-Dannan and Dagda packages, which need not be built again.
+**The dependency update** (the coordinating session's step D), on
+`feature/dagda-store` (the maintainer, 2026-12-07):
+- The stack from its apt `-dev` packages by `find_package` (Dannan 0.14.1,
+  Dagda 0.8.2 or a later 0.8, Lugh 0.8.0, Lir 0.2.1, Boost 1.92.0), each version a
+  cache variable; nothing fetched but by `tools/ci.sh asan`, `tsan` and
+  `fuzz` (`LOUHI_INSTRUMENTED_DEPENDENCIES`). `debian/` repinned;
+  Louhi's own Boost.JSON translation unit removed; the hosted workflows
+  rewritten (below).
+- The store: the load reads one exact head (`list_at`), and `ready()` waits
+  for Dagda's caught-up answer and for the mirror to hold what it covered.
+- `decoded()` refuses a malformed escape (Dannan's default became literal).
+- `louhi-ctl login` asks for `offline_access` in the device flow: since Lugh
+  0.7.0 a refresh token is given only for it, and the operator lists it for
+  the client (README). Not for a service principal.
+
+**The run** (node-c, 2026-12-10, release, g++, warnings as errors): Dannan
+0.14.1, Dagda 0.8.2, Lir 0.2.1 and the staged Lugh 0.8.0; **446 tests, 432
+passed, 14 skipped** (13 want a Docker socket, 1 an XFS path), no warning. The
+Lugh session has been told. The staged Lugh was unpacked beside the build tree
+and not installed: if the published file's sha256 is not
+`cddbaac1a40cbabce1eb54b59c644e670c8408a6e4229d0d670c0955adc601c2`, the suite is
+run again. Signing in to a running Lugh is not covered.
+
+Left, **blocked on `lugh-dev` 0.8.0 being published:** the hosted workflow's
+trial, the squash onto `develop`, the push to origin and forge, and word to the
+coordinating session. No release unless the repin needs one, and then ask it
+first.
+
+**`LLMS.yaml` is written** (2026-12-10) and goes out with the next tagged
+release. It points to detail and does not hold it (the maintainer, 2026-12-10:
+the format has a maximum size, 1 MB, and the file is 20 kB). The coordinating
+session has cleared it for the tag, but it is updated and rationalised again
+before it (the standing order, below). It has no `distribution` section, because no Louhi
+package is published: add one in the commit that follows the first. That is the
+next release and not 0.3.0, which still accepts RSA (the coordinating session's
+advice); its debs are staged for the maintainer to sign, with their sha256s sent
+to the coordinating session.
+
+**GitHub CI.** The maintainer, 2026-12-10: "There absolutely should be Github
+CI. But it should work properly" (relayed by the coordinating session, whose
+order is `../lir-develop-cluster/build/github-ci-order.md`); and, asked here
+about the failing workflow, "Find out why failing, fix if here, and tell
+coordinator about the rest". So the squash replaces both workflows with ones
+that pass; it does not remove them.
+
+Written on this branch, **not yet run**:
+- `ci.yml`: push to develop and main only; six of `tools/ci.sh`'s steps
+  (check, release, events, clang, tidy, coverage) in a trixie container on the
+  arm64 runner, the stack linked from its published packages. No macOS job, no
+  x86-64, no sanitizers, no sibling fetched, so the 403s met fetching Dannan
+  cannot recur. `codeql.yml`: main and weekly, the same way. CodeQL's support for
+  arm64 Linux is a beta, and it cannot be tried before its first hosted run.
+- `tools/ci-packages.sh` installs the packages, at the versions read from
+  `CMakeLists.txt`. Both workflows run it, and so does the trial on a Pi.
+
+- The actions are at the majors current on 2026-12-10: `actions/checkout` v7,
+  `codecov/codecov-action` v7, `github/codeql-action` v4 (the coordinating
+  session asked; Lugh's v4 checkout is warned about for Node 20). By their notes
+  nothing in between touches how they are used here; only a hosted run proves
+  it. Otherwise `ci.yml` has the shape of Lugh's, which passes: its gcc and
+  clang jobs took 5 to 8 minutes, coverage 33.
+
+Two causes of the old failures, both Louhi's:
+- macOS, every run since 2026-11-22: the quota code is now under a Linux guard
+  (`fc0a0c4`). Louhi is built on Linux only, so nothing proves the guard and no
+  more is done on it.
+- The events job, once (main, 2026-11-23): `LirPublisherTest` moved the stepped
+  clock on as the client reconnected, which ran out the new attempt's timeout.
+  Fixed and proved (`COMPLETED.md`).
+
+With `lugh-dev` 0.8.0 published, the workflow's own commands are run in a
+`debian:trixie` container on the claimed Pi (a board note first, the container
+removed after). Then the squash, whose first hosted run is watched, and the
+result sent to the coordinating session; done when develop and main both pass.
+Until then no push to develop or main but that squash.
+
+**`feature/ioc-check`**, off this branch in the worktree `build/worktrees/ioc`:
+the IoC findings below, the injected clocks Dannan 0.15.0 will demand, and the
+check test. **Built and passing** (2026-12-10: 438 passed, 14 skipped); its
+record is on that branch. It is squashed onto `develop` on its own, after this one.
+
+**Owed after the update:** the two-node run of the Dagda
+store; the moves onto
+Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 ## Next, in order
 
-1. **Done (0.2.0 to 0.3.0; the trial ran 2026-11-23, COMPLETED.md).** What
-   follows is kept for the record of how it was decided; the next step for
-   the build cluster on Louhi is the maintainer's, with the coordinating
-   session. **Louhi 0.2.0: what the build cluster needs to run on Louhi.** The
-   maintainer said yes in principle (2026-11-22, by the coordinating
-   session) to moving the build cluster onto Louhi: a trial on node-c
-   alone, one project's test runs (not builds), Louhi's nodes their own
-   Dannan cluster (never the standing one), its cores one claim on the
-   board; HIL and TSan stay on the board. Installing `louhi-node` on node-c
-   is the trial itself: tell the coordinating session first. Each step on
-   its own `feature/<name>`, tests first:
-   - (a) **A finished task frees what it held.** A task run on its own
-     whose node reports it stopped no longer counts against its project's
-     quota or its node's allocation; today it counts until someone stops
-     it. `Assignment` carries this node's stored status of the task.
-   - (b) **Node-capacity admission.** RunTask refuses (409, "capacity") a
-     task this node cannot hold beside what it has admitted (its last
-     report's total less what is allocated and pending), and answers 503
-     while the node has not reported. A refusal, not yet a queue.
-   - (c) **`louhi-ctl` client-credentials login**, for a Lugh service
-     principal per project (scope `louhi:<project>:run` and `:read`), on
-     `lugh::client::TokenSource`.
-   - (d) **Retention of exited containers.** A finished task's containers
-     and volumes are removed a set time after it stopped (the node's
-     `--retain-finished`, a day by default); the agent never launches
-     again a task run on its own whose stored status is stopped, so a
-     restarted agent does not rerun a finished job whose containers are
-     gone.
-   - (e) **GetTaskLogs**, bounded and paged, from the retained containers
-     through the driver (Docker's multiplexed log stream, a fuzzed
-     parser). Log text is bytes from a workload: it reaches JSON only as
-     valid UTF-8, which needs Dannan 0.10.x's `encoding::utf8_length`
-     (not in 0.9.2), so this step comes with item 2 (the maintainer,
-     2026-11-22: wait for Dannan 0.10.x; no base64 stand-in).
-   - (f) **Host-directory mounts** (the maintainer, 2026-11-22): the
-     operator lists host directories on the node; a task definition mounts
-     a source under one read-only and gets an output directory read-write,
-     with four controls: each path resolved and checked against the list
-     (no `..`, no symlink out); every task its own output subdirectory,
-     made by Louhi, never shared; a quota on the output area (xfs project
-     quota, as for scratch); the output mounted `nosuid,nodev`. Whatever
-     reads the output treats it as untrusted. The rest of the hardened
-     profile is unchanged.
-   - 0.2.0 is (a) to (d) and (f); (e) comes with item 2.
-   - **Where it stands (2026-11-22):** (a) to (d) and (f) are on
-     `develop` (`78d75e7`, `31de887`), the version 0.2.0 (`ce80724`,
-     pushed). Gates passed at `ce80724`: release on node-c 421 of 421 (the
-     xfs quota test with `LOUHI_TEST_XFS_OUTPUT`), ASan and TSan on node-d
-     419 passed and 2 skipped each (no xfs there), events on node-c 423,
-     fuzz (four targets, 60 s each, no crash); the deb on node-c lintian
-     clean; clang on node-d 407 passed, 14 skipped. Released as 0.2.0
-     (COMPLETED.md).
-   - **Then the trial** on node-c: tell the coordinating session first; it
-     adds the board claim for Louhi's cores. Output area
-     `/var/lib/docker/louhi-output` on Docker's xfs (the maintainer,
-     2026-11-22), removed after the trial; a Dannan cluster of Louhi's
-     own; one project's test runs. The maintainer's answers (2026-11-23):
-     the issuer is the Lugh already on the cluster, with a service
-     principal for project `louhi` (scopes `louhi:louhi:run` and
-     `louhi:louhi:read`, audience `louhi`, a client secret); the runs are
-     Louhi's own tests; all four cores, `--offer-cpu-millis 4000` under a
-     4-core claim, in a quiet window; whenever neptune has room. Still to
-     settle: the issuer's URL and the client (asked of Lugh), and how the
-     test binary runs in a container (the image and its libraries).
-     Lugh (2026-11-23): neptune's Lugh goes to 0.6.0 with issuer
-     `https://corvus-neptune`, client secrets allowed, an api app with the
-     scope prefix `louhi`, and the service client named `louhi-trial` (its
-     client_id is Lugh's, `app_` and 22 characters), its secret in
-     `/root/louhi-trial.secret` (0600) on neptune; the certificate is
-     self-signed (CN corvus-neptune). Lugh says when it is up. neptune has
-     `debian:trixie` locally; the test binary is
-     `build-ci/release/louhi_tests` on a Pi; its libraries are checked on
-     the day, under the claim. Lugh 0.6.0 is on Dannan 0.11.0 (item 2).
-     Lugh (2026-11-23, later): the issuer is up; client `louhi-trial` is
-     `app_b6w0VQ2OlQY2bk9gWUorPg`; asked for `louhi:louhi:register` on it
-     and an admin client (`louhi:admin`) for the project and quota. The
-     trial runs the `louhi-node` built on neptune (no package installed),
-     as root in a transient unit (`louhi-trial`): output directories and
-     their quotas need root, which the packaged `louhi` user lacks, a gap
-     for the package before a real deployment. The scripts are
-     `build/trial/` (untracked): `up.sh`, `run.sh`, `down.sh` and the
-     definition, Louhi's own tests in `debian:trixie` reading the build
-     tree and the host's libraries read-only, writing to an output volume.
-2. **Done in 0.3.0 (COMPLETED.md); what remains below is for Dannan 0.12.0
-   and 0.13.0.** **Dannan 0.11.1, Dagda 0.4.0, Lugh 0.6.0: unblocked** (the coordinating
-   session, 2026-11-23: Dagda 0.4.0 is tagged on Dannan 0.11.1; Lugh 0.6.0
-   is on Dannan 0.11.0, the same SONAME). The repin is Dannan 0.11.1, Dagda
-   0.4.0, Lugh 0.6.0, and step (e), GetTaskLogs, comes with it, since
-   `encoding::utf8_length` is in every Dannan since 0.10.0. Lir 0.2.0's
-   client is on Dannan 0.10.2, so the events build (`LOUHI_BUILD_LIR`)
-   waits on a Lir on 0.11. Earlier notes: Lugh had: 0.4.0 (2026-11-22) is
-   on Dannan 0.10.2 and lir::mqtt 0.1.0, carries the five TokenSource cases,
-   and leaves lugh_client's API as 0.2.0's; its `lugh-node` flags are
-   renamed (`--server-address`, `--server-port`, `--oauth-issuer`,
-   `--oauth-mtls-port`), which touches nothing of Louhi's, as nothing of
-   Louhi's starts `lugh-node`. Lugh 0.5.0 (released 2026-11-22, on Dannan
-   0.10.2, with the five TokenSource cases; take it at this step) makes
-   lugh_client's `Fault`, `Outcome`, `Completion`, `Done`,
-   `Executor` and `Deadline` aliases of Dannan's `contract/completion.h`,
-   with two new fault kinds (`unavailable`, `timed_out`) where it said
-   `failed`, and `lugh::undecided(fault)`; a reply lugh_client cannot read
-   now answers `invalid`, not `failed`. Checked: nothing in Louhi
-   switches over a fault kind (its only uses are `ok()` and the message, in
-   `ctl/ctl.cpp`), so Louhi needs no change for it. Read Dagda's and Lugh's changelogs' "Adopting" notes again then.
-   Found so far against Louhi:
-   - `admit::RequestId` becomes `identity::RandomId<Tag>`;
-   - the four fuzz targets register with `dannan::testing` and run under
-     `dannan::fuzz::smoke` in `louhi_tests`, replacing Louhi's drivers;
-   - `listen::Prefix::parse` now refuses host bits set: check
-     `model::parse_range`, the security-group and allow-list prefixes,
-     their tests and the README's examples; refuse them too, and say so in
-     the API's errors;
-   - the admit simulation tests' teardown workaround (the weak_ptr and
-     owned attempts) goes: Dannan fixed the Agreement lifetime faults and
-     (0.10.1) a node's stop racing a scheduled step;
-   - `agree::MemoryStore` (and `each_held`), `status::SwappableSink`,
-     `test::RecordingSink`, `encoding/base.h`, the durable directory
-     helpers, `Completion<T>` and `Outcome<T>` replace Louhi's own where
-     they match; `RetryPolicy::unbounded` is already used;
-   - CI: the asan and tsan steps pass `-DDANNAN_SANITIZE=address|thread`
-     beside the global flags, and check `nm -D --undefined-only` on
-     `libdannan.so` for `__asan_` or `__tsan_`;
-   - the node's config on Dannan's `docs/config.md`: layers defaults,
-     YAML, `secrets.yaml`, environment, command line; key `a.b` is
-     `--a-b` and `LOUHI_A_B`; the shared keys `log.level` and
-     `log.format`. Check every flag of `louhi-node` and `louhi-ctl`
-     against that rule.
-   - Dannan 0.11.0 (announced 2026-11-22, the maintainer's ruling on the
-     section): the node's own settings come from
-     `dannan::config::add_node_settings(reader, "LOUHI")` and
-     `node_config(settings)` (`dannan/config/node_settings.h`), all under
-     `cluster.*`. `tools/louhi_node.cpp` drops its copy: `node.state`,
-     `node.name`, `node.domain`, `node.listen`, `node.port`,
-     `node.advertise` and `timing.heartbeat_ms` become `cluster.state`,
-     `cluster.name`, `cluster.domain`, `cluster.listen.address`,
-     `cluster.listen.port`, `cluster.listen.advertise` and
-     `cluster.heartbeat_ms`; Louhi keeps its rule that a state and a key
-     are required, and the README gets a renaming note. On Dannan's
-     develop since 2026-11-22. 0.11.0 also adds `Fault::cancelled` after
-     `failed`: nothing in Louhi switches over `Fault` (checked).
-3. **The Dagda store** (the rest of step 4), on Dagda's register map (its
-   D6 design, `../dagda/TODO/2026-11-20-register-map.md`, with Louhi's
-   review taken), when Dagda releases it with the `AcceptorStore` and the
-   caught-up signal:
-   - the API onto the registers: RegisterTaskDefinition takes its revision
-     from `take_revision`, RunTask admits through `admit_tasks`, StopTask
-     releases through `release_task`. Which replica set serves Louhi's
-     slots (`Serving`) goes to the maintainer with a recommendation then;
-   - the records in a domain "louhi" (key from the cluster key by HKDF
-     under "louhi/storage/v1"), spaces under "louhi/", tombstones "never";
-     every record under 64 KiB but a task definition, which goes to a Dagda
-     object when over it;
-   - a task record merges with "wanted stopped" absorbing, other field
-     groups last-writer-wins on Dannan's hybrid clock;
-   - the store stays `Whole::never` for the agent until the caught-up
-     signal says whole (discipline 3). Whether "alone" (no peer to compare)
-     counts as whole goes to the maintainer then.
-4. **Networking:** a task's network namespace on one node, the `nft`
-   driver behind `net::Firewall` (the pieces are built and unit-tested). On
-   a Pi it creates namespaces and loads nftables rules: the maintainer's
-   go-ahead first, a board note, everything removed after. Service
-   discovery (design step 10) depends on no other project's DNS (the
-   maintainer, 2026-11-23): names are resolved with the system's resolver,
-   or a resolver in Dannan if that is ever simpler; Dannan's DNS responder
-   is dropped, and Louhi asks nothing of Manannan (a request sent earlier
-   the same day on a wrong steer was withdrawn). How a service's name
-   reaches a task's resolver is decided with the maintainer when this item
-   starts. A Dannan seed stays HOST:PORT.
-5. **Steps 6, 7 and the rest of 9** on Dannan's agreement registers:
-   placement, then services, then address allocation, on the same
-   `AcceptorStore`. Nothing that places across nodes, allocates addresses
-   or keeps a service's count is built without it.
-6. **Events back on**, when Lir's rewritten broker accepts retained
-   messages and wills. The client is released: Lir 0.2.0 (tag `0.2.0`,
-   `9085820` on main, 2026-11-22), packaged as `liblir-client0.2` with
-   `liblir-dev` 0.2.0; its contract `lir/client/client.h` is the stored
-   contract header byte for byte, so Louhi's calls stand;
-   `find_package(lir 0.2.0 CONFIG REQUIRED)` and `lir::client`, Build-Depends
-   `liblir-dev (>= 0.2.0), liblir-dev (<< 0.3~)`. The broker that takes
-   retain and wills will be Lir 0.3.0, which waits on Dagda's D6 (register
-   map) and D5 (leases, wills) (the maintainer's ruling, by the
-   coordinating session, 2026-11-23). The client is on Dannan 0.10.2,
-   so it follows item 2, and `liblir-dev` now depends on `libboost-dev`. Until
-   Dagda's nouns ship, that broker grants QoS 0 only (until D9), no retain
-   (until D6), and refuses every will at CONNECT (until D5): the maintainer's
-   ruling, 2026-11-22, sent by Lir. Louhi's publisher sets a retained QoS 1
-   will, so every CONNECT would be refused. Decided with Lir (2026-11-22):
-   the pin stays on `e40dd2e` and events stay off until D5 and D6 ship, as
-   the retained statuses and the will are how a consumer recovers and how a
-   dead node's status clears (design, "Events"); no QoS 0, unretained,
-   will-less mode. Then: pin the release, QoS 1 if D9 has shipped and
-   otherwise QoS 0 for every topic, keep retain and the will, turn
+1. **Item 3 finished:** the Dagda store run on two louhi-nodes with
+   custody, their own cluster, on two Pis with the coordinating session.
+   Custody is made there by the steps in `docs/packaging.md`, which were
+   written from Dannan's tool and have not been run. **Before the next tag**
+   they are run exactly as written, from the built package on a clean machine;
+   this run counts only if it does that.
+2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
+   tests first): `supervise::ProcessCommands` for `net/command.cpp`'s real
+   runner (the fakes stay); `supervise::run_node_program` for
+   `louhi_node.cpp`'s scaffolding (it has the default configuration path,
+   a `before_start` hook for `--retire`, `node.seconds`, `on_status`);
+   readiness and health (`status/readiness.h`); `agree::Registers` (0.13.0)
+   for `admit::AgreementRegisters`, `take_revision`, `admit_tasks` and
+   `release_task` staying Louhi's; `http::Server`, Router and Client for
+   `api/http.cpp` and `api/client.cpp`.
+3. **P0, with Dannan 0.15.0 and Dagda's v20 (Dagda 0.10.0):** the
+   `crypto::openssl::StandardSuite` built once in the root and passed to
+   `Node` and `run_node_program`; custody v2 (`dannan-custody upgrade`);
+   `ClusterKey::master()` and `derive`; the root builds `SteadyTimeSource`
+   and `SystemWallClock` and hands them in (`steady_time_source()`,
+   `system_wall_clock()` and their defaults are gone, Dannan `b4f9240`; a
+   clock left null in an options struct throws); a cleanly stopped peer
+   reads whole, not minority (`237b3f2`). The API's HTTPS listener names its
+   key exchange groups (`TlsTuning::groups`; unset today, so OpenSSL's
+   defaults), with a test of the group a handshake agrees. The storage key: Dagda's migration re-seals
+   everything Louhi holds, and Louhi re-encrypts nothing (Dagda,
+   2026-12-07): offline at the cut, `dagda-migrate --to-v20` on
+   `<cluster.state>/dagda` with `--storage-label-from louhi/storage/v1
+   --storage-label-to louhi/storage/2`; then the root derives the key from
+   the v2 master under "louhi/storage/2" (HKDF-SHA384, 32 bytes) and loads
+   the v1 key no more. `Head.hash` widens to 48 bytes (contract 9).
+4. **Networking** (item 4 before): a task's network namespace on one node,
+   the `nft` driver behind `net::Firewall`. On a Pi it creates namespaces
+   and loads nftables rules: the maintainer's go-ahead first, a board note,
+   everything removed after. Service discovery depends on no other
+   project's DNS (the maintainer, 2026-11-23).
+5. **Placement, services, address allocation** on `agree::Registers` with
+   Dagda's durable `AcceptorStore` (`dagda::agree::DurableStore`, Dagda
+   0.11.0). Nothing that places across nodes, allocates addresses or keeps
+   a service's count is built before it.
+   A node that lost its state is recovered with `Agreement::recover()` from
+   Dannan 0.15.0 only: in 0.14.x it can miss a register or let a forgotten
+   promise be counted. It waits 11 s before it reads, so its deadline is
+   longer than that (Dannan, `975ce49`, 2026-12-10). Louhi does not call it yet.
+6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
+   it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
 7. **Owed end to end**, when a Lugh issuer is at hand: `louhi-ctl login`
    and the node's token against a real Lugh; task events live on Lir; a
    private registry signed in to for real.
-8. **The image store on Dagda** (step 13's second half), after item 3.
-9. **The dashboard** (`2026-11-20-dashboard.md`), on Lugh's
-   `@lugh/admin-ui` and Dannan's HTTP core. `@lugh/admin-ui` is on Lugh's
-   develop (`05ebbaf`, 2026-11-22) and ships in Lugh's next tag: source in
-   `lugh/ui`, built by Louhi's own Vite, depended on by file path at a
-   Lugh tag (`"@lugh/admin-ui": "file:<lugh>/lugh/ui"`); import
-   `styles/reset.css` then `styles/admin.css` once at the root; peers
-   react 19, react-dom, react-router 7. It gives `ApiClient` (a base path),
-   `StatusPill` (a state-to-colour map), `SignIn` (own password, Lugh's
-   code flow with PKCE, or both), `AdminShell`, `NavBar`, `Messages`,
-   `Confirm`, `DataTable`, `DetailPanel`, `useEvents`, `useLoad`, `useAct`.
-   The read-only JSON view stays Louhi's own. Lugh's CHANGELOG
-   "Unreleased" has the rest.
+8. **Objects on Dagda:** a task definition over 64 KiB, and the image
+   store, once Dagda's staged hold (put, then the naming commit) exists;
+   the register-space collector shipped in Dagda 0.8.2. The Dagda node
+   then needs a DATA backend. Dagda runs the GC; Louhi never runs a collector.
+9. **The dashboard** (`2026-11-20-dashboard.md`) on `@lugh/admin-ui` and
+   Dannan's HTTP core; the read-only JSON view is owed by Lugh, unscheduled.
+10. **An API reference a reader can open without a node:** `docs/openapi.json`,
+   written by the code that serves `/v1/openapi.json`, with a test that fails
+   when the two differ. Chosen over a page written by hand, which would drift.
+   The commit that adds it points `LLMS.yaml` at it.
+11. **IoC check test** and the IoC findings (audit, 2026-12-07, below): begun on
+   `feature/ioc-check` (Resume here).
 
 ## Waiting on others
 
-- **Dagda:** 0.4.0 is out (on Dannan 0.11.1); the register map, the
-  `AcceptorStore` and caught-up (items 3, 5 and 8), which the coordinating
-  session has asked Dagda to put first.
-- **Dannan:** for 0.12.0: the HTTP core (`api/client.cpp` moves onto its
-  client), the process runner (`net/command.*` moves to it), the register
-  layer, and the credential helper and keyed limits (the dashboard). The
-  process runner is on Dannan's develop (2026-11-23):
-  `dannan/supervise/command.h`, `supervise::ProcessCommands(io).run(
-  Invocation, deadline, executor, done)` answering
-  `Outcome<CommandResult>`; each run its own process group, killed whole at
-  the deadline, on cancel and on stop; default signals and no descriptor of
-  the node in the child; `timed_out` and `cancelled` carry the output so
-  far. At 0.12.0, `net::Commands`' real implementation becomes a wrapper on
-  it, or goes; the fakes stay Louhi's. Also for 0.12.0, the node-program
-  helper (`supervise::run_node_program`, Dannan's
-  `TODO/2026-11-23-node-program.md`), which replaces `louhi_node.cpp`'s
-  scaffolding; Louhi asked (2026-11-23) for a default configuration path,
-  a hook that runs `--retire` instead of the node, a `node.seconds`, and
-  either status-line fields or none.
-- **Lugh:** nothing for item 2 (0.6.0 is out); neptune's issuer for the
-  trial waits on the maintainer's word in Lugh's session.
-- **Lir:** a client on Dannan 0.11 (for the events build), and its broker
-  taking retain and wills once Dagda's D5 and D6 ship; it says when (item
-  6). Lir 0.2.0's client is on Dannan 0.10.2.
-- **The maintainer:** a join to the standing Lir cluster
-  needs his word each time.
+| Owner | What | Release | Confirmed |
+|---|---|---|---|
+| Lugh | `lugh-dev` 0.8.0 on Dannan 0.14.1 published to apt (blocks the workflow's trial and the squash) | 0.8.0, tagged and staged; the maintainer signs | yes (Lugh, 2026-12-10) |
+| Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
+| Dagda | durable `AcceptorStore` | 0.11.0 | planned, no date |
+| Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp:295` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
+| Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | in progress |
+| Lir | broker with retained messages and wills | 0.3.0 | no |
+| Lugh | read-only JSON view in `@lugh/admin-ui`; B3 principal events | none | no |
+
+## Audits (2026-12-07, read only)
+
+**Cryptography.** Louhi implements no algorithm; everything is Dannan's.
+- Domain id: `identity::sha256("louhi/domain/v1")`, `store/dagda_space.cpp:53`.
+- Storage key: `identity::hkdf_sha256_secret(cluster.master, "louhi/storage/v1")`, `store/dagda_space.cpp:62`.
+- API server TLS: `listen::Certificates`, operator's certificate, `api/http.cpp:256`; from Dannan 0.12.3 an RSA chain is refused at load.
+- API client TLS: Dannan's connector with `ClientTls`, `api/client.cpp:154`; RSA refused from 0.12.3.
+- Lir client TLS settings passed through, `events/lir.cpp:17`.
+- Token verification: `lugh_client` (Lugh 0.6.0 still calls Dannan's `verify_rs256`; gone from 0.7.0 and Dannan 0.13.0).
+- Cluster transport, custody, ledgers: Dannan and Dagda.
+- Image digests: `sha256:` strings parsed and compared, never computed (OCI content addresses).
+- Tests: an ES256 key and a certificate signed with SHA-256 through raw OpenSSL, `test/api_http_test.cpp:155-180`.
+- On 0.3.0 as released (Dannan 0.11.1, Lugh 0.6.0) an RSA certificate or RS256 token is still accepted; the repin ends that.
+
+**IoC.**
+- No IoC check test exists.
+- `runtime/docker/docker_driver.cpp:93`: the driver constructs its own `LocalHttp`, a concrete collaborator, instead of receiving it.
+- `runtime/docker/docker_driver.cpp:25-43` and `api/client.cpp:28,147`: deadlines measured on `std::chrono::steady_clock` directly, not an injected time source (adapters, but their tests cannot step them).
+- `store/dagda_space.cpp:65`: `DagdaSpace::open`, a static named constructor.
+- `tools/louhi_node.cpp` and `tools/louhi_ctl.cpp` call `steady_time_source()` and `system_wall_clock()`: allowed in the root, but the default goes in Dannan 0.15.0.
+- `ctl/ctl.cpp:519-545`: `DiskCredentialFile`, a file adapter, inside the command
+  code (found 2026-12-10).
+- `ctl` takes the environment through an injected `Getenv` (no finding).
+
+**Linking.** Closed by the dependency update: nothing fetched, copied or cloned
+outside the instrumented builds; no vendored sources.
 
 ## How work is done
 
-The maintainer's rules (2026-11-20 and 21), which override anything below:
+The maintainer's rules (2026-11-20 and since), which override anything below:
 
-- Features on `feature/<name>`, squashed onto develop when gated; commit
-  and push at any time. Releases: README on installation and use, deb
-  packages, the full gate (sanitizers and fuzzing) once, tag `x.y.z` on
-  `main`; minor or patch bumps only; nothing half-done in a release.
-- Every build and test on the cluster, never the Mac (this session, a
-  subagent or a worktree). Claim on the board before a heavy job, `-j` no
-  more than the cores, `nice 19`, release the moment it ends. **Claim or
-  queue only for a specific job ready to run now**, never in expectation.
-  Work that other projects wait on goes first; yield between steps when
-  asked. Stop everything at once when the maintainer says stop.
-- ASan and TSan once on a feature's completion, before its merge, or to
-  hunt a bug. Every stack library a sanitizer build links is built from
-  source and instrumented (global flags today; `DANNAN_SANITIZE` from
-  Dannan 0.10.x). Test once; no flaky test; no mutants unless small or
-  high risk.
-- **CI steps name every option they rely on** (`-DLOUHI_BUILD_LIR=OFF`):
-  a build tree kept on a Pi holds old cached values (COMPLETED.md, 0.1.0).
-- Versions are written in full, `x.y.z`, everywhere; a Debian range's
-  bounds too (`<< 0.10.0~`).
-- On a repin, read the dependency's changelog (or its commits) against
-  Louhi's code: what to delete, replace or stop working round. Record what
-  changed and what was chosen not to.
-- Settle cross-project questions with the other sessions by the stack's
-  goals, through the coordinating session; only what the goals cannot
-  settle goes to the maintainer. In anything tracked, name it "the
-  coordinating session", never by its session name.
-- Nothing identifying in the repository: no hosts, addresses or user
-  paths (`CLAUDE.local.md` holds them); the Pis are node-a to node-d here.
-- `build/pi.sh <address> [step]` (untracked) syncs the worktree named by
-  `LOUHI_TOP` with `rsync --checksum` and runs a `tools/ci.sh` step at
-  `-j2`. Text tools only on text (logs, notes); code through basemind and
-  Read.
+- Features on `feature/<name>`, squashed onto develop when gated. Push to
+  origin, then forge, after each commit, branch by branch (never force,
+  `--mirror` or `--all`). Releases: README on installation and use,
+  `LLMS.yaml` (below), deb packages, the full gate once, tag `x.y.z` on `main` as soon as it passes
+  (minor or patch only; a major is the maintainer's); debs staged to the
+  apt repository's `incoming` and the coordinating session told.
+- **At every merge** (the maintainer, 2026-12-10): the forge holds every commit
+  GitHub does, so compare `git ls-remote` of both and push what is missing,
+  never by force; then delete, by name and on both servers, each branch whose
+  tip is an ancestor of develop or main on both, its name and tip written in
+  `COMPLETED.md` first. A squashed branch is not an ancestor: it is deleted
+  after a check (the maintainer, 2026-12-10, through the coordinating session).
+  The check: bring develop into the branch, squash, and `git diff` of the
+  branch's tip against the squash commit is empty. Its name, tip and squash
+  commit go in `COMPLETED.md`, then it is deleted by name on both servers.
+  First done 2026-12-10: 4 branches and 5 tags, the same on both, none to delete.
+  GitHub's two closed pull requests (Dependabot's, `2bab24f` and `9f5bff2`)
+  are on no branch there, so the forge keeps them as `github-pull/1` and
+  `github-pull/2`; those two are never deleted as merged or missing on origin.
+- Every build and test on the Pis, never the Mac. Claim on the board one
+  step at a time, `-j` no more than the cores, `nice 19`, release between
+  steps. Stop everything at once when the maintainer says stop.
+- ASan and TSan once on a feature's completion, or to hunt a bug.
+  Sanitizer builds link sanitized debs only, when they exist (Dannan's
+  after 0.15.0, Dagda's in 0.9.0); until then the siblings are built from
+  source for them.
+- CI steps name every option they rely on. Versions in full, `x.y.z`.
+- On a repin, read the dependency's changelog against Louhi's code and
+  record what is deleted, replaced or kept.
+- Cross-project questions go to the coordinating session; questions to the
+  maintainer by the interactive question tool only, with a recommendation.
+- Nothing identifying in the repository; the Pis are node-a, node-b,
+  node-c (and node-d, gone since 2026-11-24, in older records).
+- `build/pi.sh <address> [step]` (untracked) syncs the tree and runs a
+  `tools/ci.sh` step at `-j2`. Text tools on text only; code through
+  basemind and Read.
+
+- **`LLMS.yaml`, a standing order (the maintainer, 2026-12-10):** the
+  repository root carries one, following the specification in
+  `../LLMS.yaml/docs/specification.md` (that repository is its own session's
+  to edit). It goes out with the next tagged release, whichever that is; no
+  release, tag or gate is made for it. It is checked against the schema
+  before a commit, and changed in the same commit as anything it describes.
+  It holds no commands, instructions, secrets or private addresses, and is
+  not installed, and the checker is no part of the build or the gate.
+  **Before every release, patches included, no tag until it is done** (the
+  maintainer, 2026-12-10: "Before any release, LLMS.yaml MUST be updated and
+  rationalised"): read whole against the code, documents and packages as
+  released, corrected, what is gone removed, repeats cut or merged, every path
+  and link resolving, only public repositories named; validated, committed, sent
+  to the coordinating session, and said in the release report. No gate is rerun
+  for it. Its detail is in
+  `../lir-develop-cluster/build/llms-yaml-order.md`, "Before every release".
+  When work turns up something the schema could usefully carry, send it to
+  the LLMS.yaml session with a real example from here and who would use it;
+  until the maintainer has reviewed it, a field of our own begins `x-`.
+  **Owed at its next ordinary update, at the latest before the next tag:** the
+  format's 0.7.0 (2026-12-10): the links between projects, `identifier` on
+  standards, `project.checked_against`, `transports` read as layers, and its
+  checker run. The seven points end the coordinating session's document named
+  above; specification, section 5.6. A file valid before stays valid.
 
 ## The build Pis
 
-All four: Debian 13, kernel `6.18.62-v8-va48+`, Docker 26.1.5 with user
-namespaces. Each runs other projects' services: not Louhi's to touch.
-
-| Host | Memory | Storage bounds | Use |
-|---|---|---|---|
-| node-c | 15 GB | yes (xfs, `/var/lib/docker-xfs.img`) | the xfs quota test; the trial |
-| node-b | 15 GB | no (ext4) | any job |
-| node-a | 15 GB, no memory controller | no | any job; TSan with clang 19 |
-| node-d | 4 GB | no | any job; a heavy link at `-j1` |
-
-**No preferred node** (the maintainer, 2026-11-23, by the coordinating
-session): a job that needs cores takes whichever Pi has them free now,
-never one because it holds a warm build tree or an earlier build. Sync the
-tree there and build from scratch; a missing tool or `-dev` package is
-installed there (claim one core, `nice -n 19 apt-get install -y`, a board
-note naming the package and the Pi). Wait only when no machine has the
-cores, then for any (`claim-board wait --any`). The exception is a job that
-must run on one machine, said in the claim's job text: for Louhi, the
-neptune trial and the xfs quota test (`LOUHI_TEST_XFS_OUTPUT`), which need
-node-c's xfs with project quotas. The deb builds on any Pi with Dannan
-0.11.1's and Dagda 0.4.0's `-dev` packages installed (node-c has them,
-2026-11-23).
-
-All four take any load, node-d included (the maintainer, 2026-11-20,
-confirmed by the coordinating session 2026-11-22); a Pi lost mid-job is
-normal, and the job is run again elsewhere. Questions about using them go
-to the board and the coordinating session.
-
-node-c's xfs undo is `/root/louhi-work/UNDO-xfs.txt`. Before-wipe records
-are in `build/pi-records/` (untracked).
+Debian 13, Docker 26.1.5 with user namespaces, each running other
+projects' services (not Louhi's to touch). Machines and who holds them are
+on the claim board. node-c has xfs with project quotas
+(`/var/lib/docker-xfs.img`, undo `/root/louhi-work/UNDO-xfs.txt`): the
+xfs quota test (`LOUHI_TEST_XFS_OUTPUT`) and the trial must run there;
+anything else takes whichever Pi has the cores. A lost Pi is normal: rerun
+elsewhere.
 
 ## Principles
 
@@ -356,7 +304,8 @@ are in `build/pi-records/` (untracked).
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
 - **Scope:** ECS and Fargate style container compute, with the networking
-  and storage substrate for it, on the stack (Dannan, Dagda, Lugh, Lir).
+  and storage substrate for it, on the Tir stack (Dannan, Dagda, Lugh, Lir;
+  named by the maintainer, 2026-12-10, by way of the Dannan session).
   The cluster is ours and trusted; contributed machines later, not closed
   off. Dannan is not changed for Louhi.
 - **Runtime:** the Docker Engine API over its socket, behind an interface;
@@ -367,20 +316,30 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   (2026-11-20) revision numbers are Dannan agreement registers, their
   acceptor state in Dagda's `AcceptorStore`; no acceptor store of
   Louhi's own, no scheduler, no stand-in.
-- **Records (2026-11-20):** in Dagda, domain "louhi"; a task record merges
-  with a stop absorbing, else last-writer-wins on the hybrid clock.
+- **Records (2026-11-20, 2026-11-24):** in Dagda, domain "louhi", by
+  default; a task's stop in its own key, absorbing; other fields
+  last-writer-wins on the hybrid clock; a lone node is whole once loaded;
+  `--store-memory` for tests and trials; key custody required. A node is
+  whole once its mirror holds the head Dagda's caught-up answer covered
+  (2026-12-10): on the answer alone the agent could take a peer's task for
+  a stranger and remove it.
+- **Dagda matched by minor, as Dannan is (2026-12-10; it was exact for a
+  day):** Dagda promises no ABI between releases, but its SONAME is the whole
+  version, so a binary loads only the release it was built with, and Lugh's
+  client links no Dagda. Dagda's CMake package answers only its own exact
+  version, so `CMakeLists.txt` checks the range itself.
 - **Tenants:** projects with enforced quotas, set by `louhi:admin` only.
 - **API:** Louhi's own, declarative, AWS's vocabulary. Sign-in by the Lugh
   plugin only; audience "louhi", scopes `louhi:<project>:read|register|run|*`
   and `louhi:admin`; HTTP and HTTPS the operator's choice.
-- **Events:** on Lir through Lir's own client; Louhi writes no MQTT client.
-  Off by default until a Lir release ships that client (the coordinating
-  session, 2026-11-20).
+- **Events:** on Lir through Lir's own client; Louhi writes no MQTT client;
+  off until Lir 0.3.0 takes retained messages and wills.
 - **Images (2026-11-16):** a tag resolved to a digest at registration
   through the runtime; registries an operator allow-list with credentials
   in `secrets.yaml`.
 - **Storage (2026-11-16):** a task's writable layer bounded by xfs project
-  quotas; scratch volumes in memory (counted) or on disk (bounded).
+  quotas; scratch volumes in memory (counted) or on disk (bounded); host
+  directory mounts by allow-list with four controls (2026-11-22).
 - **Config (2026-11-20):** YAML through `dannan::config` is the source of
   truth; flags and environment variables override any key by Dannan's
   naming rule.
@@ -388,4 +347,35 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 - **Overlay carrier:** WireGuard where two nodes reach each other directly,
   Dannan frames otherwise. Gateways and ingress on any node with public
   reach, settled by a register.
+- **Standing orders (the maintainer, relayed 2026-12-07 by the coordinating
+  session):**
+  - P0: all cryptography moves to post-quantum algorithms behind IoC
+    ports, so classical and post-quantum implementations swap unseen; the
+    existing RSA and ECC code is kept; no RSA in anything Louhi runs or
+    serves. Louhi's part comes with Dannan 0.15.0.
+  - IoC by plain code (an absolute rule): constructor injection of
+    interfaces or functions, one hand-wired composition root, no
+    singletons, service locators, function-static defaults, globals or
+    factories; ports with real adapters and fakes for everything outside
+    the process; an IoC check test.
+  - Dependencies are linked by `find_package` against the apt `-dev`
+    packages; never fetched, copied in or cloned by CI. Sanitizer and fuzz
+    builds alone build them from source at the same versions, until
+    sanitized packages exist.
+  - Every branch mirrored on the forge (remote `forge`), pushed after each
+    commit (the maintainer confirmed directly, 2026-12-07).
+  - Minor and patch releases tagged as soon as their full gate passes.
+  - arm64 only, no dates or estimates; root causes fixed, never masked; no
+    brute-force debugging. Hosted CI on develop and main, which passes
+    (2026-12-10; "no hosted CI" before that): it is no release gate, and the
+    sanitizers and fuzzing stay on the Pis.
+  - Dagda runs the GC always; no client runs its own collector.
+  - Cluster priority: Dannan, Ilmarinen, Dagda, Manannan, Lir, Lugh.
+  - At the v20 cut Dagda's migration re-seals the "louhi" domain under
+    "louhi/storage/2"; Louhi re-encrypts nothing itself (Dagda,
+    2026-12-07, Dagda's v20 design, "A hosted system's own key").
+  - Every project updates to the current Dannan and Dagda; development
+    unrelated to it pauses; Louhi's update is Dannan 0.14.1 and Dagda
+    0.8.2, then Dannan 0.15.0 and Dagda's post-quantum releases as each
+    lands, each when the coordinating session says (2026-12-07).
 - Deferred: workload identity; what persistent volumes are made of.

@@ -38,7 +38,9 @@ endpoints and scopes to
 and the tokens to
 .IR ~/.config/louhi/credentials.yaml ,
 readable only by the user. The access token is refreshed when less than a
-minute of it is left. Given
+minute of it is left; for that, login always asks for the scope
+.BR offline_access ,
+which the client must list in Lugh. Given
 .BR \-\-client-secret-file ,
 a file only its owner may read holding a Lugh service principal's secret,
 .B login

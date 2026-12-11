@@ -1,0 +1,56 @@
+//
+// Louhi - The Distributed Compute Layer
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#pragma once
+
+#include <memory>
+#include <string>
+
+#include "dagda/context.h"
+#include "dagda/domain/domain.h"
+#include "dannan/identity/cluster_key.h"
+#include "louhi/store/register_space.h"
+
+// The register space on Dagda (store/register_space.h): Dagda's
+// Context::registers() and heads() for Louhi's records space, opened with HLC
+// stamps and tombstones never (TODO/2026-11-23-dagda-store.md). Built with
+// LOUHI_BUILD_DAGDA only.
+namespace louhi::store {
+
+// The records space's name in Louhi's domain.
+inline constexpr std::string_view records_space = "louhi/records";
+
+// Louhi's Dagda domain: its id the first sixteen bytes of
+// SHA-256("louhi/domain/v1"), as Dagda fixes v1's; named "louhi"; this node a
+// member. Waits on nothing.
+dagda::domain::Domain louhi_domain();
+// The domain's key: HKDF of the cluster key under "louhi/storage/v1".
+std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan::identity::ClusterKey& cluster);
+
+class DagdaSpace final : public RegisterSpace {
+ public:
+  // Opens or joins the records space on `context`, waiting at most
+  // `deadline`. Throws std::runtime_error, saying why, when it cannot: a head
+  // recording other options included.
+  static std::unique_ptr<DagdaSpace> open(dagda::Context& context, Deadline deadline);
+
+  Head current() const override;
+  void load(Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) override;
+  void changes(Head before, Head after, Deadline deadline, Executor executor, Completion<std::vector<Change>> done) override;
+  void commit(std::vector<Op> ops, Deadline deadline, Executor executor, Completion<Done> done) override;
+  void caught_up(Deadline deadline, Executor executor, Completion<Head> done) override;
+  uint64_t watch(Executor executor, std::function<void(Head before, Head after)> moved) override;
+  void unwatch(uint64_t id) override;
+
+ private:
+  DagdaSpace(dagda::Context& context, dagda::heads::SpaceId space) : _context(context), _space(space) {}
+
+  dagda::Context& _context;
+  const dagda::heads::SpaceId _space;
+};
+
+}  // namespace louhi::store

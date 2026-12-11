@@ -28,8 +28,6 @@ project:
   status: alpha
   license: GPL-3.0-only
   repository: https://github.com/tomdionysus/louhi
-  manifest: https://raw.githubusercontent.com/tomdionysus/louhi/HEAD/LLMS.yaml
-  checked_against: "0.3.0"
   intent:
     goals:
       - A caller describes a task and a count, never a machine.
@@ -66,8 +64,7 @@ project:
       - Docker has user namespaces on, the memory controller is enabled, and Docker's data is on xfs with project quotas.
     constraints:
       - Images come only from registries the operator lists, and a task definition is pinned to image digests.
-      - Records are held in memory. A node knows only what was declared to it since it started, and nodes do not share records.
-      - The API's HTTPS listener does not refuse an RSA certificate chain. Giving it an ECDSA or Ed25519 one is left to the operator.
+      - No RSA certificate is served or accepted in the API's own certificate chain.
       - Links between nodes use a classical X25519 key exchange. The API's HTTPS listener offers whatever its OpenSSL offers by default, so a post-quantum hybrid is not promised on either.
       - Tasks have no networking yet.
       - A task runs on the node that took the request, and two nodes asked at the same moment can together exceed a project's quota.
@@ -83,26 +80,24 @@ stack:
       relationship: builds-on
       repository: https://github.com/tomdionysus/dannan
     - name: Dagda
-      description: The storage layer, where Louhi's records are to be kept. Today they are held in memory.
+      description: The storage layer, where Louhi's records are kept.
       relationship: builds-on
       repository: https://github.com/tomdionysus/dagda
     - name: Lugh
       description: The directory and single sign-on. To Louhi it is an identity provider and nothing more.
       relationship: interoperates-with
       repository: https://github.com/tomdionysus/lugh
-      manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
     - name: Lir
       description: The event system, an MQTT broker. Louhi is a client of it.
       relationship: interoperates-with
       repository: https://github.com/tomdionysus/lir
-      manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
 
 integration:
   - kind: service
     name: HTTP API
     description: Call any node's HTTP API with a Lugh access token to declare projects and task definitions, run and stop tasks, and read their state and logs.
     use_when: A program runs or watches tasks. This is the normal route.
-    interfaces: [Louhi HTTP API, Louhi HTTPS API, Lugh access token]
+    interfaces: [Louhi HTTP API, Lugh access token]
     entry_point:
       path: README.md
       title: README, "The API in brief"
@@ -137,6 +132,7 @@ integration:
     requirements:
       - A Linux machine with Docker, owned and trusted by the operator.
       - A Lugh issuer, for the node to serve the API.
+      - A passphrase or systemd credential for Dannan's key custody, for the records to be kept on disk.
   - kind: protocol
     name: Events on MQTT
     description: Subscribe to a project's topics on Lir to learn when its tasks start, stop and change.
@@ -160,29 +156,21 @@ interfaces:
     description: >-
       Projects, quotas, task definitions, tasks, logs and node status, as JSON.
       Every node serves the same API, and its OpenAPI document at
-      /v1/openapi.json. A node answers from what was declared to it.
+      /v1/openapi.json. A read is of the answering node's copy of the records.
     versions: ["1"]
-    transports: [http]
+    transports: [http, https]
     specification:
       - path: louhi/api/routes.cpp
         title: Route table
         description: Every method, path, operation and required scope. The dispatch, the scope checks and the OpenAPI document are all read from it.
         authority: normative
+      - path: louhi/api/openapi.cpp
+        title: OpenAPI document source
+        authority: reference
       - path: louhi/model/records.h
         title: Task definitions and the other records, with their bounds
         authority: normative
-    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, Distribution reference grammar]
-  - name: Louhi HTTPS API
-    kind: api
-    direction: provides
-    role: server
-    description: The Louhi HTTP API over TLS, on a listener of its own. A node serves either or both.
-    requirements:
-      - The operator has set an HTTPS address, a certificate chain and its key.
-    versions: ["1"]
-    transports: [tls, http]
-    specification: louhi/api/routes.cpp
-    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, TLS 1.3, TLS 1.2]
+    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, TLS 1.3, TLS 1.2, Distribution reference grammar]
   - name: louhi-ctl
     kind: command-line
     direction: provides
@@ -198,8 +186,6 @@ interfaces:
   - name: Dannan cluster
     kind: protocol
     direction: consumes
-    provided_by:
-      project: Dannan
     role: peer
     description: How nodes find, authenticate and reach one another. Dannan's protocol, spoken by its library in every Louhi node.
     specification: https://github.com/tomdionysus/dannan
@@ -223,9 +209,6 @@ interfaces:
   - name: Lugh access token
     kind: protocol
     direction: consumes
-    provided_by:
-      project: Lugh
-      interface: OAuth 2 and OpenID Connect
     role: resource server
     description: What every API request is signed in by. Tokens are verified offline against each trusted issuer's published keys.
     specification: louhi/api/auth.h
@@ -233,12 +216,10 @@ interfaces:
   - name: Docker Engine API
     kind: api
     direction: consumes
-    provided_by:
-      project: Docker Engine
     role: client
     description: How a node runs containers and pulls images. It sits behind a driver interface, so that another runtime can follow.
     versions: ["1.41"]
-    transports: [unix-socket, http]
+    transports: [unix-socket]
     specification:
       - url: https://docs.docker.com/reference/api/engine/
         title: Docker Engine API
@@ -289,19 +270,19 @@ standards:
     identifier: RFC 9068
     publisher: IETF
     relationship: uses
-    conformance: Verified by Lugh's client library, offline. Louhi refuses a token bound to a key or certificate, because it does not check the binding.
+    conformance: Verified by Lugh's client library, which takes ES256 and EdDSA signatures and no RSA. Louhi refuses a token bound to a key or certificate, because it does not check the binding.
   - name: TLS 1.3
     url: https://www.rfc-editor.org/rfc/rfc8446
     identifier: RFC 8446
     publisher: IETF
     relationship: uses
-    conformance: Through Dannan's listeners and OpenSSL, for the API's HTTPS listener.
+    conformance: Through Dannan's listeners and OpenSSL. The certificate chain must be ECDSA or Ed25519 throughout.
   - name: TLS 1.2
     url: https://www.rfc-editor.org/rfc/rfc5246
     identifier: RFC 5246
     publisher: IETF
     relationship: uses
-    conformance: Through Dannan's listeners and OpenSSL, for the API's HTTPS listener.
+    conformance: The oldest version the API's HTTPS listener takes.
   - name: MQTT 5.0
     url: https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
     publisher: OASIS
@@ -324,22 +305,20 @@ dependencies:
   - name: Dagda
     kind: library
     relationship: optional
-    needed_for: [build]
+    needed_for: [build, runtime]
     url: https://github.com/tomdionysus/dagda
-    description: Is to keep the records. The default build fetches it, and nothing of it is linked into the programs yet.
+    description: Keeps the records, on every node. Part of the default build; without it records are held in memory and lost at a restart.
   - name: Lugh
     kind: service
     relationship: requires
     needed_for: [build, runtime]
     url: https://github.com/tomdionysus/lugh
-    manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
     description: Signs callers in. Its client library is linked, and a running Lugh issues the tokens. A build without it serves no API.
   - name: Lir
     kind: service
     relationship: optional
     needed_for: [build, runtime]
     url: https://github.com/tomdionysus/lir
-    manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
     description: Carries the events, and is off by default.
   - name: Docker Engine
     kind: runtime
@@ -353,7 +332,7 @@ dependencies:
     relationship: requires
     needed_for: [build]
     url: https://www.boost.org/
-    description: Asio, Beast and JSON.
+    description: Asio, Beast and JSON, in the build the rest of the stack uses.
   - name: OpenSSL
     kind: library
     relationship: requires
@@ -387,7 +366,7 @@ components:
     description: Projects, quotas, task definitions, tasks and statuses, with their names, keys and versioned codecs.
     path: louhi/model/
   - name: Store
-    description: The store contract and the in-memory store.
+    description: The store contract, the store on Dagda and the in-memory store.
     path: louhi/store/
   - name: Runtime
     description: The container driver interface, and the Docker Engine driver with its hardened profile.
@@ -399,7 +378,7 @@ components:
   - name: API
     description: The route table, the operations, sign-in, the OpenAPI document, and the HTTP server and client.
     path: louhi/api/
-    interfaces: [Louhi HTTP API, Louhi HTTPS API]
+    interfaces: [Louhi HTTP API]
   - name: Auth
     description: Verifies Lugh's tokens, and obtains a node's own.
     path: louhi/auth/
@@ -426,7 +405,7 @@ documentation:
     authority: normative
   - title: Store design
     path: TODO/2026-11-23-dagda-store.md
-    description: How the records are to be kept in Dagda. Not built yet.
+    description: How the records are kept in Dagda.
     kind: design
     authority: normative
   - title: Principles and laws

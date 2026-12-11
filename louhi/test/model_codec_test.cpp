@@ -153,8 +153,8 @@ TEST(Codec, PeekRefusesUnknownKindsAndShortBytes) {
   EXPECT_THROW(peek_kind(Bytes{1}), DecodeError);
   EXPECT_THROW(peek_kind(Bytes{0, 1}), DecodeError);
   // The first kind past those this build knows (the network records took 8
-  // to 11).
-  EXPECT_THROW(peek_kind(Bytes{12, 1}), DecodeError);
+  // to 11, the task stop 12).
+  EXPECT_THROW(peek_kind(Bytes{13, 1}), DecodeError);
   EXPECT_THROW(peek_kind(Bytes{255, 1}), DecodeError);
 }
 
@@ -180,6 +180,19 @@ TEST(Codec, TruncationIsRefused) {
   expect_truncation_refused(encode(fixture::task()), decode_task);
   expect_truncation_refused(encode(fixture::task_status()), decode_task_status);
   expect_truncation_refused(encode(fixture::node_status()), decode_node_status);
+}
+
+TEST(Codec, ATaskStopRoundTrips) {
+  TaskStop stop;
+  stop.task = fixture::task_id(0x11);
+  stop.project = "web";
+  stop.reason = "scaled in";
+  stop.requested_by = "alice";
+  stop.requested_unix_ms = 1'700'000'000'009;
+  expect_round_trip(stop, decode_task_stop);
+  EXPECT_EQ(peek_kind(encode(stop)), Kind::task_stop);
+  expect_truncation_refused(encode(stop), decode_task_stop);
+  EXPECT_THROW(decode_task(encode(stop)), DecodeError) << "a stop is not a task";
 }
 
 TEST(Codec, TrailingBytesAreRefused) {

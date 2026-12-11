@@ -148,6 +148,8 @@ class Api {
   // node admitted that the store does not show yet. Called with _admission
   // held.
   Usage node_usage() const DANNAN_REQUIRES(_admission);
+  // Logs a record a reader skips.
+  std::function<void(const std::string&, const std::string&)> skipped() const;
   // The task's status as the node it is placed on last reported it.
   std::optional<model::TaskStatus> status_on_its_node(const model::Task& task) const;
   void forget_tokens(uint64_t now) DANNAN_REQUIRES(_admission);

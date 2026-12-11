@@ -48,6 +48,7 @@ const dannan::fuzz::Registration records(
       check(bytes, decode_subnet);
       check(bytes, decode_route_table);
       check(bytes, decode_security_group);
+      check(bytes, decode_task_stop);
       try {
         peek_kind(bytes);
       } catch (const DecodeError&) {

@@ -21,13 +21,31 @@ reporter and the events read and write as they do.
   definition is bounded far below 64 KiB by the records' own limits); the object path is built when
   one does, not before.
 
+## The Dagda node in louhi-node (Dagda, 2026-11-23)
+
+- One `dagda::Node` on louhi-node's Dannan node (one per Dannan node: it binds the store's and
+  the heads' message types on that node's routes). A Lugh or Lir on the same machine runs its own,
+  on its own Dannan node, sharing nothing.
+- `NodeOptions`: `state` = `<cluster.state>/dagda`; `domain` = `domain::Domain{id, "louhi",
+  Role::member}` with an id Louhi fixes for "louhi" (space ids derive from the domain id and the
+  space's name, so none collide with Macha's v1); `key` = a `StorageKey` of 32 bytes, HKDF of the
+  cluster key under "louhi/storage/v1"; `heads` on, `spaces` empty (the records space is opened
+  through `registers().open` after the node starts, and gates nothing); no DATA backend (Dagda
+  showed a node with none serves register spaces and leases, 2026-11-24, with 0.5.0; the 64 MiB
+  stand-in is gone); the control store, cache and ledgers at their defaults.
+- **Key custody becomes required.** The node-local key that seals Dagda's ledgers comes from
+  Dannan's key custody, so a louhi-node with the Dagda store needs `cluster.custody.*` (Dannan's
+  shared settings), which today it does not. louhi-node refuses to start without it once the
+  store is on; the README says how to set it up.
+- The in-memory store stays for a node run without Dagda (`LOUHI_BUILD_DAGDA` off, and tests).
+
 ## The mirror
 
 The interface's reads wait on nothing, and Dagda's reads take a deadline, so `DagdaStore` keeps a
 copy of the space's registers in memory:
-- at open: watch the space first, take its current head H, list every live register at H, page by
-  page (Dagda 0.5.0's list at a named head; until it lands, keep the last head applied and diff
-  from it), and apply `changed(H, first notice's before)` when they differ;
+- at open: watch the space first, then list the first page at the current view, which names the
+  head it read (`at`, Dagda 0.5.0), and page on with `list_at(at, ...)` while the space moves;
+  the mirror then stands at `at` and catches up from it, so the load is exact;
 - on each notice (`heads().watch`: posted in the order of the moves, each one's before the last
   one's after, so the chain misses nothing; on the store's strand), the registers that changed
   (`changed(before, after)`) are applied to it, and the watchers under each changed key's prefix
@@ -37,15 +55,14 @@ copy of the space's registers in memory:
 
 ## Whole, and discipline 3
 
-`ready()` is false until the mirror is loaded **and** this node's head has folded what its peers
-hold. Dagda's caught-up signal (per space: caught up, behind, alone) comes after D5 and the durable
-`AcceptorStore` (Dagda, 2026-11-23), not in 0.5.0. Until it does, a removal of what the agent does
-not recognise is preceded by a converged read of the space (`heads().read(space,
-HeadRead::converged, deadline)`: the reachable peers' heads surveyed, imported and folded), and is
-retried later if the read fails. That is a point in time, not a guarantee (a member unreachable
-then, or a head landing just after, is not covered), so the removal stays idempotent and retryable.
-Until the read succeeds the agent removes nothing it does not recognise, as with
-`MemoryStore::Whole::never` today.
+`ready()` is false until the mirror is loaded **and** holds what this node's peers hold. The
+adapter asks Dagda's `Heads::caught_up` (0.6.0, a fresh answer), which names the head it covers
+("alone" answers caught up, with no peers compared); the store is whole once its mirror has
+reached that head, not when the answer arrives, or the agent could take a peer's task for a
+stranger. An answer of not caught up, or none before the deadline, is asked again later. That is a
+point in time, not a guarantee (a member unreachable then, or a head landing just after, is not
+covered), so a removal stays idempotent and retryable. Until then the agent removes nothing it
+does not recognise, as with `MemoryStore::Whole::never`.
 - **Decided (the maintainer, 2026-11-23):** a node alone, with no peer to compare with, is whole once
   its own head is loaded: there is nothing else to fold; a node joining later folds what it finds,
   and the merge keeps every record.

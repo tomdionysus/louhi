@@ -35,6 +35,8 @@ add_executable(louhi_tests
   runtime_local_http_test.cpp
   runtime_registries_test.cpp
   store_test.cpp
+  store_dagda_test.cpp
+  store_tasks_test.cpp
   version_test.cpp
   fuzz_smoke_test.cpp
   # The fuzz targets, run here through Dannan's harness on every gate.
@@ -51,8 +53,7 @@ endif()
 if(LOUHI_BUILD_LIR)
   target_sources(louhi_tests PRIVATE events_lir_test.cpp)
 endif()
-# Dannan's testing library: the simulation's checkers and the fuzz harness,
-# named dannan::testing fetched or installed (Dannan 0.10.0).
+# Dannan's testing library: the simulation's checkers and the fuzz harness.
 target_link_libraries(louhi_tests PRIVATE louhi dannan::testing GTest::gtest_main louhi_warnings)
 # Dannan's fixtures (temp_dir.h) write only inside Louhi's build tree.
 target_compile_definitions(louhi_tests PRIVATE DANNAN_TEST_TEMP_ROOT="${PROJECT_BINARY_DIR}/test-tmp")

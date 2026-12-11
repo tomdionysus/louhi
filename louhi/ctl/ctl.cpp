@@ -286,10 +286,12 @@ int login(const Args& args, const Environment& env) {
   saved.scopes = args.all("scopes");
   // The issuer answers openid with an ID token, which louhi-ctl has no use
   // for and holds no keys to verify: refused before anything is sent.
+  bool offline = false;
   for (const auto& scope : saved.scopes) {
     std::istringstream words(scope);
     for (std::string word; words >> word;) {
       if (word == "openid") throw Usage("louhi-ctl needs no ID token: leave out --scope openid");
+      if (word == "offline_access") offline = true;
     }
   }
   saved.ca = args.flag("ca");
@@ -323,8 +325,11 @@ int login(const Args& args, const Environment& env) {
   }
   lugh::client::OAuthClient oauth(endpoints, public_client(saved.client_id), *https, verifier, *env.wall);
 
+  // Lugh gives a refresh token only where offline_access was asked for.
+  auto asked = saved.scopes;
+  if (!offline) asked.emplace_back("offline_access");
   const auto started = ask<lugh::Outcome<lugh::client::DeviceAuthorization>>(
-      [&](auto done) { oauth.device_authorization(saved.scopes, step, env.executor, std::move(done)); }, patience);
+      [&](auto done) { oauth.device_authorization(asked, step, env.executor, std::move(done)); }, patience);
   if (!started.ok()) throw std::runtime_error("beginning the sign-in: " + started.message);
   *env.err << "To sign in, visit " << started.value.verification_uri << " and enter the code " << started.value.user_code << "\n";
   if (!started.value.verification_uri_complete.empty()) *env.err << "(or visit " << started.value.verification_uri_complete << ")\n";

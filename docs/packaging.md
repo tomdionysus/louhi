@@ -22,14 +22,13 @@ CMake install rules decide where every file goes.
 
 ## Dependencies
 
-- `libdannan0.11` (at least 0.11.1), Dannan's shared library, through
-  `${shlibs:Depends}`; not bundled. `libdagda0.4.0` joins it once the node
-  keeps its records in Dagda: until then nothing of Dagda's is linked at run
-  time, so `${shlibs:Depends}` leaves it out (0.3.0's package, checked).
-  Building needs `libdannan-dev` and `libdagda-dev`.
-- Lugh's client has no package (Lugh 0.2.0 packages only its node). It is
-  fetched at Lugh's `0.2.0` tag and linked into both binaries as a static
-  library.
+- Dannan's and Dagda's shared libraries, through `${shlibs:Depends}`; not
+  bundled. Building needs `libdannan-dev` 0.14.1 or a later patch of 0.14,
+  `libdagda-dev` 0.8.2 or a later patch of 0.8 (the package then depends on the
+  one Dagda release it was built with, whose SONAME is the whole version)
+  and `dannan-boost1.92-dev`, the Boost the stack is built with.
+- Lugh's client, from `lugh-dev` 0.8, is a static library, linked into both
+  binaries.
 - Louhi's own library is static too, as Manannan's core is: nothing but the
   two binaries links it, so it is never installed.
 - Docker is recommended (`docker.io` or `docker-ce`) rather than required, so
@@ -60,28 +59,44 @@ To bring a node up after installing:
 # The cluster key, the same file on every node: made once, then copied.
 sudo sh -c 'umask 077; head -c 64 /dev/urandom > /etc/louhi/cluster.key'
 sudo chown louhi:louhi /etc/louhi/cluster.key
+
+# The node's key custody, its own on every node, made once. The credential's
+# root is printed once, straight into systemd-creds.
+sudo apt install dannan-tools
+sudo install -d -o louhi -g louhi -m 0700 /var/lib/louhi
+sudo install -d -m 0700 /etc/credstore.encrypted
+sudo -u louhi dannan-custody init --state /var/lib/louhi --credential louhi-root \
+  | sudo systemd-creds encrypt --name=louhi-root - /etc/credstore.encrypted/louhi-root
+sudo systemctl edit louhi              # add the two lines below
+#   [Service]
+#   LoadCredentialEncrypted=louhi-root:/etc/credstore.encrypted/louhi-root
+
 sudoedit /etc/louhi/config.yaml        # advertise, bootstrap, registries, api, lugh
 sudo systemctl enable --now louhi
 journalctl -u louhi -f
 ```
+
+The node keeps its records in Dagda, sealed under a key from its custody, and
+refuses to start without custody. If `systemd-creds` fails above, the root it was
+given is lost: delete `/var/lib/louhi/identity/custody`, which nothing can open,
+and run the step again. Do that only before the node has first started, since
+records already sealed under a custody are lost with it.
 
 `louhi-node --retire` runs as the service's user, with the service stopped:
 `sudo -u louhi louhi-node --retire <node id>`.
 
 ## The package's limits
 
-- **No events.** No Lir release ships a client library yet (it returns as
-  `liblir-client0.1`), so the package is built without Lir, as every default
-  build is (`LOUHI_BUILD_LIR=OFF`), and publishes nothing to Lir.
-- **Records in memory.** A node holds only what was declared to it since it
-  started, and nodes do not share records, until Dagda's register map ships.
-  A task runs on the node whose API took it.
+- **No events.** The package is built without Lir, as every default build is
+  (`LOUHI_BUILD_LIR=OFF`), and publishes nothing to it, until Lir's broker
+  takes the retained messages and wills Louhi's events depend on.
+- A task runs on the node whose API took it.
 - No dashboard.
 
 ## Building
 
 On Debian trixie, natively for the machine's architecture, from a git
-checkout, with Dannan's and Dagda's packages where apt can find them:
+checkout, with the stack's apt repository configured:
 
 ```sh
 sudo apt install dpkg-dev
@@ -90,16 +105,10 @@ tools/build-deb.sh
 lintian --fail-on error,warning build-deb/*.changes
 ```
 
-The packages are written to `build-deb/`. `debian/rules` configures with
-`LOUHI_FETCH_DEPENDENCIES=OFF`, so CMake finds the installed Dannan and Dagda
-(`find_package(dannan 0.11.1 CONFIG)`, `find_package(dagda 0.4.0 CONFIG)`)
-rather than fetching them, `LOUHI_BUILD_LIR=OFF`, and `LOUHI_BUILD_TESTING=OFF`:
-the tests are the gate's (`tools/ci.sh release`), on the same sources. Lugh's
-client is cloned during the build from `LOUHI_LUGH_REPOSITORY`, else the
-sibling checkout `../lugh`, else its public repository.
-
-CI does not build the package: Dannan's and Dagda's packages are not in
-Debian, so a runner has no `libdannan-dev` to build against.
+The packages are written to `build-deb/`. CMake finds the installed packages
+and fetches nothing. `debian/rules` configures with `LOUHI_BUILD_LIR=OFF` and
+`LOUHI_BUILD_TESTING=OFF`: the tests are the gate's (`tools/ci.sh release`), on
+the same sources.
 
 ## Versions
 

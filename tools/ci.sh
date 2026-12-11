@@ -5,8 +5,7 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# One CI step on Debian 13, as the nodes have it, in GitHub's runner, a local
-# container or a Pi; .github/workflows/ci.yml runs each as its own job.
+# One CI step on Debian 13, as the nodes have it.
 #
 #   tools/ci.sh check      the header block on every source, and clang-format
 #   tools/ci.sh release    g++ release build, warnings as errors, and the tests
@@ -17,16 +16,20 @@
 #   tools/ci.sh tidy       clang-tidy's use-after-move over Louhi's sources
 #   tools/ci.sh fuzz       the four fuzz targets, LOUHI_FUZZ_SECONDS (60) each
 #   tools/ci.sh events     the release step with the events publisher on Lir's
-#                          client (LOUHI_BUILD_LIR, off in every other step:
-#                          no Lir release ships a client yet)
+#                          client (LOUHI_BUILD_LIR, off in the other builds:
+#                          no release carries events yet)
 #
 # Builds go under build-ci/ (LOUHI_CI_OUT to move it), one job per CPU
-# (LOUHI_CI_JOBS to set it: 2 on the shared Pis). Dannan is fetched at the
-# pinned tag from the sibling checkout when there is one, else from its public
-# repository (LOUHI_DANNAN_REPOSITORY to name another), and Lir likewise
-# (LOUHI_LIR_REPOSITORY), Dagda (LOUHI_DAGDA_REPOSITORY) and Lugh
-# (LOUHI_LUGH_REPOSITORY). Needs g++ cmake ninja-build libboost-dev libssl-dev libyaml-cpp-dev libgtest-dev, and for
-# its step clang, clang-format or lcov.
+# (LOUHI_CI_JOBS to set it: 2 on the shared Pis). Needs g++ cmake ninja-build
+# libdannan-dev libdagda-dev lugh-dev libssl-dev libyaml-cpp-dev libgtest-dev,
+# liblir-dev for events and tidy, and for its step clang, clang-tidy,
+# clang-format or lcov. Packages unpacked rather than installed are found by
+# CMAKE_PREFIX_PATH in the environment.
+#
+# asan, tsan and fuzz instrument the whole process, so they build Dannan,
+# Dagda and Lugh's client from source at the pinned versions
+# (LOUHI_INSTRUMENTED_DEPENDENCIES): each from LOUHI_<NAME>_REPOSITORY, else
+# the sibling checkout, else its public repository.
 
 set -eu
 
@@ -34,40 +37,17 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 out=${LOUHI_CI_OUT:-$top/build-ci}
 jobs=${LOUHI_CI_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 step=${1:-}
-if [ -z "${LOUHI_DANNAN_REPOSITORY:-}" ]; then
-  if [ -d "$top/../dannan/.git" ]; then
-    LOUHI_DANNAN_REPOSITORY=$top/../dannan
+
+# The repository a sibling ($1) is built from, $2 naming one over the default.
+repository() {
+  if [ -n "$2" ]; then
+    echo "$2"
+  elif [ -d "$top/../$1/.git" ]; then
+    echo "$top/../$1"
   else
-    LOUHI_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git
+    echo "https://github.com/tomdionysus/$1.git"
   fi
-fi
-if [ -z "${LOUHI_LIR_REPOSITORY:-}" ]; then
-  if [ -d "$top/../lir/.git" ]; then
-    LOUHI_LIR_REPOSITORY=$top/../lir
-  else
-    LOUHI_LIR_REPOSITORY=https://github.com/tomdionysus/lir.git
-  fi
-fi
-# Lugh, public since 2026-11-20, likewise, so every step builds the Lugh
-# plugin and the API.
-if [ -z "${LOUHI_LUGH_REPOSITORY:-}" ]; then
-  if [ -d "$top/../lugh/.git" ]; then
-    LOUHI_LUGH_REPOSITORY=$top/../lugh
-  else
-    LOUHI_LUGH_REPOSITORY=https://github.com/tomdionysus/lugh.git
-  fi
-fi
-siblings="-DLOUHI_BUILD_LUGH=ON -DLOUHI_LUGH_REPOSITORY=$LOUHI_LUGH_REPOSITORY"
-# Dagda, public since 2026-11-20: from LOUHI_DAGDA_REPOSITORY, else the
-# sibling checkout, else its public repository, as Dannan.
-if [ -z "${LOUHI_DAGDA_REPOSITORY:-}" ]; then
-  if [ -d "$top/../dagda/.git" ]; then
-    LOUHI_DAGDA_REPOSITORY=$top/../dagda
-  else
-    LOUHI_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git
-  fi
-fi
-siblings="$siblings -DLOUHI_BUILD_DAGDA=ON -DLOUHI_DAGDA_REPOSITORY=$LOUHI_DAGDA_REPOSITORY"
+}
 
 # Warnings are errors in every build but the sanitizers': instrumented, g++
 # warns inside libstdc++ and Asio, not in Louhi. The release and clang steps
@@ -77,9 +57,18 @@ configure() {
   shift
   # LOUHI_BUILD_LIR named, not left to its default: a build tree kept from
   # before the default moved would hold the old value in its cache. The
-  # events step passes ON after it.
-  cmake -S "$top" -B "$out/$dir" -G Ninja -DLOUHI_BUILD_TESTING=ON -DLOUHI_WARNINGS_AS_ERRORS=ON -DLOUHI_DANNAN_REPOSITORY="$LOUHI_DANNAN_REPOSITORY" -DLOUHI_LIR_REPOSITORY="$LOUHI_LIR_REPOSITORY" -DLOUHI_BUILD_LIR=OFF $siblings "$@"
+  # events step passes ON after it. The pins are cleared for the same reason
+  # (-U), so CMakeLists.txt's own are always the ones built against.
+  cmake -S "$top" -B "$out/$dir" -G Ninja -U 'LOUHI_*_VERSION' -DLOUHI_BUILD_TESTING=ON -DLOUHI_WARNINGS_AS_ERRORS=ON -DLOUHI_BUILD_LUGH=ON -DLOUHI_BUILD_DAGDA=ON -DLOUHI_BUILD_LIR=OFF "$@"
   cmake --build "$out/$dir" -j "$jobs"
+}
+
+# The same with the stack's libraries built from source, instrumented too.
+configure_instrumented() {
+  configure "$@" -DLOUHI_WARNINGS_AS_ERRORS=OFF -DLOUHI_INSTRUMENTED_DEPENDENCIES=ON \
+    -DLOUHI_DANNAN_REPOSITORY="$(repository dannan "${LOUHI_DANNAN_REPOSITORY:-}")" \
+    -DLOUHI_DAGDA_REPOSITORY="$(repository dagda "${LOUHI_DAGDA_REPOSITORY:-}")" \
+    -DLOUHI_LUGH_REPOSITORY="$(repository lugh "${LOUHI_LUGH_REPOSITORY:-}")"
 }
 
 # A sanitizer step's Dannan must carry the runtime's symbols (Dannan's
@@ -123,15 +112,15 @@ case "$step" in
     # DANNAN_SANITIZE instruments Dannan and Dagda as well (Dannan 0.10.0);
     # the library is checked to carry the runtime, so an uninstrumented one is
     # never linked unseen.
-    configure asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLOUHI_WARNINGS_AS_ERRORS=OFF -DDANNAN_SANITIZE=address -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
+    configure_instrumented asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDANNAN_SANITIZE=address -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
     instrumented asan __asan_
     ASAN_OPTIONS=detect_stack_use_after_return=1 UBSAN_OPTIONS=print_stacktrace=1 "$out/asan/louhi_tests"
     ;;
   tsan)
     flags="-fsanitize=thread -fno-omit-frame-pointer"
-    configure tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLOUHI_WARNINGS_AS_ERRORS=OFF -DDANNAN_SANITIZE=thread -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
+    configure_instrumented tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDANNAN_SANITIZE=thread -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
     instrumented tsan __tsan_
-    # Dannan's suppressions, from the Dannan this build fetched: the Asio
+    # Dannan's suppressions, from the Dannan this step built: the Asio
     # internals TSan cannot model (its executor count's fence, its kqueue
     # reactor), which Louhi meets on the same Asio. Nothing of Louhi's is
     # suppressed.
@@ -155,8 +144,8 @@ case "$step" in
     # another (found in Lugh, 2026-11-20).
     # Lir on, as tools/ci.sh events: every tracked source is checked, the
     # events publisher's included.
-    CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -DLOUHI_BUILD_TESTING=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DLOUHI_DANNAN_REPOSITORY="$LOUHI_DANNAN_REPOSITORY" \
-      -DLOUHI_BUILD_LIR=ON -DLOUHI_LIR_REPOSITORY="$LOUHI_LIR_REPOSITORY" $siblings
+    CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -U 'LOUHI_*_VERSION' -DLOUHI_BUILD_TESTING=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+      -DLOUHI_BUILD_LUGH=ON -DLOUHI_BUILD_DAGDA=ON -DLOUHI_BUILD_LIR=ON
     # Configuring writes every generated header; nothing is compiled.
     files=$(cd "$top" && git ls-files 'louhi/*.cpp' 'tools/*.cpp' | sed "s|^|$top/|")
     clang-tidy -p "$out/tidy" --quiet -checks='-*,bugprone-use-after-move' -warnings-as-errors='*' $files
@@ -166,7 +155,7 @@ case "$step" in
     # the harnesses; each target run LOUHI_FUZZ_SECONDS (60) from its corpus.
     # Needs clang with its runtime (libclang-rt-19-dev on Debian 13).
     flags="-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer"
-    CXX=clang++ configure fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLOUHI_WARNINGS_AS_ERRORS=OFF -DLOUHI_BUILD_FUZZING=ON -DCMAKE_CXX_FLAGS="$flags" \
+    CXX=clang++ configure_instrumented fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLOUHI_BUILD_FUZZING=ON -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
     for target in record image_reference docker_reply api_body; do
       mkdir -p "$out/fuzz/corpus/$target"
@@ -174,7 +163,7 @@ case "$step" in
     done
     ;;
   *)
-    echo "usage: tools/ci.sh check|release|clang|asan|tsan|coverage|tidy|fuzz" >&2
+    echo "usage: tools/ci.sh check|release|events|clang|asan|tsan|coverage|tidy|fuzz" >&2
     exit 2
     ;;
 esac

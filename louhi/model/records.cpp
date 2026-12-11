@@ -168,6 +168,19 @@ void Task::validate() const {
   require_text("task started by", started_by, max_principal);
 }
 
+void TaskStop::validate() const {
+  require_name("task stop project", project);
+  require_text("task stop reason", reason, max_reason);
+  require_text("task stop requested by", requested_by, max_principal);
+}
+
+Task with_stop(Task task, const std::optional<TaskStop>& stop) {
+  if (!stop || stop->task != task.id || stop->project != task.project) return task;
+  task.desired = DesiredState::stopped;
+  task.stop_reason = stop->reason;
+  return task;
+}
+
 void TaskStatus::validate() const {
   require(state >= TaskState::pending && state <= TaskState::parked, "task status state is not known");
   require_text("task status reason", reason, max_reason);

@@ -23,7 +23,7 @@ Louhi is the compute layer written once for this stack:
   (CASPaxos registers): any node may propose, agreement picks one, and no node's loss stops
   placement. Until placement uses it, a task runs on the node that took it.
 - **On the cluster that is already there.** Membership, node identity, reachability and
-  placement functions are Dannan's; declared state is to be Dagda's; sign-in is Lugh's.
+  placement functions are Dannan's; the records are kept in Dagda; sign-in is Lugh's.
   Louhi adds only what makes it compute, and has no copy of anything below it.
 - **Declared state and observed state apart.** What callers want and what nodes see are
   separate records with separate writers, and every node converges on what is declared,
@@ -36,7 +36,7 @@ Louhi is the compute layer written once for this stack:
 The four laws and five disciplines that govern every change are
 [`principles-and-laws.md`](principles-and-laws.md).
 
-## The stack
+## The Tir stack
 
 Louhi is one of a stack of projects, each its own library and repository, written to the
 same conventions. No code is duplicated between them: a piece needed by more than one lives
@@ -54,14 +54,16 @@ in exactly one.
 - **[Dannan](https://github.com/tomdionysus/dannan)** is the network and the shared
   primitives. Louhi is a Dannan node: it advertises that it hosts Louhi, and links Dannan's
   listeners, connector, logging, settings reader, time sources and byte codec.
-- **[Dagda](https://github.com/tomdionysus/dagda)** is the store. Louhi's records are to
-  live in its head spaces, keyed so a project's records share a prefix.
+- **[Dagda](https://github.com/tomdionysus/dagda)** is the store. Louhi's records live
+  in its register map, in a domain of Louhi's own, keyed so a project's records share a
+  prefix.
 - **[Lugh](https://github.com/tomdionysus/lugh)** is the directory and sign-on. To Louhi
   it is an identity provider: the Lugh plugin links Lugh's client library to verify tokens,
   and `louhi-ctl` signs in through it.
 - **[Lir](https://github.com/tomdionysus/lir)** is the event system. Louhi publishes its
   events to it as any MQTT client does, through Lir's own client library, finding Lir's
-  nodes in Dannan's roster. Not yet in a release: no Lir release ships that library yet.
+  nodes in Dannan's roster. Not yet in a release: Lir's broker does not yet take the
+  retained messages and wills the events depend on.
 
 Hosted systems never address one another: Lugh is to Louhi only an identity provider, and
 Lir only an MQTT broker.
@@ -111,7 +113,7 @@ Lir only an MQTT broker.
 louhi/model/          records, keys, names, image references, network records and their codecs
 louhi/runtime/        the driver contract; runtime/docker/ the Docker Engine driver
 louhi/agent/          the node agent and its translation of records to containers
-louhi/store/          the store contract and the in-memory store
+louhi/store/          the store contract, the store on Dagda and the in-memory store
 louhi/admit/          revision and quota registers on Dannan's agreement
 louhi/net/            a task's interface on its node: commands, host plan, firewall
 louhi/node/           the node's status report
@@ -121,7 +123,7 @@ louhi/ctl/            louhi-ctl's commands, configuration, credentials and sign-
 louhi/events/         the events and their publisher on Lir
 louhi/test/           GoogleTest, one binary (louhi_tests); fixtures in louhi/test/fixtures/
 louhi/fuzz/           libFuzzer targets for untrusted bytes
-tools/                louhi-node, louhi-ctl, ci.sh, build-deb.sh
+tools/                louhi-node, louhi-ctl, ci.sh, ci-packages.sh, build-deb.sh
 config/, packaging/   the example configuration and the systemd unit, as installed
 debian/               the Debian package (docs/packaging.md)
 docs/                 this file, packaging, the manual pages, and the principles and laws shared with the stack

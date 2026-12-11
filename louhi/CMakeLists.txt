@@ -41,7 +41,9 @@ add_library(louhi STATIC
   runtime/host_files.cpp
   runtime/labels.cpp
   runtime/registries.cpp
+  store/dagda_store.cpp
   store/memory_store.cpp
+  store/tasks.cpp
   version.cpp
 )
 target_include_directories(louhi
@@ -54,16 +56,13 @@ target_link_libraries(louhi
   PUBLIC dannan::dannan Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads
   PRIVATE louhi_warnings
 )
-# Boost.JSON's definitions are compiled once in a process: lugh_client's when
-# the Lugh plugin is built (it compiles them itself), Louhi's otherwise.
 if(LOUHI_BUILD_LUGH)
   target_sources(louhi PRIVATE auth/lugh.cpp ctl/ctl.cpp)
   target_link_libraries(louhi PUBLIC lugh::client PRIVATE yaml-cpp::yaml-cpp)
   target_compile_definitions(louhi PUBLIC LOUHI_WITH_LUGH=1)
-else()
-  target_sources(louhi PRIVATE runtime/docker/boost_json.cpp)
 endif()
 if(LOUHI_BUILD_DAGDA)
+  target_sources(louhi PRIVATE store/dagda_space.cpp)
   target_link_libraries(louhi PUBLIC dagda::dagda)
   target_compile_definitions(louhi PUBLIC LOUHI_WITH_DAGDA=1)
 endif()

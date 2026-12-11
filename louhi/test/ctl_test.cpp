@@ -789,7 +789,7 @@ TEST_F(CtlTest, LoginSignsInByTheDeviceFlowAndKeepsTheSettingsAndTheTokens) {
   auto device_form = device_forms[0];
   auto polls = forms_to(token_url);
   EXPECT_EQ(device_form["client_id"], "louhi-ctl");
-  EXPECT_EQ(device_form["scope"], "louhi:web:read");
+  EXPECT_EQ(device_form["scope"], "louhi:web:read offline_access");
   EXPECT_NE(err.str().find("https://lugh.example/activate"), std::string::npos) << err.str();
   EXPECT_NE(err.str().find("ABCD-EFGH"), std::string::npos) << err.str();
   ASSERT_EQ(polls.size(), 2u) << "polled again while the person had not answered";
@@ -806,6 +806,23 @@ TEST_F(CtlTest, LoginSignsInByTheDeviceFlowAndKeepsTheSettingsAndTheTokens) {
   EXPECT_EQ(saved["scopes"].as<std::vector<std::string>>(), words({"louhi:web:read"}));
   EXPECT_FALSE(saved["ca"].IsDefined()) << "none was given";
   EXPECT_FALSE(saved["credentials"].IsDefined()) << "a --credentials given is for that run";
+}
+
+// Lugh gives a refresh token only for offline_access (OpenID Connect Core
+// section 11), so a person's login asks for it whatever scopes were given,
+// once, and keeps the scopes as they were given.
+TEST_F(CtlTest, APersonsLoginAlwaysAsksForOfflineAccessOnce) {
+  issuer_signs_in();
+  EXPECT_EQ(run({"login", "--issuer", issuer, "--client-id", "louhi-ctl", "--endpoint", "http://louhi.example:8080"}), 0) << err.str();
+  EXPECT_EQ(saved_config()["scopes"].as<std::vector<std::string>>(), std::vector<std::string>{});
+  EXPECT_EQ(
+      run({"login", "--issuer", issuer, "--client-id", "louhi-ctl", "--endpoint", "http://louhi.example:8080", "--scope", "louhi:web:read offline_access"}), 0)
+      << err.str();
+  EXPECT_EQ(saved_config()["scopes"].as<std::vector<std::string>>(), words({"louhi:web:read offline_access"}));
+  auto asked = forms_to(device_url);
+  ASSERT_EQ(asked.size(), 2u);
+  EXPECT_EQ(asked[0]["scope"], "offline_access");
+  EXPECT_EQ(asked[1]["scope"], "louhi:web:read offline_access");
 }
 
 TEST_F(CtlTest, LoginKeepsEveryEndpointGivenAndTheCa) {

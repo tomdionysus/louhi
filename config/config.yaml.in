@@ -10,6 +10,10 @@ cluster:
   listen:
     advertise: 10.0.0.10      # the address other nodes reach this one at
     port: 7437                # Dannan's port
+  # The node's key custody, which the stored records need: made once with
+  # dannan-custody and opened by this systemd credential (louhi-node(1)).
+  custody:
+    credential: louhi-root
 registries:
   allow: [docker.io]          # where images may come from; none listed allows none
 api:

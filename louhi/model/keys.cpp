@@ -56,6 +56,10 @@ std::string tasks_prefix(std::string_view project) { return project.empty() ? st
 
 std::string task_statuses_prefix(const TaskId& task) { return "taskstatus/" + to_string(task) + "/"; }
 
+std::string key(const TaskStop& record) { return task_stops_prefix(record.project) + to_string(record.task); }
+
+std::string task_stops_prefix(std::string_view project) { return project.empty() ? std::string("taskstop/") : "taskstop/" + named("project", project) + "/"; }
+
 std::string key(const Vpc& record) { return "vpc/" + named("project", record.project) + "/" + named("vpc", record.name); }
 
 std::string key(const Subnet& record) { return subnets_prefix(record.project, record.vpc) + named("subnet", record.name); }

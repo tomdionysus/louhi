@@ -233,6 +233,25 @@ struct Task {
   void validate() const;
 };
 
+// A task wanted stopped, in a key of its own (the maintainer, 2026-11-23):
+// written only ever as a stop and never removed while the task's record
+// exists, so it absorbs whatever order writes of the task arrive in. A task
+// with one is wanted stopped (with_stop).
+struct TaskStop {
+  TaskId task;
+  std::string project;
+  std::string reason;
+  // Who asked, as the caller's principal names it.
+  std::string requested_by;
+  uint64_t requested_unix_ms = 0;
+  bool operator==(const TaskStop&) const = default;
+  void validate() const;
+};
+
+// The task as wanted, with its stop applied: wanted stopped, with the stop's
+// reason, when there is one for it.
+Task with_stop(Task task, const std::optional<TaskStop>& stop);
+
 enum class TaskState : uint8_t {
   pending = 1,
   pulling = 2,

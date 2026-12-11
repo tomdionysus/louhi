@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 
+#include "dannan/contract/time_source.h"
 #include "dannan/listen/connector.h"
 #include "louhi/api/api.h"
 #include "louhi/runtime/driver.h"
@@ -52,8 +53,11 @@ class Client final : public Requester {
   // The largest answer read.
   static constexpr size_t max_answer = 16u << 20;
 
-  // `trust` is required for an https endpoint. The io context outlives this.
-  Client(boost::asio::io_context& io, Endpoint endpoint, std::shared_ptr<const dannan::listen::ClientTrust> trust = nullptr);
+  // `trust` is required for an https endpoint. A request's one deadline covers
+  // its connecting and its answer, measured by `time`. The io context and
+  // `time` outlive this and every completion.
+  Client(boost::asio::io_context& io, Endpoint endpoint, const dannan::contract::TimeSource& time,
+         std::shared_ptr<const dannan::listen::ClientTrust> trust = nullptr);
   ~Client() override;
   Client(const Client&) = delete;
   Client& operator=(const Client&) = delete;
@@ -64,6 +68,7 @@ class Client final : public Requester {
  private:
   boost::asio::io_context& _io;
   const Endpoint _endpoint;
+  const dannan::contract::TimeSource& _time;
   std::shared_ptr<const dannan::listen::ClientTrust> _trust;
   dannan::listen::StreamConnector _connector;
 };

@@ -11,6 +11,7 @@
 #include <boost/asio/local/stream_protocol.hpp>
 #include <boost/asio/read_until.hpp>
 #include <boost/asio/write.hpp>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -22,7 +23,8 @@
 // reply, written as given, then closes its side. An empty script entry means
 // "never answer"; one starting "hold:" is written without the prefix and the
 // connection is then held open, as the event stream is. Every request's head
-// is kept, in order. Thread-safe.
+// is kept, in order. What before_each_reply() was given runs on the daemon's
+// thread once a request is in and before it is answered or left. Thread-safe.
 namespace louhi::test {
 
 class FakeDaemon {
@@ -44,6 +46,10 @@ class FakeDaemon {
     std::lock_guard<std::mutex> lock(_mutex);
     _replies = std::move(replies);
   }
+  void before_each_reply(std::function<void()> run) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _before_reply = std::move(run);
+  }
   std::vector<std::string> requests() {
     std::lock_guard<std::mutex> lock(_mutex);
     return _requests;
@@ -59,6 +65,7 @@ class FakeDaemon {
           *shared, boost::asio::dynamic_buffer(*buffer), "\r\n\r\n", [this, shared, buffer](const boost::system::error_code& read, size_t) {
             if (read) return;
             std::string reply;
+            std::function<void()> before;
             {
               std::lock_guard<std::mutex> lock(_mutex);
               _requests.push_back(*buffer);
@@ -69,7 +76,9 @@ class FakeDaemon {
               // Kept open on this side until the daemon goes, so a body it never
               // read cannot reset the connection before its reply is read.
               _held.push_back(shared);
+              before = _before_reply;
             }
+            if (before) before();
             if (reply.empty()) return;
             const bool hold = reply.rfind("hold:", 0) == 0;
             if (hold) reply.erase(0, 5);
@@ -89,6 +98,7 @@ class FakeDaemon {
   std::thread _thread;
   std::mutex _mutex;
   std::vector<std::string> _replies;
+  std::function<void()> _before_reply;
   std::vector<std::string> _requests;
   std::vector<std::shared_ptr<local::socket>> _held;
 };

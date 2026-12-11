@@ -19,6 +19,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "dannan/contract/time_source.h"
 #include "louhi/agent/agent.h"
 #include "louhi/runtime/docker/docker_driver.h"
+#include "louhi/runtime/docker/local_http.h"
 #include "louhi/runtime/labels.h"
 
 using namespace louhi;
@@ -91,7 +93,8 @@ TEST(AgentOnDocker, RunsAndStopsARealTask) {
   auto work = asio::make_work_guard(io);
   std::thread runner([&] { io.run(); });
 
-  runtime::docker::DockerDriver driver(io.get_executor(), socket, runtime::Registries({"docker.io"}, {}));
+  runtime::docker::DockerDriver driver(std::make_shared<runtime::docker::LocalHttp>(io.get_executor(), socket), dannan::contract::steady_time_source(),
+                                       runtime::Registries({"docker.io"}, {}));
   StaticDesired desired;
   Waiting reports;
   const model::NodeId self = model::NodeId::random();

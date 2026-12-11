@@ -10,14 +10,11 @@
 #include <yaml-cpp/yaml.h>
 
 #include <boost/json.hpp>
-#include <fstream>
 #include <future>
-#include <iterator>
 #include <span>
 #include <sstream>
 
 #include "dannan/encoding/percent.h"
-#include "dannan/identity/durable_file.h"
 #include "dannan/identity/secure_memory.h"
 #include "louhi/version.h"
 #include "lugh/client/oauth_client.h"
@@ -38,10 +35,6 @@ constexpr std::chrono::milliseconds step = 30s;
 constexpr std::chrono::seconds patience = 90s;
 // A token with less left than this is refreshed first.
 constexpr uint64_t least_life_seconds = 60;
-// The credentials file is a few hundred bytes; it is read with a bound all
-// the same.
-constexpr std::uintmax_t most_credentials_bytes = 64 * 1024;
-
 constexpr const char* usage_text =
     "usage: louhi-ctl COMMAND ...: login, logout, list-projects, put-project, describe-project, put-quota, describe-quota, register-task-definition, "
     "list-task-definition-families, list-task-definitions, describe-task-definition, run-task, list-tasks, describe-task, stop-task, logs, list-nodes";
@@ -514,34 +507,6 @@ Credentials decode(std::string_view text) {
   if (const auto expiry = string_of("expires_unix"); !expiry.empty() && expiry.size() <= 19 && expiry.find_first_not_of("0123456789") == std::string::npos)
     c.expires_unix = std::stoull(expiry);
   return c;
-}
-
-std::optional<std::string> DiskCredentialFile::read() {
-  std::error_code ec;
-  if (!std::filesystem::exists(_path, ec)) return std::nullopt;
-  const auto size = std::filesystem::file_size(_path, ec);
-  if (ec) throw std::runtime_error("cannot read " + _path.string());
-  if (size > most_credentials_bytes) throw std::runtime_error(_path.string() + " is too large to be credentials");
-  std::ifstream in(_path, std::ios::binary);
-  if (!in) throw std::runtime_error("cannot read " + _path.string());
-  return std::string(std::istreambuf_iterator<char>(in), {});
-}
-
-void DiskCredentialFile::write(std::string_view text) {
-  dannan::identity::durable_replace_file(_path, text);
-  // Bearer credentials: owner-only whatever mode the replacement was made
-  // with.
-  std::filesystem::permissions(_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, std::filesystem::perm_options::replace);
-}
-
-void DiskCredentialFile::remove() { std::filesystem::remove(_path); }
-
-bool DiskCredentialFile::owner_only() {
-  using std::filesystem::perms;
-  std::error_code ec;
-  const auto status = std::filesystem::status(_path, ec);
-  if (ec) return false;
-  return (status.permissions() & (perms::group_all | perms::others_all)) == perms::none;
 }
 
 std::filesystem::path credentials_path(const Args& args, const Getenv& getenv) {

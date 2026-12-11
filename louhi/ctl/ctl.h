@@ -86,7 +86,8 @@ std::string encode(const Credentials& credentials);
 // empty. Throws std::runtime_error for text that is not a YAML map.
 Credentials decode(std::string_view text);
 
-// A file louhi-ctl keeps: its configuration or its credentials. The
+// A file louhi-ctl keeps: its configuration or its credentials
+// (credential_file.h has the one on disk). The
 // credentials are bearer credentials: the file is readable by its owner
 // alone.
 class CredentialFile {
@@ -102,20 +103,6 @@ class CredentialFile {
   // Whether no one but its owner may read it. A client secret in a file others
   // may read is refused, as ssh refuses such a key.
   virtual bool owner_only() = 0;
-};
-
-// The file at a path, replaced by Dannan's durable_replace_file and then made
-// owner-only (0600). Read with a bound of 64 KiB.
-class DiskCredentialFile final : public CredentialFile {
- public:
-  explicit DiskCredentialFile(std::filesystem::path path) : _path(std::move(path)) {}
-  std::optional<std::string> read() override;
-  void write(std::string_view text) override;
-  void remove() override;
-  bool owner_only() override;
-
- private:
-  const std::filesystem::path _path;
 };
 
 // --credentials, else $LOUHI_CREDENTIALS, else the configuration's

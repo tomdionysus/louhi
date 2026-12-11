@@ -467,9 +467,9 @@ int main(int argc, char** argv) {
     louhi::agent::StoreDesired desired(store, self, context.logger("louhi.desired"));
     louhi::agent::StoreReports reports(store, io.get_executor(), context.logger("louhi.reports"));
     louhi::runtime::LinuxHostFiles host_files;
-    louhi::runtime::docker::DockerDriver driver(io.get_executor(), options.docker_socket,
-                                                louhi::runtime::Registries(options.registries, options.registry_credentials),
-                                                {options.host_directories, options.output_directory, &host_files});
+    louhi::runtime::docker::DockerDriver driver(
+        std::make_shared<louhi::runtime::docker::LocalHttp>(io.get_executor(), options.docker_socket), dannan::contract::steady_time_source(),
+        louhi::runtime::Registries(options.registries, options.registry_credentials), {options.host_directories, options.output_directory, &host_files});
 
     // Events on Lir, when asked for: the agent's reports and the node's status
     // are published as well as stored.

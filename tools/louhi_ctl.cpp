@@ -59,6 +59,7 @@
 #include "dannan/contract/time_source.h"
 #include "dannan/listen/connector.h"
 #include "louhi/api/client.h"
+#include "louhi/ctl/credential_file.h"
 #include "louhi/ctl/ctl.h"
 #include "lugh/client/https.h"
 
@@ -94,7 +95,7 @@ int main(int argc, char** argv) {
   env.api = [&io](const louhi::api::Endpoint& endpoint, const std::string& ca) {
     std::shared_ptr<const dannan::listen::ClientTrust> trust;
     if (endpoint.tls) trust = std::make_shared<dannan::listen::ClientTrust>(ca);
-    return std::make_shared<louhi::api::Client>(io.io, endpoint, trust);
+    return std::make_shared<louhi::api::Client>(io.io, endpoint, dannan::contract::steady_time_source(), trust);
   };
   env.file = [](const std::filesystem::path& path) { return std::make_unique<louhi::ctl::DiskCredentialFile>(path); };
   env.read = read_file;

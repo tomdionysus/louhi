@@ -39,6 +39,7 @@ add_executable(louhi_tests
   store_tasks_test.cpp
   version_test.cpp
   fuzz_smoke_test.cpp
+  ioc_check_test.cpp
   # The fuzz targets, run here through Dannan's harness on every gate.
   ../fuzz/record_fuzz.cpp
   ../fuzz/image_reference_fuzz.cpp
@@ -57,3 +58,5 @@ endif()
 target_link_libraries(louhi_tests PRIVATE louhi dannan::testing GTest::gtest_main louhi_warnings)
 # Dannan's fixtures (temp_dir.h) write only inside Louhi's build tree.
 target_compile_definitions(louhi_tests PRIVATE DANNAN_TEST_TEMP_ROOT="${PROJECT_BINARY_DIR}/test-tmp")
+# ioc_check_test.cpp reads Louhi's own sources.
+target_compile_definitions(louhi_tests PRIVATE LOUHI_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

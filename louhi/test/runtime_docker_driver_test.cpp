@@ -35,6 +35,8 @@
 #include <thread>
 #include <vector>
 
+#include "dannan/contract/time_source.h"
+#include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
 #include "louhi/model/ids.h"
 #include "louhi/model/image.h"
@@ -61,7 +63,8 @@ class DockerDriverTest : public ::testing::Test {
   void SetUp() override {
     if (socket_path() == nullptr) GTEST_SKIP() << "LOUHI_DOCKER_SOCKET is not set";
     _thread = std::thread([this] { _io.run(); });
-    driver = std::make_unique<docker::DockerDriver>(_io.get_executor(), socket_path(), Registries({"docker.io"}, {}));
+    driver = std::make_unique<docker::DockerDriver>(std::make_shared<docker::LocalHttp>(executor(), socket_path()), dannan::contract::steady_time_source(),
+                                                    Registries({"docker.io"}, {}));
     task = model::TaskId::random();
   }
   void TearDown() override {
@@ -437,6 +440,7 @@ class DockerDriverRepliesTest : public ::testing::Test {
 
   dannan::test::TempDir dir;
   std::string socket = (dir.path() / "d.sock").string();
+  dannan::test::SteppedTime time;
   test::FakeDaemon daemon{socket};
 
  private:
@@ -445,8 +449,8 @@ class DockerDriverRepliesTest : public ::testing::Test {
   std::thread _thread{[this] { _io.run(); }};
 
  protected:
-  docker::DockerDriver driver{_io.get_executor(), socket,
-                              Registries({"docker.io", "registry.example.net"}, {{"registry.example.net", {"robot", "secret", ""}}})};
+  std::shared_ptr<docker::LocalHttp> http = std::make_shared<docker::LocalHttp>(_io.get_executor(), socket);
+  docker::DockerDriver driver{http, time, Registries({"docker.io", "registry.example.net"}, {{"registry.example.net", {"robot", "secret", ""}}})};
 };
 
 }  // namespace
@@ -555,8 +559,31 @@ TEST_F(DockerDriverRepliesTest, AnEventStreamTheDaemonRefusesIsALoss) {
   EXPECT_NE(watched.lost->message.find("watching events"), std::string::npos) << watched.lost->message;
 }
 
+// Driver.h: every call completes by its deadline, and one operation of several
+// requests has the one deadline. Here an hour passes on the driver's clock
+// while the first request is answered and the second never is: nothing is left
+// for it, so it times out at once, not an hour on.
+TEST_F(DockerDriverRepliesTest, TheRequestsOfOneOperationShareItsDeadline) {
+  const Deadline hour = std::chrono::hours(1);
+  daemon.before_each_reply([this, hour] { time.advance(hour); });
+  daemon.script({reply(R"({"Version": "26.1.5", "ApiVersion": "1.45"})"), ""});
+  auto described = wait<RuntimeInfo>([&](auto done) { driver.describe(hour, executor(), done); });
+  ASSERT_FALSE(described.ok());
+  EXPECT_EQ(described.error().kind, Error::Kind::timed_out) << described.error().message;
+
+  daemon.script({reply("{\"status\": \"Pulling\"}\n"), ""});
+  auto pulled = wait<ImageInfo>([&](auto done) { driver.pull("busybox:1.36", hour, executor(), done); });
+  ASSERT_FALSE(pulled.ok());
+  EXPECT_EQ(pulled.error().kind, Error::Kind::timed_out) << pulled.error().message;
+
+  daemon.script({reply(R"([{"Id": "abc"}])"), ""});
+  auto listed = wait<std::vector<ContainerInfo>>([&](auto done) { driver.list(hour, executor(), done); });
+  ASSERT_FALSE(listed.ok());
+  EXPECT_EQ(listed.error().kind, Error::Kind::timed_out) << listed.error().message;
+}
+
 TEST_F(DockerDriverRepliesTest, ARuntimeThatIsNotThereIsALoss) {
-  docker::DockerDriver nowhere(executor(), (dir.path() / "none.sock").string(), Registries());
+  docker::DockerDriver nowhere(std::make_shared<docker::LocalHttp>(executor(), (dir.path() / "none.sock").string()), time, Registries());
   const auto watched = watch_until_lost(nowhere);
   ASSERT_TRUE(watched.lost);
   EXPECT_EQ(watched.lost->kind, Error::Kind::unavailable);
@@ -602,7 +629,7 @@ class FakeHostFiles final : public HostFiles {
 // the volume does. What cannot be bound is refused before the daemon is asked.
 TEST_F(DockerDriverRepliesTest, AHostVolumeBindsAResolvedPathInsideAListedDirectory) {
   FakeHostFiles files;
-  docker::DockerDriver bound(executor(), socket, Registries(), {{{"work", "/srv/work"}}, "/srv/out", &files});
+  docker::DockerDriver bound(http, time, Registries(), {{{"work", "/srv/work"}}, "/srv/out", &files});
   daemon.script({reply(R"({"Name": "louhi-src"})", 201)});
   VolumeSpec host{"louhi-src", VolumeKind::host};
   host.host_directory = "work";
@@ -633,7 +660,7 @@ TEST_F(DockerDriverRepliesTest, AHostVolumeBindsAResolvedPathInsideAListedDirect
 
 TEST_F(DockerDriverRepliesTest, AnOutputVolumeIsADirectoryMadeForItAndRemovedWithIt) {
   FakeHostFiles files;
-  docker::DockerDriver bound(executor(), socket, Registries(), {{}, "/srv/out", &files});
+  docker::DockerDriver bound(http, time, Registries(), {{}, "/srv/out", &files});
   daemon.script({reply(R"({"Name": "louhi-out"})", 201), reply("", 204)});
   VolumeSpec output{"louhi-out", VolumeKind::output, 1ull << 30};
   output.owner_uid = 100000;

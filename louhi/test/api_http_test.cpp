@@ -32,9 +32,11 @@
 #include <fstream>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 
+#include "dannan/contract/time_source.h"
 #include "dannan/identity/certificate.h"
 #include "dannan/identity/signing.h"
 #include "dannan/listen/certificates.h"
@@ -70,6 +72,9 @@ struct HttpTest : ::testing::Test {
   std::thread runner{[this] { io.run(); }};
   store::MemoryStore store;
   dannan::test::SteppedWall wall;
+  // The clients' deadlines here run on the timers' own clock, but for the test
+  // that steps one.
+  const dannan::contract::TimeSource& steady = dannan::contract::steady_time_source();
   OneTokenVerifier verifier;
   api::Authenticator authenticator{verifier, wall};
   test::FakeDriver images;
@@ -298,7 +303,7 @@ TEST(ApiEndpoint, AnEndpointIsASchemeAHostAndAPort) {
 
 TEST_F(HttpTest, TheClientRoundTripsThroughTheServer) {
   start();
-  api::Client client(io, api::Endpoint{false, "127.0.0.1", server->port()});
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", server->port()}, steady);
   std::promise<runtime::Result<api::Response>> got;
   client.request("PUT", "/v1/projects/web", R"({"description":"d"})", "admin", runtime::Deadline(10000), io.get_executor(),
                  [&](runtime::Result<api::Response> r) { got.set_value(std::move(r)); });
@@ -319,7 +324,7 @@ TEST_F(HttpTest, AClientThatCannotConnectSaysSo) {
   start();
   const uint16_t port = server->port();
   server->stop();
-  api::Client client(io, api::Endpoint{false, "127.0.0.1", port});
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", port}, steady);
   std::promise<runtime::Result<api::Response>> got;
   client.request("GET", "/v1/projects", "", "admin", runtime::Deadline(10000), io.get_executor(),
                  [&](runtime::Result<api::Response> r) { got.set_value(std::move(r)); });
@@ -365,7 +370,7 @@ TEST_F(HttpTest, TheClientSpeaksToTheServerOverHttps) {
   server->start();
   EXPECT_EQ(server->port(), 0u) << "no plain listener";
   ASSERT_NE(server->tls_port(), 0u);
-  api::Client client(io, api::Endpoint{true, "127.0.0.1", server->tls_port()}, pki.trust());
+  api::Client client(io, api::Endpoint{true, "127.0.0.1", server->tls_port()}, steady, pki.trust());
   const auto r = ask(client, "admin");
   ASSERT_TRUE(r.ok()) << r.error().message;
   EXPECT_EQ(r.value().status, 200u);
@@ -385,7 +390,7 @@ TEST_F(HttpTest, CertificatesThatCannotBeLoadedAreRefusedAtStart) {
 
 TEST_F(HttpTest, AnAnswerThatIsNotHttpIsMalformed) {
   OneAnswer server_of_nonsense("SSH-2.0-OpenSSH\r\n\r\n");
-  api::Client client(io, api::Endpoint{false, "127.0.0.1", server_of_nonsense.port()});
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", server_of_nonsense.port()}, steady);
   const auto r = ask(client, "admin");
   ASSERT_FALSE(r.ok());
   EXPECT_EQ(r.error().kind, runtime::Error::Kind::malformed);
@@ -393,7 +398,7 @@ TEST_F(HttpTest, AnAnswerThatIsNotHttpIsMalformed) {
 
 TEST_F(HttpTest, AnAnswerWhoseBodyIsNotJsonIsMalformed) {
   OneAnswer not_json("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
-  api::Client client(io, api::Endpoint{false, "127.0.0.1", not_json.port()});
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", not_json.port()}, steady);
   const auto r = ask(client, "admin");
   ASSERT_FALSE(r.ok());
   EXPECT_EQ(r.error().kind, runtime::Error::Kind::malformed);
@@ -401,8 +406,29 @@ TEST_F(HttpTest, AnAnswerWhoseBodyIsNotJsonIsMalformed) {
 
 TEST_F(HttpTest, NoWholeAnswerWithinTheDeadlineTimesOut) {
   OneAnswer silent("");
-  api::Client client(io, api::Endpoint{false, "127.0.0.1", silent.port()});
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", silent.port()}, steady);
   const auto r = ask(client, "admin", runtime::Deadline(100));
   ASSERT_FALSE(r.ok());
   EXPECT_EQ(r.error().kind, runtime::Error::Kind::timed_out);
+}
+
+// The deadline is the whole exchange's: an hour that passes on the client's
+// clock before it is connected leaves the answer nothing, so it times out at
+// once, not an hour on. The client's io runs only once the hour has passed.
+TEST(ApiClient, ConnectingSpendsTheSameDeadlineAsTheAnswer) {
+  OneAnswer silent("");
+  asio::io_context io;
+  dannan::test::SteppedTime time;
+  api::Client client(io, api::Endpoint{false, "127.0.0.1", silent.port()}, time);
+  std::optional<runtime::Result<api::Response>> got;
+  const runtime::Deadline hour = std::chrono::hours(1);
+  client.request("GET", "/v1/projects", "", "admin", hour, io.get_executor(), [&](runtime::Result<api::Response> r) {
+    got.emplace(std::move(r));
+    io.stop();
+  });
+  time.advance(hour);
+  io.run_for(std::chrono::seconds(10));
+  ASSERT_TRUE(got) << "nothing was told";
+  ASSERT_FALSE(got->ok());
+  EXPECT_EQ(got->error().kind, runtime::Error::Kind::timed_out) << got->error().message;
 }

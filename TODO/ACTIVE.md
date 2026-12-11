@@ -99,10 +99,14 @@ removed after). Then the squash, whose first hosted run is watched, and the
 result sent to the coordinating session; done when develop and main both pass.
 Until then no push to develop or main but that squash.
 
-**`feature/ioc-check`**, off this branch in the worktree `build/worktrees/ioc`:
-the IoC findings below, the injected clocks Dannan 0.15.0 will demand, and the
-check test. **Built and passing** (2026-12-10: 438 passed, 14 skipped); its
-record is on that branch. It is squashed onto `develop` on its own, after this one.
+**`feature/ioc-check`**, this branch, off `feature/dagda-store` in the worktree
+`build/worktrees/ioc` with that branch merged in (both are pushed, so it is
+merged and not rebased). **Built and passing**, clang and
+clang-tidy too (`COMPLETED.md`, 2026-12-10). It
+is squashed onto `develop` on its own, after `feature/dagda-store`. Until Dannan's
+testing library has the check's mechanism (put to Dannan for 0.16.0; Lugh needs
+the same, stack rule 3), Louhi keeps its own; at the repin after that it moves
+onto Dannan's and keeps only its rules and exemptions.
 
 **Owed after the update:** the two-node run of the Dagda
 store; the moves onto
@@ -170,8 +174,8 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
    written by the code that serves `/v1/openapi.json`, with a test that fails
    when the two differ. Chosen over a page written by hand, which would drift.
    The commit that adds it points `LLMS.yaml` at it.
-11. **IoC check test** and the IoC findings (audit, 2026-12-07, below): begun on
-   `feature/ioc-check` (Resume here).
+11. **The IoC check onto Dannan's mechanism**, at the repin that has it
+   (0.16.0 is asked for), with the one IoC finding left (below).
 
 ## Waiting on others
 
@@ -200,14 +204,10 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
 - On 0.3.0 as released (Dannan 0.11.1, Lugh 0.6.0) an RSA certificate or RS256 token is still accepted; the repin ends that.
 
 **IoC.**
-- No IoC check test exists.
-- `runtime/docker/docker_driver.cpp:93`: the driver constructs its own `LocalHttp`, a concrete collaborator, instead of receiving it.
-- `runtime/docker/docker_driver.cpp:25-43` and `api/client.cpp:28,147`: deadlines measured on `std::chrono::steady_clock` directly, not an injected time source (adapters, but their tests cannot step them).
-- `store/dagda_space.cpp:65`: `DagdaSpace::open`, a static named constructor.
+- The audit's other findings are closed on `feature/ioc-check` (`COMPLETED.md`,
+  2026-12-10), and `test/ioc_check_test.cpp` keeps them closed.
+- Left: `DagdaSpace::open` (`store/dagda_space.cpp`), a static named constructor.
 - `tools/louhi_node.cpp` and `tools/louhi_ctl.cpp` call `steady_time_source()` and `system_wall_clock()`: allowed in the root, but the default goes in Dannan 0.15.0.
-- `ctl/ctl.cpp:519-545`: `DiskCredentialFile`, a file adapter, inside the command
-  code (found 2026-12-10).
-- `ctl` takes the environment through an injected `Getenv` (no finding).
 
 **Linking.** Closed by the dependency update: nothing fetched, copied or cloned
 outside the instrumented builds; no vendored sources.
@@ -248,7 +248,7 @@ The maintainer's rules (2026-11-20 and since), which override anything below:
 - Cross-project questions go to the coordinating session; questions to the
   maintainer by the interactive question tool only, with a recommendation.
 - Nothing identifying in the repository; the Pis are node-a, node-b,
-  node-c (and node-d, gone since 2026-11-24, in older records).
+  node-c and node-e (and node-d, gone since 2026-11-24, in older records).
 - `build/pi.sh <address> [step]` (untracked) syncs the tree and runs a
   `tools/ci.sh` step at `-j2`. Text tools on text only; code through
   basemind and Read.

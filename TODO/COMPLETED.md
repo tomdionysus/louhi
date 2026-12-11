@@ -4,6 +4,29 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Inversion of control, checked by a test (2026-12-10)
+
+On `feature/ioc-check`, not yet on develop.
+
+- `DockerDriver` takes its `LocalHttp` and a `TimeSource` from the root, and
+  `api::Client` a `TimeSource`: one deadline now covers connecting and the
+  answer. `DiskCredentialFile` is out of the command code, in
+  `ctl/credential_file.{h,cpp}`.
+- `test/ioc_check_test.cpp`: outside two roots and three adapters nothing names
+  a clock, the environment, a thread, a process, a file write, randomness, a
+  concrete sink or adapter, or a lock that is not Dannan's. It also fails for an
+  exemption no longer needed.
+- **Red first:** with the driver's and the client's deadlines put back on
+  `steady_clock`, `TheRequestsOfOneOperationShareItsDeadline` and
+  `ConnectingSpendsTheSameDeadlineAsTheAnswer` both fail; injected, both pass.
+- **Gate on node-e:** release, g++, warnings as errors, the same packages as the
+  update below: **438 passed, 14 skipped** of 452 (446 and 6 new); the same
+  skips. Formatting clean.
+- **The workflow's own steps on node-c:** `tools/ci.sh check`, `clang` and `tidy`
+  all pass at `7b09832`. Clang: **435 passed, 14 skipped** of 449, the same skips;
+  the 3 fewer are the Lir publisher's, which that step does not build.
+  clang-tidy: 83 files, nothing found.
+
 ## The dependency update builds and passes (2026-12-10)
 
 On `feature/dagda-store`, not yet on develop; what is left is in `ACTIVE.md`.

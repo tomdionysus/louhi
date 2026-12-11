@@ -7,6 +7,7 @@
 
 #include "louhi/api/client.h"
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
@@ -25,16 +26,15 @@ namespace asio = boost::asio;
 namespace beast = boost::beast;
 namespace bhttp = beast::http;
 namespace json = boost::json;
-using Clock = std::chrono::steady_clock;
 
 // One request and its answer over one connection. On the stream's strand.
 class Call : public std::enable_shared_from_this<Call> {
  public:
-  Call(std::shared_ptr<dannan::listen::Stream> stream, Clock::time_point until, runtime::Executor executor, runtime::Completion<Response> done)
-      : _stream(std::move(stream)), _timer(_stream->get_executor()), _until(until), _executor(std::move(executor)), _done(std::move(done)) {}
+  Call(std::shared_ptr<dannan::listen::Stream> stream, runtime::Deadline left, runtime::Executor executor, runtime::Completion<Response> done)
+      : _stream(std::move(stream)), _timer(_stream->get_executor()), _left(left), _executor(std::move(executor)), _done(std::move(done)) {}
 
   void start(std::string request) {
-    _timer.expires_at(_until);
+    _timer.expires_after(_left);
     _timer.async_wait([weak = weak_from_this()](const boost::system::error_code& ec) {
       if (const auto self = weak.lock(); self && !ec) self->fail({runtime::Error::Kind::timed_out, "no whole answer within the deadline"});
     });
@@ -76,7 +76,8 @@ class Call : public std::enable_shared_from_this<Call> {
 
   std::shared_ptr<dannan::listen::Stream> _stream;
   asio::steady_timer _timer;
-  Clock::time_point _until;
+  // What the connecting left of the deadline.
+  const runtime::Deadline _left;
   runtime::Executor _executor;
   runtime::Completion<Response> _done;
   beast::flat_buffer _buffer;
@@ -135,8 +136,8 @@ Endpoint parse_endpoint(std::string_view url) {
   return out;
 }
 
-Client::Client(asio::io_context& io, Endpoint endpoint, std::shared_ptr<const dannan::listen::ClientTrust> trust)
-    : _io(io), _endpoint(std::move(endpoint)), _trust(std::move(trust)), _connector(io, connector_config()) {
+Client::Client(asio::io_context& io, Endpoint endpoint, const dannan::contract::TimeSource& time, std::shared_ptr<const dannan::listen::ClientTrust> trust)
+    : _io(io), _endpoint(std::move(endpoint)), _time(time), _trust(std::move(trust)), _connector(io, connector_config()) {
   if (_endpoint.tls && !_trust) throw std::invalid_argument("an https endpoint needs the roots its certificate chains to");
 }
 
@@ -144,7 +145,7 @@ Client::~Client() { _connector.close_all(); }
 
 void Client::request(std::string method, std::string target, std::string body, std::string token, runtime::Deadline deadline, runtime::Executor executor,
                      runtime::Completion<Response> done) {
-  const auto until = Clock::now() + deadline;
+  const auto until = _time.now() + deadline;
   std::string host_header = _endpoint.host.find(':') != std::string::npos ? "[" + _endpoint.host + "]" : _endpoint.host;
   std::string request = method + " " + target + " HTTP/1.1\r\nHost: " + host_header + ":" + std::to_string(_endpoint.port) + "\r\nAuthorization: Bearer " +
                         token + "\r\nAccept: application/json\r\nConnection: close\r\n";
@@ -158,14 +159,15 @@ void Client::request(std::string method, std::string target, std::string body, s
     tls->alpn = {"http/1.1"};
   }
   _connector.connect(_io.get_executor(), _endpoint.host, _endpoint.port, std::move(tls), deadline,
-                     [until, executor = std::move(executor), done = std::move(done), request = std::move(request)](
+                     [until, &time = _time, executor = std::move(executor), done = std::move(done), request = std::move(request)](
                          std::shared_ptr<dannan::listen::Stream> stream, std::string why) mutable {
                        if (!stream) {
                          return asio::post(executor, [done = std::move(done), why = std::move(why)] {
                            done(runtime::Error{runtime::Error::Kind::unavailable, "connecting: " + why});
                          });
                        }
-                       auto call = std::make_shared<Call>(stream, until, std::move(executor), std::move(done));
+                       const auto left = std::max(std::chrono::duration_cast<runtime::Deadline>(until - time.now()), runtime::Deadline(0));
+                       auto call = std::make_shared<Call>(stream, left, std::move(executor), std::move(done));
                        asio::post(stream->get_executor(), [call, request = std::move(request)]() mutable { call->start(std::move(request)); });
                      });
 }

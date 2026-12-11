@@ -22,8 +22,6 @@ using http_verb = boost::beast::http::verb;
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
 template <class T>
 void complete(const Executor& executor, Completion<T> done, Result<T> result) {
   asio::post(executor, [done_ = std::move(done), result_ = std::move(result)]() mutable { done_(std::move(result_)); });
@@ -32,14 +30,15 @@ void complete(const Executor& executor, Completion<T> done, Result<T> result) {
 // What one operation of several requests has left of its deadline.
 class Budget {
  public:
-  explicit Budget(Deadline deadline) : _end(Clock::now() + deadline) {}
+  Budget(const dannan::contract::TimeSource& time, Deadline deadline) : _time(&time), _end(time.now() + deadline) {}
   Deadline remaining() const {
-    const auto left = std::chrono::duration_cast<Deadline>(_end - Clock::now());
+    const auto left = std::chrono::duration_cast<Deadline>(_end - _time->now());
     return left.count() > 0 ? left : Deadline(1);
   }
 
  private:
-  Clock::time_point _end;
+  const dannan::contract::TimeSource* _time;
+  dannan::contract::TimePoint _end;
 };
 
 // A name or id that may go into a request's path.
@@ -89,8 +88,8 @@ Error not_allowed(const model::ImageReference& reference) {
 
 }  // namespace
 
-DockerDriver::DockerDriver(asio::any_io_executor io, std::string socket_path, Registries registries, HostDirectories host)
-    : _io(std::move(io)), _http(std::make_shared<LocalHttp>(_io, std::move(socket_path))), _registries(std::move(registries)), _host(std::move(host)) {}
+DockerDriver::DockerDriver(std::shared_ptr<LocalHttp> http, const dannan::contract::TimeSource& time, Registries registries, HostDirectories host)
+    : _http(std::move(http)), _time(time), _registries(std::move(registries)), _host(std::move(host)) {}
 
 std::string DockerDriver::path(const std::string& rest) const { return "/v" + std::string(api_version) + rest; }
 
@@ -121,7 +120,7 @@ void DockerDriver::resolve(const std::string& image, Deadline deadline, Executor
 }
 
 void DockerDriver::describe(Deadline deadline, Executor executor, Completion<RuntimeInfo> done) {
-  const Budget budget(deadline);
+  const Budget budget(_time, deadline);
   auto http = _http;
   const std::string info_path = path("/info");
   _http->request(http_verb::get, path("/version"), "", budget.remaining(), executor,
@@ -142,7 +141,7 @@ void DockerDriver::describe(Deadline deadline, Executor executor, Completion<Run
 }
 
 void DockerDriver::pull(const std::string& image, Deadline deadline, Executor executor, Completion<ImageInfo> done) {
-  const Budget budget(deadline);
+  const Budget budget(_time, deadline);
   // The reference goes into a query and a path, so it must be one.
   model::ImageReference reference;
   try {
@@ -296,7 +295,7 @@ void DockerDriver::list(Deadline deadline, Executor executor, Completion<std::ve
           });
     }
   };
-  auto walk = std::make_shared<Walk>(Walk{_http, path(""), Budget(deadline), executor, std::move(done), {}, 0, {}});
+  auto walk = std::make_shared<Walk>(Walk{_http, path(""), Budget(_time, deadline), executor, std::move(done), {}, 0, {}});
   _http->request(http_verb::get, path("/containers/json?all=true&" + louhi_filter()), "", walk->budget.remaining(), executor, [walk](Result<Reply> got) {
     if (!got.ok()) return walk->done(got.error());
     if (got.value().status != 200) return walk->done(from_status(got.value(), "listing containers"));

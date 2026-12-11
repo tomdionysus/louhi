@@ -8,7 +8,6 @@
 #pragma once
 
 #include <atomic>
-#include <boost/asio/any_io_executor.hpp>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -16,6 +15,7 @@
 #include <string>
 
 #include "dannan/contract/thread_safety.h"
+#include "dannan/contract/time_source.h"
 #include "louhi/runtime/docker/local_http.h"
 #include "louhi/runtime/driver.h"
 #include "louhi/runtime/host_files.h"
@@ -43,11 +43,12 @@ struct HostDirectories {
 
 class DockerDriver final : public Driver {
  public:
-  // `io` runs the connections. `socket_path` is the daemon's socket,
-  // /var/run/docker.sock on a node. `registries` says which registries images
-  // come from and how to sign in to each; a reference to any other is refused
-  // before the daemon is asked.
-  DockerDriver(boost::asio::any_io_executor io, std::string socket_path, Registries registries, HostDirectories host = {});
+  // `http` speaks to the daemon's socket, /var/run/docker.sock on a node. An
+  // operation of several requests measures its one deadline by `time`, which
+  // outlives the driver and every completion. `registries` says which
+  // registries images come from and how to sign in to each; a reference to any
+  // other is refused before the daemon is asked.
+  DockerDriver(std::shared_ptr<LocalHttp> http, const dannan::contract::TimeSource& time, Registries registries, HostDirectories host = {});
 
   void describe(Deadline deadline, Executor executor, Completion<RuntimeInfo> done) override;
   void resolve(const std::string& image, Deadline deadline, Executor executor, Completion<std::string> done) override;
@@ -75,8 +76,8 @@ class DockerDriver final : public Driver {
   // operator gave credentials for it.
   LocalHttp::Headers auth_for(const model::ImageReference& reference) const;
 
-  boost::asio::any_io_executor _io;
-  std::shared_ptr<LocalHttp> _http;
+  const std::shared_ptr<LocalHttp> _http;
+  const dannan::contract::TimeSource& _time;
   const Registries _registries;
   const HostDirectories _host;
   dannan::contract::Mutex _mutex;

@@ -57,7 +57,7 @@ target_link_libraries(louhi
   PRIVATE louhi_warnings
 )
 if(LOUHI_BUILD_LUGH)
-  target_sources(louhi PRIVATE auth/lugh.cpp ctl/ctl.cpp)
+  target_sources(louhi PRIVATE auth/lugh.cpp ctl/credential_file.cpp ctl/ctl.cpp)
   target_link_libraries(louhi PUBLIC lugh::client PRIVATE yaml-cpp::yaml-cpp)
   target_compile_definitions(louhi PUBLIC LOUHI_WITH_LUGH=1)
 endif()

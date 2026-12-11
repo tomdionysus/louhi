@@ -56,6 +56,7 @@
 
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "louhi/ctl/credential_file.h"
 #include "louhi/test/fixtures/issuer.h"
 #include "louhi/version.h"
 #include "lugh/client/testing.h"

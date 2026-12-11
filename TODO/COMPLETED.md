@@ -4,6 +4,22 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Louhi's registers on Dannan's agree::Registers (2026-12-11)
+
+The gate, on node-a: release with g++ and with clang, **460 passed, 2 skipped** each (no xfs
+there), 462 being 461 and the 1; tidy and check clean.
+
+- `admit::Registers`, `AgreementRegisters` and `Serving` are gone. `take_revision`,
+  `admit_tasks` and `release_task` take `dannan::agree::Registers&`, which finds a slot's
+  set by itself, so no caller names one; the changes are its `Fn`, over one value.
+- **Tests.** The simulation's two keep their claims, on Dannan's class and the world's time.
+  New: a space moved onto three nodes answers a caller there that knew only the genesis set,
+  and tells one outside them why it has no answer. The undecodable value is now written to
+  a real register and read back unchanged, where a fake stood before.
+- **Red first:** the tests did not compile against the old class; there was no behaviour to
+  stub.
+- Not used by the root yet: real use waits for Dagda's durable `AcceptorStore` (0.11.0).
+
 ## The node's health from what its runtime and store say (2026-12-11)
 
 The gate, on node-a: release with g++ and with clang, **459 passed, 2 skipped** each (no xfs

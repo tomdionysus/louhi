@@ -71,13 +71,13 @@ Admitted admitted_of(const std::optional<Bytes>& value) { return value ? decode_
 // A change never throws on Dannan's strand: a value that does not decode is
 // left as it is, and the empty result tells the caller, whose decoder refuses
 // it.
-dannan::agree::Change guarded(std::function<dannan::agree::Changed(std::span<const std::optional<Bytes>>)> change) {
-  return [change = std::move(change)](std::span<const std::optional<Bytes>> current) {
+dannan::agree::Registers::Fn guarded(dannan::agree::Registers::Fn change) {
+  return [change = std::move(change)](std::optional<Bytes> current) {
     try {
       return change(current);
     } catch (const DecodeError&) {
       dannan::agree::Changed unchanged;
-      unchanged.values = {current[0]};
+      unchanged.values = {current};
       unchanged.repeatable = true;
       return unchanged;
     }
@@ -130,14 +130,14 @@ RevisionTaken decode_revision_taken(std::span<const uint8_t> bytes) {
   return RevisionTaken{revision == 0 ? std::nullopt : std::optional<uint32_t>(revision)};
 }
 
-dannan::agree::Change take_revision(RequestId request) {
-  return guarded([request](std::span<const std::optional<Bytes>> current) {
-    auto counter = counter_of(current[0]);
+dannan::agree::Registers::Fn take_revision(RequestId request) {
+  return guarded([request](std::optional<Bytes> current) {
+    auto counter = counter_of(current);
     dannan::agree::Changed changed;
     changed.repeatable = true;
     for (const auto& given : counter.given) {
       if (given.request == request) {
-        changed.values = {current[0]};
+        changed.values = {current};
         changed.result = encode(RevisionTaken{given.revision});
         return changed;
       }
@@ -145,7 +145,7 @@ dannan::agree::Change take_revision(RequestId request) {
     // Every revision there is has been given: the value stands, and the
     // request is told so.
     if (counter.next == std::numeric_limits<uint32_t>::max()) {
-      changed.values = {current[0]};
+      changed.values = {current};
       changed.result = encode(RevisionTaken{});
       return changed;
     }
@@ -225,15 +225,15 @@ Decision decode_decision(std::span<const uint8_t> bytes) {
   return decision;
 }
 
-dannan::agree::Change admit(std::vector<model::TaskId> tasks, TaskShare share, const model::Quota& quota) {
+dannan::agree::Registers::Fn admit(std::vector<model::TaskId> tasks, TaskShare share, const model::Quota& quota) {
   if (tasks.empty()) throw std::invalid_argument("an admission names no task");
   if (std::set<model::TaskId>(tasks.begin(), tasks.end()).size() != tasks.size()) throw std::invalid_argument("an admission names a task twice");
   const model::Quota limits = quota;
-  return guarded([tasks = std::move(tasks), share, limits](std::span<const std::optional<Bytes>> current) {
-    auto admitted = admitted_of(current[0]);
+  return guarded([tasks = std::move(tasks), share, limits](std::optional<Bytes> current) {
+    auto admitted = admitted_of(current);
     dannan::agree::Changed changed;
     changed.repeatable = true;
-    changed.values = {current[0]};
+    changed.values = {current};
     Decision decision;
     // All or none, so the first task found means this request already ran.
     if (admitted.tasks.contains(tasks.front())) {
@@ -269,14 +269,14 @@ dannan::agree::Change admit(std::vector<model::TaskId> tasks, TaskShare share, c
   });
 }
 
-dannan::agree::Change release(model::TaskId task) {
-  return guarded([task](std::span<const std::optional<Bytes>> current) {
-    auto admitted = admitted_of(current[0]);
+dannan::agree::Registers::Fn release(model::TaskId task) {
+  return guarded([task](std::optional<Bytes> current) {
+    auto admitted = admitted_of(current);
     dannan::agree::Changed changed;
     changed.repeatable = true;
     Decision decision;
     if (admitted.tasks.erase(task) == 0) {
-      changed.values = {current[0]};
+      changed.values = {current};
       decision.verdict = Verdict::absent;
     } else {
       changed.values = {encode(admitted)};

@@ -16,7 +16,7 @@
 #include <span>
 #include <vector>
 
-#include "dannan/agree/caspaxos.h"
+#include "dannan/agree/registers.h"
 #include "louhi/model/ids.h"
 #include "louhi/model/records.h"
 
@@ -79,7 +79,7 @@ Bytes encode(const RevisionTaken& taken);
 RevisionTaken decode_revision_taken(std::span<const uint8_t> bytes);
 
 // Gives `request` the next revision, or the one it was already given.
-dannan::agree::Change take_revision(RequestId request);
+dannan::agree::Registers::Fn take_revision(RequestId request);
 
 // --- Quota admission: a register per project.
 
@@ -141,9 +141,9 @@ Decision decode_decision(std::span<const uint8_t> bytes);
 // usage stays within `quota`'s tasks, CPU and memory. Tasks already admitted
 // answer admitted again and change nothing. Throws std::invalid_argument for
 // no tasks or a task named twice.
-dannan::agree::Change admit(std::vector<model::TaskId> tasks, TaskShare share, const model::Quota& quota);
+dannan::agree::Registers::Fn admit(std::vector<model::TaskId> tasks, TaskShare share, const model::Quota& quota);
 
 // Gives back `task`'s share; a task not admitted is absent.
-dannan::agree::Change release(model::TaskId task);
+dannan::agree::Registers::Fn release(model::TaskId task);
 
 }  // namespace louhi::admit

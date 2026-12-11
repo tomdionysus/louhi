@@ -21,8 +21,6 @@
 
 #include <gtest/gtest.h>
 
-#include <boost/asio/io_context.hpp>
-#include <boost/asio/post.hpp>
 #include <functional>
 #include <map>
 #include <memory>
@@ -38,6 +36,7 @@ namespace louhi::admit {
 namespace {
 
 using namespace std::chrono_literals;
+using dannan::agree::Registers;
 using dannan::test::sim::Cluster;
 using dannan::test::sim::NetworkFaults;
 using dannan::test::sim::World;
@@ -77,8 +76,7 @@ class Simulation {
     *attempt = [this, call, again, finished, round] {
       if (*finished) return;
       const uint64_t mine = ++*round;
-      auto registers = std::make_shared<AgreementRegisters>(
-          cluster.agreement(any_up()), [this](dannan::agree::Slot) { return Serving{cluster.ids(), Cluster::genesis_version}; }, Cluster::space);
+      auto registers = std::make_shared<Registers>(cluster.agreement(any_up()), Cluster::space, cluster.time());
       call(*registers, [this, again, finished, round, mine, registers](bool done) {
         if (*finished || *round != mine) return false;
         if (done) {
@@ -259,49 +257,98 @@ TEST(AdmitAgreement, AProjectNeverHasMoreAdmittedThanItsQuota) {
   }
 }
 
+// A cluster that does not misbehave, for what is not about faults.
+class Calm {
+ public:
+  World world{1};
+  Cluster cluster{world, 5, NetworkFaults{}};
+
+  Registers registers(size_t node) { return Registers(cluster.agreement(node), Cluster::space, cluster.time()); }
+
+  // Runs the world until `answer` holds one.
+  template <class Evidence>
+  bool answered(const std::optional<Evidence>& answer) {
+    return world.run_until([&answer] { return answer.has_value(); }, 100'000);
+  }
+};
+
+dannan::agree::Name name_of(const std::string& name) { return {name.begin(), name.end()}; }
+
+// The set that serves a register is found, not given: a caller that knows only
+// the genesis set has its answer from the nodes the space was moved onto, and
+// one on a node outside them is told why it has none.
+TEST(AdmitAgreement, ASpaceMovedOntoSomeNodesAnswersThereAndRefusesElsewhereWithAReason) {
+  Calm calm;
+  auto founder = calm.registers(0);
+  std::optional<dannan::agree::Outcome> founded;
+  founder.found_on(calm.cluster.ids({0, 1, 2}), 10'000ms, calm.world.io.get_executor(), [&](dannan::agree::Outcome outcome) { founded = outcome; });
+  ASSERT_TRUE(calm.answered(founded));
+  ASSERT_TRUE(founded->committed) << founded->why;
+
+  auto member = calm.registers(1);
+  std::optional<RevisionEvidence> inside;
+  take_revision(member, "web", "api", request_numbered(1), 1'000ms, calm.world.io.get_executor(), [&](RevisionEvidence evidence) { inside = evidence; });
+  ASSERT_TRUE(calm.answered(inside));
+  EXPECT_TRUE(inside->finished) << inside->why;
+  EXPECT_EQ(inside->revision, 1u);
+
+  auto outsider = calm.registers(4);
+  std::optional<RevisionEvidence> outside;
+  take_revision(outsider, "web", "api", request_numbered(2), 1'000ms, calm.world.io.get_executor(), [&](RevisionEvidence evidence) { outside = evidence; });
+  ASSERT_TRUE(calm.answered(outside));
+  EXPECT_FALSE(outside->finished);
+  EXPECT_FALSE(outside->revision);
+  EXPECT_FALSE(outside->why.empty());
+}
+
 // A register holding bytes that are not its value: the change leaves them as
 // they are (registers.cpp, guarded), and the caller is told the value could
 // not be read, never given a revision or a decision.
-class OneRegister final : public Registers {
- public:
-  explicit OneRegister(Bytes start) : value(std::move(start)) {}
-  void change(const std::string&, dannan::agree::Change change, std::chrono::milliseconds, Executor executor,
-              std::function<void(dannan::agree::Outcome)> done) override {
-    std::vector<std::optional<Bytes>> current{value};
-    auto changed = change(current);
-    if (changed.values.at(0)) value = *changed.values.at(0);
-    dannan::agree::Outcome outcome;
-    outcome.committed = true;
-    outcome.values = {value};
-    outcome.result = std::move(changed.result);
-    boost::asio::post(executor, [done = std::move(done), outcome = std::move(outcome)] { done(outcome); });
-  }
-  Bytes value;
-};
-
 TEST(AdmitEvidence, ARegisterValueThatDoesNotDecodeIsReportedNotRead) {
-  boost::asio::io_context io;
+  Calm calm;
+  auto registers = calm.registers(0);
+  const auto executor = calm.world.io.get_executor();
   const Bytes junk{9, 9, 9};
-  OneRegister registers(junk);
+  const std::vector<std::string> names{revisions_register("web", "frontend"), admission_register("web")};
+  for (const auto& name : names) {
+    std::optional<dannan::agree::Outcome> written;
+    registers.change(
+        name_of(name),
+        [junk](std::optional<Bytes>) {
+          dannan::agree::Changed changed;
+          changed.values = {junk};
+          return changed;
+        },
+        1'000ms, executor, [&](dannan::agree::Outcome outcome) { written = outcome; });
+    ASSERT_TRUE(calm.answered(written));
+    ASSERT_TRUE(written->committed) << written->why;
+  }
+
   std::optional<RevisionEvidence> revision;
-  take_revision(registers, "web", "frontend", RequestId::random(), 1'000ms, io.get_executor(), [&](RevisionEvidence evidence) { revision = evidence; });
+  take_revision(registers, "web", "frontend", request_numbered(1), 1'000ms, executor, [&](RevisionEvidence evidence) { revision = evidence; });
   model::Quota quota;
   quota.project = "web";
   quota.max_tasks = 1;
   quota.max_cpu_millis = 1;
   quota.max_memory_mib = 1;
   std::optional<AdmissionEvidence> admission;
-  admit_tasks(registers, quota, {task_numbered(1)}, {1, 1}, 1'000ms, io.get_executor(), [&](AdmissionEvidence evidence) { admission = evidence; });
-  io.run();
-  ASSERT_TRUE(revision);
+  admit_tasks(registers, quota, {task_numbered(1)}, {1, 1}, 1'000ms, executor, [&](AdmissionEvidence evidence) { admission = evidence; });
+  ASSERT_TRUE(calm.answered(revision));
   EXPECT_FALSE(revision->finished);
   EXPECT_FALSE(revision->revision);
   EXPECT_FALSE(revision->unknown);
   EXPECT_NE(revision->why.find("could not be read"), std::string::npos) << revision->why;
-  ASSERT_TRUE(admission);
+  ASSERT_TRUE(calm.answered(admission));
   EXPECT_FALSE(admission->finished);
   EXPECT_NE(admission->why.find("could not be read"), std::string::npos) << admission->why;
-  EXPECT_EQ(registers.value, junk) << "left as it was";
+
+  for (const auto& name : names) {
+    std::optional<dannan::agree::Outcome> kept;
+    registers.read(name_of(name), 1'000ms, executor, [&](dannan::agree::Outcome outcome) { kept = outcome; });
+    ASSERT_TRUE(calm.answered(kept));
+    ASSERT_EQ(kept->values.size(), 1u) << kept->why;
+    EXPECT_EQ(kept->values[0], junk) << name << " is left as it was";
+  }
 }
 
 }  // namespace

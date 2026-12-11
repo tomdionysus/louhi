@@ -41,21 +41,9 @@ std::string revisions_register(const std::string& project, const std::string& fa
 
 std::string admission_register(const std::string& project) { return "admission/" + project; }
 
-AgreementRegisters::AgreementRegisters(dannan::agree::Agreement& agreement, std::function<Serving(dannan::agree::Slot)> serving, std::string space)
-    : _agreement(agreement), _serving(std::move(serving)), _space(std::move(space)) {}
-
-void AgreementRegisters::change(const std::string& name, dannan::agree::Change change, std::chrono::milliseconds deadline, Executor executor,
-                                std::function<void(dannan::agree::Outcome)> done) {
-  auto bytes = name_bytes(name);
-  const auto slot = dannan::agree::slot_of(bytes, _agreement.table().slots);
-  auto serving = _serving(slot);
-  _agreement.change(_space, slot, {std::move(bytes)}, std::move(serving.replicas), serving.version, std::move(change), {}, deadline, std::move(executor),
-                    std::move(done));
-}
-
-void take_revision(Registers& registers, const std::string& project, const std::string& family, RequestId request, std::chrono::milliseconds deadline,
-                   Executor executor, std::function<void(RevisionEvidence)> done) {
-  registers.change(revisions_register(project, family), admit::take_revision(request), deadline, std::move(executor),
+void take_revision(dannan::agree::Registers& registers, const std::string& project, const std::string& family, RequestId request,
+                   std::chrono::milliseconds deadline, Executor executor, std::function<void(RevisionEvidence)> done) {
+  registers.change(name_bytes(revisions_register(project, family)), admit::take_revision(request), deadline, std::move(executor),
                    [done = std::move(done)](dannan::agree::Outcome outcome) {
                      done(evidence_of<RevisionEvidence>(outcome, decode_revision_taken,
                                                         [](RevisionEvidence& evidence, const RevisionTaken& taken) { evidence.revision = taken.revision; }));
@@ -64,21 +52,23 @@ void take_revision(Registers& registers, const std::string& project, const std::
 
 namespace {
 
-void decide(Registers& registers, const std::string& project, dannan::agree::Change change, std::chrono::milliseconds deadline, Executor executor,
-            std::function<void(AdmissionEvidence)> done) {
-  registers.change(admission_register(project), std::move(change), deadline, std::move(executor), [done = std::move(done)](dannan::agree::Outcome outcome) {
-    done(evidence_of<AdmissionEvidence>(outcome, decode_decision, [](AdmissionEvidence& evidence, const Decision& decision) { evidence.decision = decision; }));
-  });
+void decide(dannan::agree::Registers& registers, const std::string& project, dannan::agree::Registers::Fn change, std::chrono::milliseconds deadline,
+            Executor executor, std::function<void(AdmissionEvidence)> done) {
+  registers.change(name_bytes(admission_register(project)), std::move(change), deadline, std::move(executor),
+                   [done = std::move(done)](dannan::agree::Outcome outcome) {
+                     done(evidence_of<AdmissionEvidence>(outcome, decode_decision,
+                                                         [](AdmissionEvidence& evidence, const Decision& decision) { evidence.decision = decision; }));
+                   });
 }
 
 }  // namespace
 
-void admit_tasks(Registers& registers, const model::Quota& quota, std::vector<model::TaskId> tasks, TaskShare share, std::chrono::milliseconds deadline,
-                 Executor executor, std::function<void(AdmissionEvidence)> done) {
+void admit_tasks(dannan::agree::Registers& registers, const model::Quota& quota, std::vector<model::TaskId> tasks, TaskShare share,
+                 std::chrono::milliseconds deadline, Executor executor, std::function<void(AdmissionEvidence)> done) {
   decide(registers, quota.project, admit(std::move(tasks), share, quota), deadline, std::move(executor), std::move(done));
 }
 
-void release_task(Registers& registers, const std::string& project, model::TaskId task, std::chrono::milliseconds deadline, Executor executor,
+void release_task(dannan::agree::Registers& registers, const std::string& project, model::TaskId task, std::chrono::milliseconds deadline, Executor executor,
                   std::function<void(AdmissionEvidence)> done) {
   decide(registers, project, release(task), deadline, std::move(executor), std::move(done));
 }

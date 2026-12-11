@@ -30,10 +30,7 @@ namespace {
 
 using dannan::agree::Changed;
 
-Changed run(const dannan::agree::Change& change, const std::optional<Bytes>& value) {
-  std::vector<std::optional<Bytes>> current{value};
-  return change(current);
-}
+Changed run(const dannan::agree::Registers::Fn& change, const std::optional<Bytes>& value) { return change(value); }
 
 RequestId request(uint8_t n) {
   RequestId id;

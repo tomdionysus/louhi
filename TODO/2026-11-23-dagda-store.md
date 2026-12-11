@@ -88,7 +88,8 @@ running task from another node.
 
 - The agreement registers (revisions, quota admission) on Dagda's durable `AcceptorStore`: after
   Dagda's D5 (ACTIVE.md item 5).
-- Which replica set serves Louhi's agreement slots (`Serving`): with item 5.
+- Which nodes vote on Louhi's agreement space (`agree::Registers::found_on`, or the genesis set):
+  with item 5. No caller names a set any more (2026-12-11).
 
 ## Tests, before the code
 

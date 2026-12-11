@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include "dannan/agree/agreement.h"
+#include "dannan/agree/registers.h"
 #include "louhi/admit/registers.h"
 
 // Louhi's registers on Dannan's agreement (design, "Placement and the
@@ -28,13 +28,13 @@
 // whether it may have taken effect all the same (`unknown`). Asking again
 // with the same request, or for the same tasks, is always safe (registers.h).
 //
-// What serves a register's slot (its replica set and version) is the
-// caller's to say: in tests the simulation's genesis set; in real use it
-// waits for Dagda's AcceptorStore (ACTIVE.md), and is chosen then.
+// They run on Dannan's agree::Registers, which finds the set serving a
+// register's slot by itself (the genesis set, then the one a refusal names):
+// no set is the caller's to say. In real use they wait for Dagda's durable
+// AcceptorStore (ACTIVE.md).
 namespace louhi::admit {
 
 using Executor = boost::asio::any_io_executor;
-using NodeId = dannan::identity::NodeId;
 
 // The agreement space Louhi's registers are in, and the capability a node
 // advertises to propose in it.
@@ -43,38 +43,6 @@ inline constexpr const char* agreement_space = "louhi";
 // The registers' names: a family's revisions, a project's admission.
 std::string revisions_register(const std::string& project, const std::string& family);
 std::string admission_register(const std::string& project);
-
-// The set serving a slot.
-struct Serving {
-  std::vector<NodeId> replicas;
-  uint64_t version = 0;
-};
-
-// Changes one register. Implemented on Dannan's Agreement; a test may give
-// any other.
-class Registers {
- public:
-  virtual ~Registers() = default;
-  // Runs `change` on `name`'s current value until committed or `deadline`;
-  // `done` is posted to `executor` once. Thread-safe.
-  virtual void change(const std::string& name, dannan::agree::Change change, std::chrono::milliseconds deadline, Executor executor,
-                      std::function<void(dannan::agree::Outcome)> done) = 0;
-};
-
-// Registers on a node's Agreement in `space`, each in the slot slot_of gives
-// its name, on the set `serving` names for that slot. The Agreement must
-// outlive it.
-class AgreementRegisters final : public Registers {
- public:
-  AgreementRegisters(dannan::agree::Agreement& agreement, std::function<Serving(dannan::agree::Slot)> serving, std::string space = agreement_space);
-  void change(const std::string& name, dannan::agree::Change change, std::chrono::milliseconds deadline, Executor executor,
-              std::function<void(dannan::agree::Outcome)> done) override;
-
- private:
-  dannan::agree::Agreement& _agreement;
-  const std::function<Serving(dannan::agree::Slot)> _serving;
-  const std::string _space;
-};
 
 // What a take of a revision came to. `finished`: the register answered, and
 // `revision` is the one given, or none when the family has given them all.
@@ -87,8 +55,8 @@ struct RevisionEvidence {
   std::string why;
 };
 
-void take_revision(Registers& registers, const std::string& project, const std::string& family, RequestId request, std::chrono::milliseconds deadline,
-                   Executor executor, std::function<void(RevisionEvidence)> done);
+void take_revision(dannan::agree::Registers& registers, const std::string& project, const std::string& family, RequestId request,
+                   std::chrono::milliseconds deadline, Executor executor, std::function<void(RevisionEvidence)> done);
 
 // What an admission or a release came to. `finished`: the register answered,
 // and `decision` is its answer. Otherwise `why`, and `unknown` when it may
@@ -101,9 +69,9 @@ struct AdmissionEvidence {
 };
 
 // Throws std::invalid_argument as admit() does.
-void admit_tasks(Registers& registers, const model::Quota& quota, std::vector<model::TaskId> tasks, TaskShare share, std::chrono::milliseconds deadline,
-                 Executor executor, std::function<void(AdmissionEvidence)> done);
-void release_task(Registers& registers, const std::string& project, model::TaskId task, std::chrono::milliseconds deadline, Executor executor,
+void admit_tasks(dannan::agree::Registers& registers, const model::Quota& quota, std::vector<model::TaskId> tasks, TaskShare share,
+                 std::chrono::milliseconds deadline, Executor executor, std::function<void(AdmissionEvidence)> done);
+void release_task(dannan::agree::Registers& registers, const std::string& project, model::TaskId task, std::chrono::milliseconds deadline, Executor executor,
                   std::function<void(AdmissionEvidence)> done);
 
 }  // namespace louhi::admit

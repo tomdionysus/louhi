@@ -10,8 +10,8 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
    branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`,
-   readiness and health. **Next: `agree::Registers`**, then, with Dannan 0.14.2,
-   `http::Server`, Router and Client.
+   readiness and health, `agree::Registers`. **Next, with Dannan 0.14.2**: `http::Server`,
+   Router and Client.
 
 Everything before it is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer
 but the signing of Louhi's staged debs.
@@ -96,11 +96,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    they are run exactly as written, from the built package on a clean machine;
    this run counts only if it does that.
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
-   tests first):
-   `agree::Registers` (0.13.0)
-   for `admit::AgreementRegisters`, `take_revision`, `admit_tasks` and
-   `release_task` staying Louhi's; `http::Server`, Router and Client for
-   `api/http.cpp` and `api/client.cpp`. **`http::Server` only from Dannan 0.14.2**
+   tests first): `http::Server`, Router and Client for `api/http.cpp` and `api/client.cpp`. **`http::Server` only from Dannan 0.14.2**
    (tagged 2026-12-11; whether it is on apt is not checked): from 0.13.0 to 0.14.1 an
    exchange that ends badly keeps its place until a restart, and in time every request
    but `/health` gets 503.

@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
+#include "dannan/contract/completion.h"
+#include "dannan/supervise/command.h"
 #include "louhi/model/network.h"
-#include "louhi/net/command.h"
-#include "louhi/runtime/driver.h"
 
 // A task's security groups as nftables rules (design, "The network records
 // and security groups in detail"): resolve() turns the groups into rules with
@@ -64,9 +64,11 @@ class Firewall {
   virtual ~Firewall() = default;
   // Applies render()'s script as one transaction. Completes once, posted to
   // `executor`, by `deadline`.
-  virtual void apply(std::string script, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) = 0;
+  virtual void apply(std::string script, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+                     dannan::contract::Done<dannan::contract::Outcome<>> done) = 0;
   // Removes the table; one not there is no error.
-  virtual void remove(std::string table, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) = 0;
+  virtual void remove(std::string table, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+                      dannan::contract::Done<dannan::contract::Outcome<>> done) = 0;
 };
 
 // Firewall by `nft -f -`, the script on its stdin, so one script is one
@@ -74,14 +76,16 @@ class Firewall {
 // whether or not the table was there. `commands` outlives it.
 class NftFirewall final : public Firewall {
  public:
-  explicit NftFirewall(Commands& commands) : _commands(commands) {}
-  void apply(std::string script, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) override;
+  explicit NftFirewall(dannan::supervise::Commands& commands) : _commands(commands) {}
+  void apply(std::string script, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+             dannan::contract::Done<dannan::contract::Outcome<>> done) override;
   // Throws std::invalid_argument for a table name not of table_name()'s
   // making.
-  void remove(std::string table, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) override;
+  void remove(std::string table, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+              dannan::contract::Done<dannan::contract::Outcome<>> done) override;
 
  private:
-  Commands& _commands;
+  dannan::supervise::Commands& _commands;
 };
 
 }  // namespace louhi::net

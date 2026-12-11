@@ -4,6 +4,23 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Dannan's command runner in place of Louhi's (2026-12-11)
+
+`feature/dannan-commands`.
+
+- `IpHost` and `NftFirewall` take `dannan::supervise::Commands&` and answer in Dannan's
+  `contract::Outcome`; `net/command.{h,cpp}` and its IoC exemption are gone, and the IoC
+  check refuses a `ProcessCommands` made outside a root.
+- A step with no answer fails with the runner's fault (timed out, cancelled,
+  unavailable); it was `refused` before. **Red first:**
+  `NetHost.AStepWithNoAnswerFailsAsTheRunnerSaid` failed for all three faults.
+- **Tests, 452 to 447:** `net_command_test.cpp`'s seven cases went with the runner. Six
+  have their like in Dannan's `supervise_command_test.cpp` (0.14.1); the seventh, no
+  shell, is `NetHost.AnArgumentIsNeverParsedByAShell`, against Dannan's real runner.
+- **Gate on node-b:** release, g++, **445 passed, 2 skipped** (no xfs: project quotas and
+  the bounded disk volume); clang, the same; clang-tidy, 81 files, nothing found; the
+  check passes.
+
 ## A scope of Louhi's on every route, and no hollow check (2026-12-11)
 
 `feature/scope-every-route` and, on top of it, `feature/ci-no-empty-check`.
@@ -25,14 +42,16 @@ wiped that day.
 | `feature/ioc-check` | `56c1bfe` | `49e4f8a` | 48708567259: all six jobs pass |
 | `feature/openapi-file` | `74e0b33` | `fa6dee2` | 48709288381: all six jobs pass |
 | `feature/scope-every-route` | `7e9e5f5` | `150d2c2` | 48710125451: all six jobs pass |
-| `feature/ci-no-empty-check` | this commit's branch | the commit this is in | by `git log` |
+| `feature/ci-no-empty-check` | `92cf643` | `3771b7f` | 48710970235: all six jobs pass |
 
 Each squash has its branch's exact tree, on a parent the branch contains; the branch is
 then deleted on origin and forge. First run: release, clang and coverage 429 passed,
 events 432, 14 skipped each; tidy 81 files; coverage 97.3% of lines; the longest job
 5m14s. Second run: 435 passed, events 438,
 14 skipped each; tidy 83 files; coverage 97.7% of lines. Third run: 436 passed, events 439,
-14 skipped each; the same tidy and coverage.
+14 skipped each; the same tidy and coverage. Fourth run: 438 passed, 14
+skipped. Fifth run: 438 passed, events 441; tidy 83 files; coverage 97.7% of lines (5360 of
+5485).
 
 ## The hosted workflow's commands pass in a container (2026-12-11)
 

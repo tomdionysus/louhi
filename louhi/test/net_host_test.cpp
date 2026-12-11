@@ -18,7 +18,10 @@
 // - detaching removes the pair, and a pair not there is no error;
 // - names, addresses and process ids are checked before anything runs;
 // - the firewall applies its script with `nft -f -` and removes a table
-//   whether or not it is there.
+//   whether or not it is there;
+// - a step with no answer fails as the runner said (timed out, cancelled),
+//   never as refused: what it did is not known;
+// - no argument is ever parsed by a shell.
 
 #include <gtest/gtest.h>
 
@@ -32,6 +35,7 @@
 #include <thread>
 #include <vector>
 
+#include "dannan/supervise/command.h"
 #include "louhi/net/firewall.h"
 #include "louhi/net/host.h"
 
@@ -39,37 +43,45 @@ namespace louhi::net {
 namespace {
 
 namespace asio = boost::asio;
+namespace contract = dannan::contract;
+namespace supervise = dannan::supervise;
 using namespace std::chrono_literals;
 using Argv = std::vector<std::string>;
 
 // Programs that answer what the test queued, else exit 0, each answer posted.
-class FakeCommands final : public Commands {
+class FakeCommands final : public supervise::Commands {
  public:
-  void run(Invocation invocation, runtime::Deadline, runtime::Executor executor, runtime::Completion<CommandResult> done) override {
-    runtime::Result<CommandResult> answer = CommandResult{};
+  uint64_t run(supervise::Invocation invocation, contract::Deadline, contract::Executor executor, contract::Done<supervise::CommandOutcome> done) override {
+    auto answer = supervise::CommandOutcome::success();
+    uint64_t id = 0;
     {
       std::lock_guard<std::mutex> lock(_mutex);
-      _ran.push_back(invocation);
+      _ran.push_back(std::move(invocation));
+      id = _ran.size();
       if (!_answers.empty()) {
         answer = std::move(_answers.front());
         _answers.pop_front();
       }
     }
     asio::post(executor, [done = std::move(done), answer = std::move(answer)]() mutable { done(std::move(answer)); });
+    return id;
   }
-  void queue(runtime::Result<CommandResult> answer) {
+  // Every answer is already posted, so there is nothing to end.
+  void cancel(uint64_t) override {}
+  void stop() override {}
+  void queue(supervise::CommandOutcome answer) {
     std::lock_guard<std::mutex> lock(_mutex);
     _answers.push_back(std::move(answer));
   }
-  std::vector<Invocation> ran() {
+  std::vector<supervise::Invocation> ran() {
     std::lock_guard<std::mutex> lock(_mutex);
     return _ran;
   }
 
  private:
   std::mutex _mutex;
-  std::vector<Invocation> _ran;
-  std::deque<runtime::Result<CommandResult>> _answers;
+  std::vector<supervise::Invocation> _ran;
+  std::deque<supervise::CommandOutcome> _answers;
 };
 
 model::TaskId task() {
@@ -102,10 +114,10 @@ struct NetHost : ::testing::Test {
   }
 
   template <class Call>
-  runtime::Result<runtime::Done> wait(Call call) {
-    std::promise<runtime::Result<runtime::Done>> answer;
+  contract::Outcome<> wait(Call call) {
+    std::promise<contract::Outcome<>> answer;
     auto future = answer.get_future();
-    call([&answer](runtime::Result<runtime::Done> got) { answer.set_value(std::move(got)); });
+    call([&answer](contract::Outcome<> got) { answer.set_value(std::move(got)); });
     return future.get();
   }
 };
@@ -159,7 +171,7 @@ TEST(NetHostPlan, WhatItIsGivenIsCheckedFirst) {
 
 TEST_F(NetHost, AttachRunsEveryStepInOrder) {
   const auto got = wait([&](auto done) { host.attach(link(), 1s, io.get_executor(), std::move(done)); });
-  ASSERT_TRUE(got.ok()) << got.error().message;
+  ASSERT_TRUE(got.ok()) << got.message;
   const auto ran = commands.ran();
   const auto plan = attach_plan(link());
   ASSERT_EQ(ran.size(), plan.size());
@@ -167,62 +179,87 @@ TEST_F(NetHost, AttachRunsEveryStepInOrder) {
 }
 
 TEST_F(NetHost, AStepThatFailsStopsTheRestUndoesThePairAndSaysWhy) {
-  commands.queue(CommandResult{});
-  commands.queue(CommandResult{1, "Cannot find device", false});
+  commands.queue(supervise::CommandOutcome::success());
+  commands.queue(supervise::CommandOutcome::success({1, "Cannot find device", false}));
   const auto got = wait([&](auto done) { host.attach(link(), 1s, io.get_executor(), std::move(done)); });
   ASSERT_FALSE(got.ok());
-  EXPECT_EQ(got.error().kind, runtime::Error::Kind::refused);
-  EXPECT_NE(got.error().message.find("netns"), std::string::npos) << got.error().message;
-  EXPECT_NE(got.error().message.find("Cannot find device"), std::string::npos) << got.error().message;
+  EXPECT_EQ(got.fault, contract::Fault::refused);
+  EXPECT_NE(got.message.find("netns"), std::string::npos) << got.message;
+  EXPECT_NE(got.message.find("Cannot find device"), std::string::npos) << got.message;
   const auto ran = commands.ran();
   ASSERT_EQ(ran.size(), 3u) << "two steps, then the undo";
   EXPECT_EQ(ran[2].argv, detach_plan("lha0a1a2a3a4a5").front());
 }
 
+TEST_F(NetHost, AStepWithNoAnswerFailsAsTheRunnerSaid) {
+  for (const auto fault : {contract::Fault::timed_out, contract::Fault::cancelled, contract::Fault::unavailable}) {
+    commands.queue(supervise::CommandOutcome::failure(fault, "no answer"));
+    const auto got = wait([&](auto done) { host.attach(link(), 1s, io.get_executor(), std::move(done)); });
+    EXPECT_EQ(got.fault, fault) << got.message;
+    EXPECT_NE(got.message.find("ip link add"), std::string::npos) << got.message;
+    EXPECT_EQ(commands.ran().back().argv, detach_plan("lha0a1a2a3a4a5").front()) << "the pair may be there, so it is removed";
+  }
+}
+
 TEST_F(NetHost, DetachRemovesThePairAndOneNotThereIsNoError) {
-  commands.queue(CommandResult{1, "Cannot find device \"lha0a1a2a3a4a5\"", false});
+  commands.queue(supervise::CommandOutcome::success({1, "Cannot find device \"lha0a1a2a3a4a5\"", false}));
   const auto got = wait([&](auto done) { host.detach("lha0a1a2a3a4a5", 1s, io.get_executor(), std::move(done)); });
-  ASSERT_TRUE(got.ok()) << got.error().message;
+  ASSERT_TRUE(got.ok()) << got.message;
   EXPECT_EQ(commands.ran().at(0).argv, (Argv{"ip", "link", "delete", "lha0a1a2a3a4a5"}));
 }
 
 TEST_F(NetHost, ADetachTheKernelRefusesSaysWhy) {
-  commands.queue(CommandResult{2, "RTNETLINK answers: Operation not permitted", false});
+  commands.queue(supervise::CommandOutcome::success({2, "RTNETLINK answers: Operation not permitted", false}));
   const auto got = wait([&](auto done) { host.detach("lha0a1a2a3a4a5", 1s, io.get_executor(), std::move(done)); });
   ASSERT_FALSE(got.ok());
-  EXPECT_EQ(got.error().kind, runtime::Error::Kind::refused);
-  EXPECT_NE(got.error().message.find("Operation not permitted"), std::string::npos) << got.error().message;
+  EXPECT_EQ(got.fault, contract::Fault::refused);
+  EXPECT_NE(got.message.find("Operation not permitted"), std::string::npos) << got.message;
 }
 
 TEST_F(NetHost, TheFirewallAppliesItsScriptWithNft) {
   const std::string script = render(resolve("lha0a1a2a3a4a5", {}, {}));
   const auto got = wait([&](auto done) { firewall.apply(script, 1s, io.get_executor(), std::move(done)); });
-  ASSERT_TRUE(got.ok()) << got.error().message;
+  ASSERT_TRUE(got.ok()) << got.message;
   EXPECT_EQ(commands.ran().at(0).argv, (Argv{"nft", "-f", "-"}));
   EXPECT_EQ(commands.ran().at(0).input, script);
 }
 
 TEST_F(NetHost, ARulesetNftRefusesIsRefusedWithItsWords) {
-  commands.queue(CommandResult{1, "Error: syntax error", false});
+  commands.queue(supervise::CommandOutcome::success({1, "Error: syntax error", false}));
   const auto got = wait([&](auto done) { firewall.apply("bad", 1s, io.get_executor(), std::move(done)); });
   ASSERT_FALSE(got.ok());
-  EXPECT_NE(got.error().message.find("syntax error"), std::string::npos) << got.error().message;
+  EXPECT_NE(got.message.find("syntax error"), std::string::npos) << got.message;
 }
 
 TEST_F(NetHost, NftThatCannotBeRunIsSaidSo) {
-  commands.queue(runtime::Error{runtime::Error::Kind::unavailable, "nft: not found"});
+  commands.queue(supervise::CommandOutcome::failure(contract::Fault::unavailable, "nft: not found"));
   const auto got = wait([&](auto done) { firewall.apply("table inet t {}", 1s, io.get_executor(), std::move(done)); });
   ASSERT_FALSE(got.ok());
-  EXPECT_EQ(got.error().kind, runtime::Error::Kind::unavailable);
-  EXPECT_EQ(got.error().message, "nft: not found");
+  EXPECT_EQ(got.fault, contract::Fault::unavailable);
+  EXPECT_EQ(got.message, "nft: not found");
 }
 
 TEST_F(NetHost, TheFirewallRemovesATableWhetherOrNotItIsThere) {
   const auto got = wait([&](auto done) { firewall.remove("louhi_lha0a1a2a3a4a5", 1s, io.get_executor(), std::move(done)); });
-  ASSERT_TRUE(got.ok()) << got.error().message;
+  ASSERT_TRUE(got.ok()) << got.message;
   EXPECT_EQ(commands.ran().at(0).argv, (Argv{"nft", "-f", "-"}));
   EXPECT_EQ(commands.ran().at(0).input, "add table inet louhi_lha0a1a2a3a4a5\ndelete table inet louhi_lha0a1a2a3a4a5\n");
   EXPECT_THROW(firewall.remove("x; flush ruleset", 1s, io.get_executor(), [](auto) {}), std::invalid_argument);
+}
+
+// Dannan's runner, the real one: a name that got past the checks would still
+// be one argument.
+TEST_F(NetHost, AnArgumentIsNeverParsedByAShell) {
+  supervise::ProcessCommands real(io);
+  supervise::Invocation echo;
+  echo.argv = {"echo", "a; echo b", "$HOME", "'q'"};
+  std::promise<supervise::CommandOutcome> answer;
+  auto future = answer.get_future();
+  real.run(std::move(echo), 5s, io.get_executor(), [&answer](supervise::CommandOutcome got) { answer.set_value(std::move(got)); });
+  const auto got = future.get();
+  ASSERT_TRUE(got.ok()) << got.message;
+  EXPECT_EQ(got.value.exit_code, 0);
+  EXPECT_EQ(got.value.output, "a; echo b $HOME 'q'\n");
 }
 
 }  // namespace

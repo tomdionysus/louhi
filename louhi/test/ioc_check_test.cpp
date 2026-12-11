@@ -68,9 +68,10 @@ const std::vector<Rule>& rules() {
        {"dannan::status::console_sink(format, level)", "std::cerr << why"},
        {"dannan::status::ScopedLogger log", "*env.err << why"}},
       {"the making of a concrete adapter",
-       std::regex(R"(\bmake_(shared|unique)<[\w:]*\b(LocalHttp|DockerDriver|LinuxHostFiles|DiskCredentialFile)>|)"
-                  R"(\b(LocalHttp|DockerDriver|LinuxHostFiles|DiskCredentialFile)\s+\w+\s*[({;])"),
-       {"std::make_shared<docker::LocalHttp>(io, path)", "LinuxHostFiles files(root);", "ctl::DiskCredentialFile file{path};"},
+       std::regex(R"(\bmake_(shared|unique)<[\w:]*\b(LocalHttp|DockerDriver|LinuxHostFiles|DiskCredentialFile|ProcessCommands)>|)"
+                  R"(\b(LocalHttp|DockerDriver|LinuxHostFiles|DiskCredentialFile|ProcessCommands)\s+\w+\s*[({;])"),
+       {"std::make_shared<docker::LocalHttp>(io, path)", "LinuxHostFiles files(root);", "ctl::DiskCredentialFile file{path};",
+        "dannan::supervise::ProcessCommands commands(io);"},
        {"std::shared_ptr<LocalHttp> http", "class LocalHttp {", "class LinuxHostFiles final : public HostFiles {", "LocalHttp::LocalHttp(", "LocalHttp& http"}},
       {"a lock the thread-safety analysis cannot see",
        std::regex(R"(\bstd::((recursive_|shared_|timed_)?mutex|lock_guard|unique_lock|scoped_lock|shared_lock|condition_variable\w*)\b)"),
@@ -87,7 +88,6 @@ const std::map<std::string, std::string>& exempt() {
       {"tools/louhi_node.cpp", "the node's composition root"},
       {"tools/louhi_ctl.cpp", "louhi-ctl's composition root"},
       {"louhi/ctl/credential_file.cpp", "louhi-ctl's files on disk"},
-      {"louhi/net/command.cpp", "the commands that set up a node's network"},
       {"louhi/runtime/host_files.cpp", "the node's directories a task may see"},
   };
   return all;

@@ -8,7 +8,6 @@
 #include "louhi/net/host.h"
 
 #include <boost/asio/ip/address_v4.hpp>
-#include <boost/asio/post.hpp>
 #include <memory>
 #include <stdexcept>
 
@@ -19,6 +18,8 @@ namespace louhi::net {
 namespace {
 
 namespace asio = boost::asio;
+namespace contract = dannan::contract;
+namespace supervise = dannan::supervise;
 using Argv = std::vector<std::string>;
 
 constexpr size_t id_digits = 12;
@@ -68,36 +69,38 @@ std::string described(const Argv& argv) {
   return out;
 }
 
+supervise::Invocation invocation(Argv argv) {
+  supervise::Invocation out;
+  out.argv = std::move(argv);
+  return out;
+}
+
 // Runs a plan's steps one after another; the first that fails ends it.
 struct Steps : std::enable_shared_from_this<Steps> {
-  Commands& commands;
+  supervise::Commands& commands;
   std::vector<Argv> plan;
-  runtime::Deadline deadline;
-  runtime::Executor executor;
-  std::function<void(std::optional<std::string>)> finished;
+  contract::Deadline deadline;
+  contract::Executor executor;
+  contract::Done<contract::Outcome<>> finished;
   size_t at = 0;
 
-  Steps(Commands& c, std::vector<Argv> p, runtime::Deadline d, runtime::Executor e, std::function<void(std::optional<std::string>)> f)
+  Steps(supervise::Commands& c, std::vector<Argv> p, contract::Deadline d, contract::Executor e, contract::Done<contract::Outcome<>> f)
       : commands(c), plan(std::move(p)), deadline(d), executor(std::move(e)), finished(std::move(f)) {}
 
   void next() {
-    if (at == plan.size()) return finished(std::nullopt);
-    commands.run(Invocation{plan[at], ""}, deadline, executor, [self = shared_from_this()](runtime::Result<CommandResult> got) {
-      const Argv& step = self->plan[self->at];
-      if (!got.ok()) return self->finished(described(step) + ": " + got.error().message);
-      if (got.value().exit_code != 0) return self->finished(described(step) + ": exit " + std::to_string(got.value().exit_code) + ": " + got.value().output);
+    if (at == plan.size()) return finished(contract::Outcome<>::success());
+    commands.run(invocation(plan[at]), deadline, executor, [self = shared_from_this()](supervise::CommandOutcome got) {
+      const std::string step = described(self->plan[self->at]);
+      // No answer is not a refusal: what the step did is not known.
+      if (!got.ok()) return self->finished(contract::Outcome<>::failure(got.fault, step + ": " + got.message));
+      if (got.value.exit_code != 0)
+        return self->finished(
+            contract::Outcome<>::failure(contract::Fault::refused, step + ": exit " + std::to_string(got.value.exit_code) + ": " + got.value.output));
       ++self->at;
       self->next();
     });
   }
 };
-
-void post_result(const runtime::Executor& executor, runtime::Completion<runtime::Done> done, std::optional<runtime::Error> error) {
-  asio::post(executor, [done = std::move(done), error = std::move(error)]() mutable {
-    if (error) return done(runtime::Result<runtime::Done>(std::move(*error)));
-    done(runtime::Result<runtime::Done>(runtime::Done{}));
-  });
-}
 
 }  // namespace
 
@@ -145,31 +148,28 @@ std::vector<Argv> detach_plan(const std::string& host) {
   return {{"ip", "link", "delete", host}};
 }
 
-void IpHost::attach(TaskLink link, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) {
+void IpHost::attach(TaskLink link, contract::Deadline deadline, contract::Executor executor, contract::Done<contract::Outcome<>> done) {
   auto plan = attach_plan(link);
   auto undo = detach_plan(link.host).front();
-  Commands& commands = _commands;
+  supervise::Commands& commands = _commands;
   auto steps = std::make_shared<Steps>(
-      _commands, std::move(plan), deadline, executor, [&commands, undo, deadline, executor, done = std::move(done)](std::optional<std::string> failed) mutable {
-        if (!failed) return post_result(executor, std::move(done), std::nullopt);
+      _commands, std::move(plan), deadline, executor, [&commands, undo, deadline, executor, done = std::move(done)](contract::Outcome<> out) mutable {
+        if (out.ok()) return done(std::move(out));
+        out.message = "attaching the task's interface: " + out.message;
         // What was made is removed again, whatever that removal says.
-        commands.run(Invocation{undo, ""}, deadline, executor,
-                     [executor, done = std::move(done), failed = std::move(*failed)](runtime::Result<CommandResult>) mutable {
-                       post_result(executor, std::move(done), runtime::Error{runtime::Error::Kind::refused, "attaching the task's interface: " + failed});
-                     });
+        commands.run(invocation(undo), deadline, executor, [done = std::move(done), out = std::move(out)](supervise::CommandOutcome) { done(out); });
       });
   steps->next();
 }
 
-void IpHost::detach(std::string host, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) {
+void IpHost::detach(std::string host, contract::Deadline deadline, contract::Executor executor, contract::Done<contract::Outcome<>> done) {
   auto plan = detach_plan(host);
-  _commands.run(Invocation{plan.front(), ""}, deadline, executor, [executor, done = std::move(done)](runtime::Result<CommandResult> got) mutable {
-    if (!got.ok()) return post_result(executor, std::move(done), got.error());
-    const auto& r = got.value();
+  _commands.run(invocation(plan.front()), deadline, std::move(executor), [done = std::move(done)](supervise::CommandOutcome got) {
+    if (!got.ok()) return done(contract::Outcome<>::from(got));
     // Gone already is what was wanted.
-    if (r.exit_code != 0 && r.output.find("Cannot find device") == std::string::npos)
-      return post_result(executor, std::move(done), runtime::Error{runtime::Error::Kind::refused, "removing the task's interface: " + r.output});
-    post_result(executor, std::move(done), std::nullopt);
+    if (got.value.exit_code != 0 && got.value.output.find("Cannot find device") == std::string::npos)
+      return done(contract::Outcome<>::failure(contract::Fault::refused, "removing the task's interface: " + got.value.output));
+    done(contract::Outcome<>::success());
   });
 }
 

@@ -30,7 +30,6 @@ add_library(louhi STATIC
   model/names.cpp
   model/network.cpp
   model/records.cpp
-  net/command.cpp
   net/firewall.cpp
   net/host.cpp
   node/status.cpp

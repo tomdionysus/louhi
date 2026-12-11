@@ -8,7 +8,6 @@
 #include "louhi/net/firewall.h"
 
 #include <boost/asio/ip/address_v4.hpp>
-#include <boost/asio/post.hpp>
 #include <optional>
 #include <stdexcept>
 
@@ -103,29 +102,28 @@ std::string table_name(const std::string& interface) {
 
 namespace {
 
-void run_nft(Commands& commands, std::string script, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) {
-  commands.run(Invocation{{"nft", "-f", "-"}, std::move(script)}, deadline, executor,
-               [executor, done = std::move(done)](runtime::Result<CommandResult> got) mutable {
-                 std::optional<runtime::Error> error;
-                 if (!got.ok()) {
-                   error = got.error();
-                 } else if (got.value().exit_code != 0) {
-                   error = runtime::Error{runtime::Error::Kind::refused, "nft refused the ruleset: " + got.value().output};
-                 }
-                 boost::asio::post(executor, [done = std::move(done), error = std::move(error)]() mutable {
-                   if (error) return done(runtime::Result<runtime::Done>(std::move(*error)));
-                   done(runtime::Result<runtime::Done>(runtime::Done{}));
-                 });
-               });
+void run_nft(dannan::supervise::Commands& commands, std::string script, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+             dannan::contract::Done<dannan::contract::Outcome<>> done) {
+  using Outcome = dannan::contract::Outcome<>;
+  dannan::supervise::Invocation nft;
+  nft.argv = {"nft", "-f", "-"};
+  nft.input = std::move(script);
+  commands.run(std::move(nft), deadline, std::move(executor), [done = std::move(done)](dannan::supervise::CommandOutcome got) {
+    if (!got.ok()) return done(Outcome::from(got));
+    if (got.value.exit_code != 0) return done(Outcome::failure(dannan::contract::Fault::refused, "nft refused the ruleset: " + got.value.output));
+    done(Outcome::success());
+  });
 }
 
 }  // namespace
 
-void NftFirewall::apply(std::string script, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) {
+void NftFirewall::apply(std::string script, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+                        dannan::contract::Done<dannan::contract::Outcome<>> done) {
   run_nft(_commands, std::move(script), deadline, std::move(executor), std::move(done));
 }
 
-void NftFirewall::remove(std::string table, runtime::Deadline deadline, runtime::Executor executor, runtime::Completion<runtime::Done> done) {
+void NftFirewall::remove(std::string table, dannan::contract::Deadline deadline, dannan::contract::Executor executor,
+                         dannan::contract::Done<dannan::contract::Outcome<>> done) {
   bool ok = table.rfind("louhi_", 0) == 0 && table.size() <= 6 + 15;
   for (const char c : table) ok = ok && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_');
   if (!ok) throw std::invalid_argument("a table to remove is one of table_name()'s making");

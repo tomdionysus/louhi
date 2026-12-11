@@ -8,9 +8,15 @@ of this file.
 The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
-2. While waiting, what depends on neither (Next, item 2), each its own step.
+2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
+   branch and step. The command runner is done (`COMPLETED.md`). **Next:
+   `run_node_program` for `tools/louhi_node.cpp`**, nothing written yet. `--retire` goes
+   to `before_start`; `timing.status_ms` and `timing.seconds` become Dannan's
+   `node.status_ms` and `node.seconds`, a rename for operators to note in the README.
 
-The five branches are on `develop` since 2026-12-11 (`COMPLETED.md`). Nothing waits on the maintainer but the signing of Louhi's staged debs.
+The five branches before it are on `develop` since 2026-12-11, hosted CI passing on each
+(`COMPLETED.md`). Nothing waits on the
+maintainer but the signing of Louhi's staged debs.
 
 **State.** 0.3.0 is released (tag `0.3.0` on `main`: Dannan 0.11.1, Dagda 0.4.0, Lugh
 0.6.0, fetched by FetchContent). `develop` is ahead of it, unreleased and deployed
@@ -76,14 +82,16 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
    they are run exactly as written, from the built package on a clean machine;
    this run counts only if it does that.
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
-   tests first): `supervise::ProcessCommands` for `net/command.cpp`'s real
-   runner (the fakes stay); `supervise::run_node_program` for
+   tests first): `supervise::run_node_program` for
    `louhi_node.cpp`'s scaffolding (it has the default configuration path,
    a `before_start` hook for `--retire`, `node.seconds`, `on_status`);
    readiness and health (`status/readiness.h`); `agree::Registers` (0.13.0)
    for `admit::AgreementRegisters`, `take_revision`, `admit_tasks` and
    `release_task` staying Louhi's; `http::Server`, Router and Client for
-   `api/http.cpp` and `api/client.cpp`.
+   `api/http.cpp` and `api/client.cpp`. **`http::Server` only from Dannan 0.14.2**
+   (tagged 2026-12-11; whether it is on apt is not checked): from 0.13.0 to 0.14.1 an
+   exchange that ends badly keeps its place until a restart, and in time every request
+   but `/health` gets 503.
 3. **P0, with Dannan 0.15.0 and Dagda's v20 (Dagda 0.10.0):** the
    `crypto::openssl::StandardSuite` built once in the root and passed to
    `Node` and `run_node_program`; custody v2 (`dannan-custody upgrade`);
@@ -260,6 +268,9 @@ elsewhere.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
+- 2026-12-11 (this session's, not the maintainer's): a step of `IpHost` that got no answer (timed out, cancelled, could not be
+  started) fails with that fault, never `refused`: refused means the program ran and said
+  no, and after a timeout what it did is not known. The pair's removal is tried either way.
 - **Scope:** ECS and Fargate style container compute, with the networking
   and storage substrate for it, on the Tir stack (Dannan, Dagda, Lugh, Lir;
   named by the maintainer, 2026-12-10, by way of the Dannan session).

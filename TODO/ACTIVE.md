@@ -19,6 +19,17 @@ follows Dagda's head. Left of both: the two-node run on Dagda 0.8.5 (Next, item 
 the coordinating session says 0.8.5 is staged; `build/pair/` is ready for it but for the trees on
 the two Pis.
 
+**In progress:** `feature/unconfirmed-runs`, two faults in `Api::run_task`, found by reading
+(2026-12-11), not yet shown by a test; tests first, both by the held store's fixture:
+1. The client token is kept before the writes and never let go (`api/api.cpp:571`): after
+   `not_written`, the same request with the same token gets 200 with no tasks for an hour, and
+   nothing runs. A refused run must leave no token; one not confirmed must not be answered 200
+   with a task missing.
+2. A task whose write is not confirmed leaves `_pending_tasks` (`api/api.cpp:590`), so quota and
+   capacity stop counting it until the mirror has it, and too much can be admitted. It must count
+   until it is read back, with a bound for a write that never landed. The write deadline (above)
+   made this easier to reach: such a write stayed pending before.
+
 **Forge is on hold:** nothing is pushed to git.tomcully.com until the coordinating session says
 its live swap is finished (2026-12-11); GitHub is free. Then push `develop` there.
 

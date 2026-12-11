@@ -5,6 +5,13 @@ of this file.
 
 ## Resume here
 
+**Stopped on the maintainer's order** (2026-12-11, relayed by the coordinating session: all agents
+but one). Nothing new starts, and nothing is pushed, tagged, merged, staged or deployed, until the
+maintainer says so or that session passes on their word. Nothing was cut off: `ad4f0c1` had landed
+on GitHub and its hosted run had passed on every job; no branch, worktree, claim or job was open.
+Next step then: push `develop` to both remotes, the forge when its hold allows (it has `5989b33`),
+and go on with the order below.
+
 The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).

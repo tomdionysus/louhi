@@ -14,8 +14,13 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
    Dannan 0.14.2, the least accepted since).
    `louhi-ctl` does not move (item 2).
 
-**Just landed:** the mirror follows Dagda's head (`COMPLETED.md`). Left of it: its hosted run,
-and the two-node run on Dagda 0.8.5, the first to run its second mend on two nodes.
+**Just landed:** a write is answered by its deadline (`COMPLETED.md`), after the mirror that
+follows Dagda's head. Left of both: the two-node run on Dagda 0.8.5 (Next, item 1), one run, once
+the coordinating session says 0.8.5 is staged; `build/pair/` is ready for it but for the trees on
+the two Pis.
+
+**Forge is on hold:** nothing is pushed to git.tomcully.com until the coordinating session says
+its live swap is finished (2026-12-11); GitHub is free. Then push `develop` there.
 
 Everything is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer.
 
@@ -56,6 +61,13 @@ No release unless the repin needs one, and then ask the coordinating session fir
 Scripts read the whole `claim-board claims`: the form with a host leaves out a request
 to yield, until claim-board 0.6.1.
 
+**Dannan on signed `char`** (the coordinating session, 2026-12-11): Dannan 0.9.0 to 0.14.2 can
+lose a name holding a byte of 0x80 or more when a node on x86-64 or macOS moves an agreement's
+slot. Louhi's two register names are ASCII by the model's name rule, `louhi-node` does not yet
+run the registers, Dagda 0.8.2 does not use agreement, and nothing of Louhi's runs on such a
+machine. Louhi's own code has no such comparison. The clang step builds with `-fsigned-char`
+since 2026-12-11, and the whole suite passes so. No amd64 package is built on these versions.
+
 **Dagda versions.** 0.8.4 is not used (on apt for amd64 only, by mistake): 0.8.2 until
 0.8.5. Before 0.8.5 it can collect live DATA in a store 0.5.0 first wrote, where a register
 space shares its author with another; Louhi has no such store, and builds no objects
@@ -94,8 +106,9 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
 1. **Item 3 finished:** the Dagda store run on two louhi-nodes with custody, their own
    cluster, on two Pis, **on Dagda 0.8.5 and not before** (the coordinating session,
    2026-12-11: a run on 0.8.2 would be repeated); it starts when that session says 0.8.5 is
-   staged, and Louhi claims its own cores. Written and waiting, untracked:
-   `build/pair/pair.py` (the driver, on the Mac over ssh) and `side.py` (one node's side).
+   staged, and Louhi claims its own cores. Written and waiting, untracked
+   (`run-0.8.5.json`, node-c and node-b; the build is a tree of its own with `probe_patch.py`
+   applied, never committed): `build/pair/pair.py` (the driver, on the Mac over ssh) and `side.py` (one node's side).
    No container, no package installed, no change to a Pi: throwaway directories, a cluster
    key of its own, a trial token issuer on loopback, Dagda unpacked beside the system's.
    What must hold is that every acknowledged write is on both nodes and the two agree:
@@ -105,9 +118,17 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    writes at a restart fails every check after it. Its first try against `louhi-node` found the fault
    above (Resume here); the logs are in `build/pair/trial-0.8.2/`.
    It ends processes, not machines, so it says nothing of a power cut.
-   **Found while reading the store, not fixed:** a write that is committed and waits for the
-   mirror (`DagdaStore::_waiters`) has no deadline of its own, so a mirror that cannot load
-   never answers it; the rule is that no call waits without one. Its own small step, test first.
+   **Three things added to it** (the coordinating session, 2026-12-11), two Pis if both are free:
+   - written before the run, a load of more than one page on a real space with a cut between two
+     pages (past 256 history records the cut comes by itself): the load starts again at the new
+     head and ends; and when every attempt is cut, a bound and a clear error, not a loop;
+   - the last write before both nodes go idle is there without another write. Until then the
+     second mend of "The mirror follows Dagda's head" has unit tests only;
+   - the loads timed apart from the writes.
+   The driver logs a time for each load that fails and each write it misses. When a write is
+   missing after the wait, it also reads that node's Dagda at the head the notice named, before
+   anything else is written, which shows whether the mirror or Dagda's view was behind. The
+   node logs are kept until the coordinating session has read the result.
    **Separately, before the next tag,** custody is made by the steps in
    `docs/packaging.md` exactly as written, from the built package on a clean machine;
    they were written from Dannan's tool and have not been run.
@@ -416,3 +437,14 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   squashes, since nothing is deployed. The repin to 0.8.6 comes before any deployment.
   Confirmed the same day: Dagda's restore cases have all run, and the lost writes may be
   the node's own or its peers'. 0.8.6 brings the guard.
+- 2026-12-11 (this session's): **Louhi builds nothing to hold a head through a paged load.** Both
+  faults behind "The mirror follows Dagda's head" are Dagda's and are mended in its 0.8.6: a head
+  held while it is read, and the notice posted after the view has moved. Louhi's own mends stay,
+  being right on either version. The bound is on the callers: a write waiting on the mirror is
+  answered at its deadline, and the load itself is tried again after the backoff for as long as
+  the node runs, since a node without its records can do nothing else.
+- 2026-12-11 (this session's): **a write past its deadline is never said to be unwritten.** A
+  write goes to Dagda first and waits for the mirror only once committed, so at the deadline it
+  is in the records or may yet land: the API says `not_confirmed`, read before writing again,
+  and keeps `not_written` for a write the store refused. Told "not written", a caller would
+  write a thing twice.

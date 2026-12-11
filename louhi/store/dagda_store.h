@@ -29,7 +29,10 @@
 // the head last applied and the current one, each time the head moves (a
 // peer's commit included). A write commits to the space and completes once
 // the mirror holds the head it made, so a write is read back here when its
-// completion runs.
+// completion runs. A write's deadline is this store's own to keep, for the
+// records may not load for as long as it likes: at the deadline the caller is
+// answered timed_out, told whether the write is in the records and only not
+// read back here, or had no answer and may yet land. The mirror goes on trying.
 //
 // Whole (discipline 3): ready() is false until this node is caught up with its
 // peers in the space (RegisterSpace::caught_up) and the mirror holds the head
@@ -74,14 +77,19 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
     Executor executor;
     std::function<void()> changed;
   };
-  struct Waiter {
-    uint64_t generation = 0;
+  // A write not yet answered.
+  struct Write {
     Executor executor;
+    // Empty once answered.
     Completion<Done> done;
+    // The generation of the head that holds it, once committed.
+    std::optional<uint64_t> generation;
   };
 
   void write(Op op, Deadline deadline, Executor executor, Completion<Done> done);
   // On the strand.
+  // Once: whichever comes first of the space's refusal, the mirror and the deadline.
+  static void answer(Write& write, runtime::Result<Done> result);
   void load();
   void catch_up();
   void sync();
@@ -116,7 +124,8 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
   bool _started = false;
   bool _stopped = false;
   std::optional<uint64_t> _watch;
-  std::vector<Waiter> _waiters;
+  // Committed, and waiting for the mirror.
+  std::vector<std::shared_ptr<Write>> _waiters;
 };
 
 }  // namespace louhi::store

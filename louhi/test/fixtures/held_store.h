@@ -24,13 +24,14 @@ class HeldStore final : public store::Store {
  public:
   bool hold = false;
   bool fail = false;
+  runtime::Error::Kind fail_kind = runtime::Error::Kind::timed_out;
   bool unready = false;
   bool ready() const override { return !unready && _inner.ready(); }
   std::optional<store::Bytes> get(const std::string& key) const override { return _inner.get(key); }
   std::vector<std::pair<std::string, store::Bytes>> list(const std::string& prefix) const override { return _inner.list(prefix); }
   void put(const std::string& key, store::Bytes value, store::Deadline deadline, store::Executor executor, store::Completion<store::Done> done) override {
     if (fail) {
-      boost::asio::post(executor, [done] { done(runtime::Error{runtime::Error::Kind::timed_out, "no answer"}); });
+      boost::asio::post(executor, [done, kind = fail_kind] { done(runtime::Error{kind, "no answer"}); });
       return;
     }
     if (!hold) return _inner.put(key, std::move(value), deadline, std::move(executor), std::move(done));

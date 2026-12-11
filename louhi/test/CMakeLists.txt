@@ -51,6 +51,11 @@ if(LOUHI_BUILD_LUGH)
   # ctl_test.cpp reads the YAML louhi-ctl writes.
   target_link_libraries(louhi_tests PRIVATE yaml-cpp::yaml-cpp)
 endif()
+if(LOUHI_BUILD_DAGDA)
+  # A Dagda node in this process, by the fixtures Dagda installs for its hosts.
+  target_sources(louhi_tests PRIVATE store_dagda_space_test.cpp)
+  target_link_libraries(louhi_tests PRIVATE dagda::test_fixtures)
+endif()
 if(LOUHI_BUILD_LIR)
   target_sources(louhi_tests PRIVATE events_lir_test.cpp)
 endif()

@@ -151,6 +151,9 @@ void Api::write(const std::string& key, store::Bytes value, Response success, Do
              [this, key, success = std::move(success), done = std::move(done)](runtime::Result<store::Done> written) mutable {
                if (written.ok()) return done(std::move(success));
                _logger.warn("writing " + key + ": " + written.error().message);
+               // Past its deadline it is or may be made, and is never said not to be.
+               if (written.error().kind == runtime::Error::Kind::timed_out)
+                 return done(error_response(503, "not_confirmed", "not confirmed in time, read before writing again: " + written.error().message));
                done(error_response(503, "not_written", "the store did not take the write: " + written.error().message));
              });
 }

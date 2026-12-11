@@ -37,7 +37,7 @@ constexpr std::string_view components = R"json({
     "next": {"name": "next", "in": "query", "description": "The key to start after, from the last page's next.", "schema": {"type": "string", "maxLength": 64}}
   },
   "responses": {
-    "Error": {"description": "Refused: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not_found, 405 method_not_allowed, 409 quota or full, 413 too_large, 503 not_written or not_ready.",
+    "Error": {"description": "Refused: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not_found, 405 method_not_allowed, 409 quota or full, 413 too_large, 503 not_written, not_confirmed (read before writing again) or not_ready.",
               "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   },
   "schemas": {

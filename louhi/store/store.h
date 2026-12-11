@@ -24,7 +24,8 @@
 // stands in, and the Dagda implementation later replaces one component.
 //
 // Reads are of this node's copy and wait on nothing. A write completes once
-// on the caller's executor, at the latest by its deadline. A watch is a
+// on the caller's executor, at the latest by its deadline. One answered
+// timed_out is or may be made: the caller reads before it writes again. A watch is a
 // prompt that something under its prefix may have changed, never the change
 // itself: the watcher reads again (discipline 1).
 //

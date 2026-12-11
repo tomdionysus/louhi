@@ -40,7 +40,8 @@
 // said.
 //
 // Reads are of this node's copy of the store. A write completes when the
-// store says it has, or with 503 when it fails or its deadline passes.
+// store says it has, or with 503: "not_written" when the store refused it,
+// "not_confirmed" when its deadline passed and it is or may be made.
 //
 // What is decided on this node alone until agreement (Dannan 0.9.0, step 6):
 // a family's next revision, and admission against a project's quota. Both are

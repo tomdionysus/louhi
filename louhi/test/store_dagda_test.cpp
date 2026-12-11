@@ -16,7 +16,8 @@
 //   head that answer covered; each failed step is tried again after the
 //   backoff, the store never whole meanwhile;
 // - a head the space no longer holds is never read from again: the records are
-//   loaded anew, at once, and the writes waiting on them complete;
+//   loaded anew, at once, and the writes waiting on them complete, or are
+//   answered at their deadline when the records cannot be loaded;
 // - a move between the load and the first notice is not missed, nor the last
 //   of a peer's when the space's current view is still behind the notice.
 // Stepped timers and a polled io context: no sleep.
@@ -24,6 +25,7 @@
 #include <gtest/gtest.h>
 
 #include <boost/asio/io_context.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -225,6 +227,53 @@ TEST_F(DagdaStoreTest, EachWriteWaitingWhileTheRecordsAreLoadedAnewIsAnsweredOnc
   advance(milliseconds(5000));
   EXPECT_EQ(answered, std::vector<int>(3, 1)) << "and never again";
   EXPECT_EQ(store->list("task/").size(), 4u);
+}
+
+// The store's contract: a write completes at the latest by its deadline.
+TEST_F(DagdaStoreTest, AWriteTheMirrorCannotReadBackIsAnsweredByItsDeadlineAndNeverAgain) {
+  start();
+  space.merged({{"task/web/peer", bytes_of("a peer's")}});
+  space.fail_loads_after_changes = 4;
+  int answered = 0;
+  std::optional<runtime::Error> error;
+  store->put("task/web/a", bytes_of("ours"), store::Deadline(2500), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    ++answered;
+    if (!r.ok()) error = r.error();
+  });
+  settle();
+  advance(milliseconds(1000));
+  advance(milliseconds(1000));
+  EXPECT_EQ(answered, 0);
+  advance(milliseconds(500));
+  ASSERT_EQ(answered, 1);
+  ASSERT_TRUE(error);
+  EXPECT_EQ(error->kind, runtime::Error::Kind::timed_out);
+  EXPECT_NE(error->message.find("not yet read back"), std::string::npos) << error->message;
+
+  advance(milliseconds(500));
+  advance(milliseconds(1000));
+  advance(milliseconds(1000));
+  EXPECT_EQ(store->get("task/web/a"), bytes_of("ours")) << "it was written, as the answer said";
+  EXPECT_EQ(answered, 1);
+}
+
+TEST_F(DagdaStoreTest, AWriteTheSpaceNeverAnswersIsAnsweredAsUnknownByItsDeadline) {
+  start();
+  space.silent_commits = true;
+  int answered = 0;
+  std::optional<runtime::Error> error;
+  store->put("task/web/a", bytes_of("ours"), store::Deadline(2500), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    ++answered;
+    if (!r.ok()) error = r.error();
+  });
+  settle();
+  advance(milliseconds(2499));
+  EXPECT_EQ(answered, 0);
+  advance(milliseconds(1));
+  ASSERT_EQ(answered, 1);
+  ASSERT_TRUE(error);
+  EXPECT_EQ(error->kind, runtime::Error::Kind::timed_out);
+  EXPECT_NE(error->message.find("may yet land"), std::string::npos) << error->message;
 }
 
 // Found on two nodes (2026-12-11): a peer's last write before both went idle was

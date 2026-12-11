@@ -4,6 +4,28 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A write is answered by its deadline (2026-12-11)
+
+The gate, on node-c, on Dannan 0.14.2 and Dagda 0.8.2: release with g++, 483 passed and 1 skipped
+(the quota test); with clang and `-fsigned-char`, **all 484 pass**, the quota test on its xfs
+among them; tidy and check clean. One line of a test was taken out after the g++ and tidy runs,
+for clang's warning; those two were not run again here, the hosted run having both.
+
+- A write that was committed and waited for the mirror had no deadline, so a mirror that could not
+  load never answered it. `DagdaStore` now answers each write once, by whichever comes first: the
+  space's refusal, the mirror, or the deadline. At the deadline it says whether the write is in
+  the records and only not read back here, or had no answer and may yet land.
+- The API answers such a write 503 `not_confirmed`, and keeps `not_written` for a refusal: a
+  caller told "not written" would write twice.
+- Red first: four tests, each failing for its own reason, one of them on a real Dagda node with
+  every load cut. Two more on that node passed when first run: a load whose head is cut between
+  two pages fails and gives no part, and the store then loads at the new head and ends with every
+  record. The cut is forced, by Dagda's `truncate_history`, between the first page and the second.
+- The bound is on the callers. The load itself is tried again after the backoff for as long as
+  the node runs; Dagda 0.8.6 holds a head through a paged load.
+- `tools/ci.sh clang` builds with `char` signed, as x86-64 and macOS have it (Dannan's fault of
+  that day). It covers Louhi and the headers it includes, not the built libraries.
+
 ## The mirror follows Dagda's head (2026-12-11)
 
 Two faults in `DagdaStore`, on `develop` only (0.3.0 has no Dagda store), found by two nodes on

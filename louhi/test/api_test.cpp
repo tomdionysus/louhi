@@ -518,6 +518,20 @@ TEST_F(ApiTest, AFailedWriteIsAnsweredAsNotWritten) {
   EXPECT_EQ(r.status, 503u);
 }
 
+// Told it was not written, a caller writes again: said only where it is so.
+TEST_F(ApiTest, AWriteWithNoAnswerByItsDeadlineIsNotSaidToBeUnwritten) {
+  call(admin, "PUT", "/v1/projects/web", "{}");
+  store.fail = true;
+  store.fail_kind = runtime::Error::Kind::timed_out;
+  auto r = call(admin, "PUT", "/v1/projects/web/quota", R"({"max_tasks":1})");
+  EXPECT_EQ(r.status, 503u);
+  EXPECT_EQ(r.body.at("error").as_string(), "not_confirmed");
+  store.fail_kind = runtime::Error::Kind::refused;
+  r = call(admin, "PUT", "/v1/projects/web/quota", R"({"max_tasks":1})");
+  EXPECT_EQ(r.status, 503u);
+  EXPECT_EQ(r.body.at("error").as_string(), "not_written");
+}
+
 TEST_F(ApiTest, UnknownPathsAndMethodsAreRefused) {
   EXPECT_EQ(call(admin, "GET", "/").status, 404u);
   EXPECT_EQ(call(admin, "GET", "/v2/projects").status, 404u);

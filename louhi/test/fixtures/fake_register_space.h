@@ -22,7 +22,7 @@
 // two snapshots; a peer's write is a commit no caller waits on. A test fails
 // the next load, change read or caught-up answer as it likes, has a peer's
 // commit arrive with that answer, has the space let go of its older heads, as
-// Dagda's upkeep does when it cuts its history, and has a peer's commit told of
+// Dagda's upkeep does when it cuts its history, leaves a commit unanswered, and has a peer's commit told of
 // before the current view holds it. Thread-safe.
 namespace louhi::test {
 
@@ -35,6 +35,8 @@ class FakeRegisterSpace final : public store::RegisterSpace {
   int fail_caught_up = 0;
   // Loads that fail once a change read has failed.
   int fail_loads_after_changes = 0;
+  // Commits are made and never answered.
+  bool silent_commits = false;
   // Folded in by the next caught-up answer, as Dagda moves the view to the head
   // it names.
   std::vector<store::Op> arrives_with_caught_up;
@@ -85,7 +87,7 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     {
       std::lock_guard<std::mutex> lock(_mutex);
       told = apply(ops);
-      post(executor, std::move(done), store::Done{});
+      if (!silent_commits) post(executor, std::move(done), store::Done{});
     }
     for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
   }

@@ -147,8 +147,8 @@ void DagdaStore::sync() {
 
 void DagdaStore::release() {
   for (auto it = _waiters.begin(); it != _waiters.end();) {
-    if (it->generation <= _applied.generation) {
-      asio::post(it->executor, [done = std::move(it->done)] { done(Done{}); });
+    if (*(*it)->generation <= _applied.generation) {
+      answer(**it, Done{});
       it = _waiters.erase(it);
     } else {
       ++it;
@@ -208,18 +208,33 @@ void DagdaStore::erase(const std::string& key, Deadline deadline, Executor execu
 
 void DagdaStore::write(Op op, Deadline deadline, Executor executor, Completion<Done> done) {
   auto self = shared_from_this();
+  auto write = std::make_shared<Write>(Write{std::move(executor), std::move(done), std::nullopt});
+  std::weak_ptr<DagdaStore> weak = self;
+  _options.after(deadline, [weak, write] {
+    auto again = weak.lock();
+    if (!again) return;
+    asio::dispatch(again->_strand, [again, write] {
+      answer(*write, runtime::Error{runtime::Error::Kind::timed_out, write->generation ? "in the records, and not yet read back on this node"
+                                                                                       : "the records gave no answer by the deadline; the write may yet land"});
+      std::erase(again->_waiters, write);
+    });
+  });
   std::vector<Op> ops;
   ops.push_back(std::move(op));
-  _space.commit(std::move(ops), deadline, _strand, [self, executor, done = std::move(done)](Result<Done> committed) mutable {
-    if (!committed.ok()) {
-      asio::post(executor, [done = std::move(done), error = committed.error()] { done(error); });
-      return;
-    }
+  _space.commit(std::move(ops), deadline, _strand, [self, write](Result<Done> committed) {
+    if (!write->done) return;
+    if (!committed.ok()) return answer(*write, committed.error());
     // Complete once the mirror holds the head the commit made, so the write
     // is read back here when `done` runs.
-    self->_waiters.push_back({self->_space.current().generation, executor, std::move(done)});
+    write->generation = self->_space.current().generation;
+    self->_waiters.push_back(write);
     self->sync();
   });
+}
+
+void DagdaStore::answer(Write& write, Result<Done> result) {
+  if (!write.done) return;
+  asio::post(write.executor, [done = std::exchange(write.done, nullptr), result = std::move(result)] { done(result); });
 }
 
 uint64_t DagdaStore::watch(const std::string& prefix, Executor executor, std::function<void()> changed) {

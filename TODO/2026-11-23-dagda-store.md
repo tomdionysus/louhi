@@ -55,6 +55,11 @@ copy of the space's registers in memory:
   are prompted;
 - `put` and `erase` commit through `registers().commit`, and the commit's new head is applied the
   same way, so a write is visible here once its completion runs.
+- The store keeps each write's deadline itself, since the records may not load for as long as it
+  likes. At the deadline the caller is answered `timed_out`, and told which it is: in the records
+  and not yet read back on this node, or unanswered by the records, so it may yet land. The API
+  answers both as 503 `not_confirmed` (read before writing again), and only a write the store
+  refused as `not_written`.
 - Dagda's upkeep cuts a node's history to its current head (past 256 records or 64 MiB), so the
   head last applied may be gone when the next change is read. Any change read that fails is
   answered by loading the records anew, at once; only a failed load waits for the backoff

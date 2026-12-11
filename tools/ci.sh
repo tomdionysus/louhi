@@ -81,18 +81,30 @@ instrumented() {
   fi
 }
 
+# The tracked sources matching the patterns given, in $files. None is a fault, not
+# a pass: outside a git tree there would be nothing to check.
+tracked() {
+  files=$(git -C "$top" ls-files "$@") || exit 1
+  if [ -z "$files" ]; then
+    echo "no tracked source matches $*: nothing was checked" >&2
+    exit 1
+  fi
+}
+
 case "$step" in
   check)
     cd "$top"
     missing=0
-    for f in $(git ls-files '*.h' '*.cpp' '*.h.in'); do
+    tracked '*.h' '*.cpp' '*.h.in'
+    for f in $files; do
       if ! head -3 "$f" | grep -qx '// Louhi - The Distributed Compute Layer'; then
         echo "no header block: $f"
         missing=1
       fi
     done
     [ "$missing" = 0 ]
-    git ls-files '*.h' '*.cpp' | xargs clang-format --dry-run -Werror
+    tracked '*.h' '*.cpp'
+    clang-format --dry-run -Werror $files
     ;;
   release)
     configure release -DCMAKE_BUILD_TYPE=Release
@@ -144,10 +156,11 @@ case "$step" in
     # another (found in Lugh, 2026-11-20).
     # Lir on, as tools/ci.sh events: every tracked source is checked, the
     # events publisher's included.
+    tracked 'louhi/*.cpp' 'tools/*.cpp'
     CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -U 'LOUHI_*_VERSION' -DLOUHI_BUILD_TESTING=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
       -DLOUHI_BUILD_LUGH=ON -DLOUHI_BUILD_DAGDA=ON -DLOUHI_BUILD_LIR=ON
     # Configuring writes every generated header; nothing is compiled.
-    files=$(cd "$top" && git ls-files 'louhi/*.cpp' 'tools/*.cpp' | sed "s|^|$top/|")
+    cd "$top"
     clang-tidy -p "$out/tidy" --quiet -checks='-*,bugprone-use-after-move' -warnings-as-errors='*' $files
     ;;
   fuzz)

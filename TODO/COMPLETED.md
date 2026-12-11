@@ -4,6 +4,51 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A scope of Louhi's on every route, and no hollow check (2026-12-11)
+
+`feature/scope-every-route` and, on top of it, `feature/ci-no-empty-check`.
+
+- `GET /v1/projects`, `/v1/status` and `/v1/openapi.json` took any signed-in token; one
+  with no `louhi:` scope is refused now (403). `Scope::any` means any scope of Louhi's.
+- **Red first:** 4 tests fail without the fix.
+- **Gate on node-c:** release, g++, **451 passed, 1 skipped** (project quotas); clang, the
+  same; clang-tidy, 83 files, nothing found; the check passes in a git tree.
+- `tools/ci.sh check` and `tidy` fail when they find no source. Red first: with no git
+  tree the old `check` passes having read nothing; the new one fails there and with an
+  empty index, and passes on the real tree. The tidy above was run by it.
+
+## Squashed onto develop, and the hosted CI passes (2026-12-11)
+
+| Branch | Tip | Squash | Hosted run |
+|---|---|---|---|
+| `feature/dagda-store` | `637e6e6` | `a9fd065` | 48707786290: all six jobs pass |
+| `feature/ioc-check` | `56c1bfe` | `49e4f8a` | 48708567259: all six jobs pass |
+| `feature/openapi-file` | `74e0b33` | `fa6dee2` | 48709288381: all six jobs pass |
+| `feature/scope-every-route` | `7e9e5f5` | `150d2c2` | 48710125451: all six jobs pass |
+| `feature/ci-no-empty-check` | this commit's branch | the commit this is in | by `git log` |
+
+Each squash has its branch's exact tree, on a parent the branch contains; the branch is
+then deleted on origin and forge. First run: release, clang and coverage 429 passed,
+events 432, 14 skipped each; tidy 81 files; coverage 97.3% of lines; the longest job
+5m14s. Second run: 435 passed, events 438,
+14 skipped each; tidy 83 files; coverage 97.7% of lines. Third run: 436 passed, events 439,
+14 skipped each; the same tidy and coverage.
+
+## The hosted workflow's commands pass in a container (2026-12-11)
+
+`feature/dagda-store`, in `debian:trixie` containers on node-a, node-b and node-c, with
+the stack from its published packages: Dannan 0.14.1, Dagda 0.8.2, Lir 0.2.1, Lugh 0.8.0.
+
+- **check** passes; **tidy**, 81 files, nothing found.
+- **release**, **events** and **clang** each built and failed one test,
+  `HostFilesTest.AnOutputDirectoryIsMadeItsOwnersAloneAndRemovedFollowingNoLink`
+  (428, 431 and 428 passed, 14 skipped each): it gave a directory to user 100000, which
+  a container with remapped users does not have. It uses 1000 now (`637e6e6`).
+- **coverage**, at `637e6e6`: **429 passed, 14 skipped**, that test among the passes; 97.3% of lines
+  (5334 of 5482), 93.3% of functions (851 of 912). The three steps above were not run
+  again: coverage runs the same suite.
+- The skips: 13 want a Docker socket, 1 project quotas. The containers are removed.
+
 ## LLMS.yaml on develop (2026-12-10)
 
 The maintainer, relayed: "push a live LLMS.yaml now to default branch on all
@@ -17,7 +62,7 @@ repos, in one commit".
 
 ## LLMS.yaml onto the format's 0.7.0 (2026-12-10)
 
-On `feature/openapi-file`, not yet on develop.
+On `develop` since 2026-12-11.
 
 - `manifest` links for Louhi, Lugh and Lir; `provided_by` on the three
   interfaces Louhi uses; the API as two entries, HTTP and HTTPS, since
@@ -26,7 +71,7 @@ On `feature/openapi-file`, not yet on develop.
 
 ## The OpenAPI document in the docs (2026-12-10)
 
-On `feature/openapi-file`, not yet on develop.
+On `develop` since 2026-12-11.
 
 - `docs/openapi.json` is what `/v1/openapi.json` answers, to read without a
   node; the README and `LLMS.yaml` point at it.
@@ -44,7 +89,7 @@ On `feature/openapi-file`, not yet on develop.
 
 ## Inversion of control, checked by a test (2026-12-10)
 
-On `feature/ioc-check`, not yet on develop.
+On `develop` since 2026-12-11.
 
 - `DockerDriver` takes its `LocalHttp` and a `TimeSource` from the root, and
   `api::Client` a `TimeSource`: one deadline now covers connecting and the
@@ -67,7 +112,7 @@ On `feature/ioc-check`, not yet on develop.
 
 ## The dependency update builds and passes (2026-12-10)
 
-On `feature/dagda-store`, not yet on develop; what is left is in `ACTIVE.md`.
+On `develop` since 2026-12-11.
 
 - **Found by building it:** Dagda 0.8.2's node makes its one `Context`, so
   `louhi-node` takes it from there (`30c6b1e`); the quota code is kept to Linux
@@ -76,6 +121,10 @@ On `feature/dagda-store`, not yet on develop; what is left is in `ACTIVE.md`.
 - **Gate on node-c:** release, g++, warnings as errors, with Dannan 0.14.1,
   Dagda 0.8.2, Lugh 0.8.0 (staged) and Lir 0.2.1: **432 passed, 14 skipped** of
   446. The skips: 13 real-Docker tests, 1 XFS quota test.
+- **Also in it:** the store's load reads one exact head (`list_at`), and `ready()` waits
+  for Dagda's caught-up answer and for the mirror to hold what it covered; `decoded()`
+  refuses a malformed escape, Dannan's default being literal now; Louhi's own Boost.JSON
+  translation unit is gone. The published Lugh 0.8.0 is the staged file, by its sha256.
 - **The events job's one hosted failure** (main, 2026-11-23): a test fault. The
   stepped clock was moved on as Lir's client reconnected, which ran out the new
   attempt's CONNACK timeout, and its retry waited for a clock nobody moved. With

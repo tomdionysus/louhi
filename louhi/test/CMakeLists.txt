@@ -58,5 +58,5 @@ endif()
 target_link_libraries(louhi_tests PRIVATE louhi dannan::testing GTest::gtest_main louhi_warnings)
 # Dannan's fixtures (temp_dir.h) write only inside Louhi's build tree.
 target_compile_definitions(louhi_tests PRIVATE DANNAN_TEST_TEMP_ROOT="${PROJECT_BINARY_DIR}/test-tmp")
-# ioc_check_test.cpp reads Louhi's own sources.
+# ioc_check_test.cpp reads Louhi's own sources, api_openapi_test.cpp its docs.
 target_compile_definitions(louhi_tests PRIVATE LOUHI_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

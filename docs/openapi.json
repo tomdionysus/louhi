@@ -1,0 +1,1428 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Louhi",
+    "version": "0.3.0",
+    "description": "Louhi's API: distributed container compute. Every request carries Authorization: Bearer <access token>; none is answered without one."
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/v1/status": {
+      "get": {
+        "operationId": "GetStatus",
+        "summary": "This node as it sees itself",
+        "description": "Scope: any signed-in token.",
+        "x-louhi-scope": "any signed-in token",
+        "responses": {
+          "200": {
+            "description": "This node as it sees itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "GetOpenApi",
+        "summary": "This document",
+        "description": "Scope: any signed-in token.",
+        "x-louhi-scope": "any signed-in token",
+        "responses": {
+          "200": {
+            "description": "This document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApi"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/nodes": {
+      "get": {
+        "operationId": "ListNodes",
+        "summary": "Every node's last status",
+        "description": "Scope: louhi:admin.",
+        "x-louhi-scope": "louhi:admin",
+        "responses": {
+          "200": {
+            "description": "Every node's last status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/next"
+          }
+        ]
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "operationId": "ListProjects",
+        "summary": "The projects the token holds a scope in, all for admin",
+        "description": "Scope: any signed-in token.",
+        "x-louhi-scope": "any signed-in token",
+        "responses": {
+          "200": {
+            "description": "The projects the token holds a scope in, all for admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/next"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}": {
+      "put": {
+        "operationId": "PutProject",
+        "summary": "Make a project, or change its description",
+        "description": "Scope: louhi:admin.",
+        "x-louhi-scope": "louhi:admin",
+        "responses": {
+          "200": {
+            "description": "Make a project, or change its description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectBody"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "GetProject",
+        "summary": "One project",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "One project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/quota": {
+      "put": {
+        "operationId": "PutQuota",
+        "summary": "Set a project's limits",
+        "description": "Scope: louhi:admin.",
+        "x-louhi-scope": "louhi:admin",
+        "responses": {
+          "200": {
+            "description": "Set a project's limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quota"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Quota"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "GetQuota",
+        "summary": "A project's limits",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "A project's limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quota"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/task-definitions": {
+      "post": {
+        "operationId": "RegisterTaskDefinition",
+        "summary": "Register a family's next revision",
+        "description": "Scope: louhi:{project}:register.",
+        "x-louhi-scope": "louhi:{project}:register",
+        "responses": {
+          "200": {
+            "description": "Register a family's next revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDefinition"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskDefinition"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "ListTaskDefinitionFamilies",
+        "summary": "A project's families",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "A project's families",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/next"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/task-definitions/{family}": {
+      "get": {
+        "operationId": "ListTaskDefinitions",
+        "summary": "A family's revisions",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "A family's revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDefinitionList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/family"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/next"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/task-definitions/{family}/{revision}": {
+      "get": {
+        "operationId": "DescribeTaskDefinition",
+        "summary": "One revision",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "One revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDefinition"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/family"
+          },
+          {
+            "$ref": "#/components/parameters/revision"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/tasks": {
+      "post": {
+        "operationId": "RunTask",
+        "summary": "Run tasks of a revision",
+        "description": "Scope: louhi:{project}:run.",
+        "x-louhi-scope": "louhi:{project}:run",
+        "responses": {
+          "200": {
+            "description": "Run tasks of a revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunTaskResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunTaskBody"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "ListTasks",
+        "summary": "A project's tasks",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "A project's tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/next"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/tasks/{task}": {
+      "get": {
+        "operationId": "DescribeTasks",
+        "summary": "A task and every node's status of it",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "A task and every node's status of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribedTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/task"
+          }
+        ]
+      }
+    },
+    "/v1/projects/{project}/tasks/{task}/stop": {
+      "post": {
+        "operationId": "StopTask",
+        "summary": "Ask a task to stop",
+        "description": "Scope: louhi:{project}:run.",
+        "x-louhi-scope": "louhi:{project}:run",
+        "responses": {
+          "200": {
+            "description": "Ask a task to stop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/task"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopTaskBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project}/tasks/{task}/logs": {
+      "get": {
+        "operationId": "GetTaskLogs",
+        "summary": "What one of a task's containers wrote",
+        "description": "Scope: louhi:{project}:read.",
+        "x-louhi-scope": "louhi:{project}:read",
+        "responses": {
+          "200": {
+            "description": "What one of a task's containers wrote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLogs"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project"
+          },
+          {
+            "$ref": "#/components/parameters/task"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An access token from a trusted Lugh issuer, audience louhi, carrying louhi:admin or louhi:<project>:<read|register|run|*>."
+      }
+    },
+    "parameters": {
+      "project": {
+        "name": "project",
+        "in": "path",
+        "required": true,
+        "description": "A project's name.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "family": {
+        "name": "family",
+        "in": "path",
+        "required": true,
+        "description": "A task definition family's name.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "revision": {
+        "name": "revision",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        }
+      },
+      "task": {
+        "name": "task",
+        "in": "path",
+        "required": true,
+        "description": "Thirty-two hex digits.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{32}$"
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "description": "The most to answer.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 100
+        }
+      },
+      "next": {
+        "name": "next",
+        "in": "query",
+        "description": "The key to start after, from the last page's next.",
+        "schema": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Refused: 400 invalid, 401 unauthenticated, 403 forbidden, 404 not_found, 405 method_not_allowed, 409 quota or full, 413 too_large, 503 not_written or not_ready.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "created_unix_ms"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "created_unix_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProjectBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The path's, if given."
+          },
+          "description": {
+            "type": "string"
+          },
+          "created_unix_ms": {
+            "description": "Ignored."
+          }
+        }
+      },
+      "Quota": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "max_tasks": {
+            "type": "integer"
+          },
+          "max_cpu_millis": {
+            "type": "integer"
+          },
+          "max_memory_mib": {
+            "type": "integer"
+          },
+          "max_addresses": {
+            "type": "integer"
+          },
+          "max_volumes": {
+            "type": "integer"
+          },
+          "max_load_balancers": {
+            "type": "integer"
+          },
+          "updated_unix_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "EnvVar": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "PortMapping": {
+        "type": "object",
+        "required": [
+          "container_port"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "container_port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "protocol": {
+            "enum": [
+              "tcp",
+              "udp"
+            ]
+          }
+        }
+      },
+      "Mount": {
+        "type": "object",
+        "required": [
+          "volume",
+          "container_path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "volume": {
+            "type": "string"
+          },
+          "container_path": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HealthCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "interval_s": {
+            "type": "integer"
+          },
+          "timeout_s": {
+            "type": "integer"
+          },
+          "retries": {
+            "type": "integer"
+          },
+          "start_period_s": {
+            "type": "integer"
+          }
+        }
+      },
+      "Container": {
+        "type": "object",
+        "required": [
+          "name",
+          "image"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "image_digest": {
+            "type": "string",
+            "description": "The system's, resolved at registration."
+          },
+          "entry_point": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "environment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvVar"
+            }
+          },
+          "working_directory": {
+            "type": "string"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortMapping"
+            }
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mount"
+            }
+          },
+          "health_check": {
+            "$ref": "#/components/schemas/HealthCheck"
+          },
+          "cpu_millis": {
+            "type": "integer"
+          },
+          "memory_mib": {
+            "type": "integer"
+          },
+          "essential": {
+            "type": "boolean",
+            "default": true
+          },
+          "read_only_root": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "Volume": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "memory",
+              "disk",
+              "host",
+              "output"
+            ],
+            "default": "memory"
+          },
+          "size_mib": {
+            "type": "integer",
+            "description": "Every kind but host."
+          },
+          "host_directory": {
+            "type": "string",
+            "description": "host: a directory the node's operator names."
+          },
+          "host_path": {
+            "type": "string",
+            "description": "host: a relative path inside it; mounted read-only."
+          }
+        }
+      },
+      "TaskDefinition": {
+        "type": "object",
+        "required": [
+          "family",
+          "containers"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The system's."
+          },
+          "cpu_millis": {
+            "type": "integer"
+          },
+          "memory_mib": {
+            "type": "integer"
+          },
+          "ephemeral_storage_mib": {
+            "type": "integer",
+            "default": 1024
+          },
+          "containers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Container"
+            }
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Volume"
+            }
+          },
+          "run_once": {
+            "type": "boolean",
+            "default": false
+          },
+          "registered_unix_ms": {
+            "type": "integer",
+            "description": "The system's."
+          }
+        }
+      },
+      "RunTaskBody": {
+        "type": "object",
+        "required": [
+          "family"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The family's latest when left out."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 1
+          },
+          "client_token": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "A retry with the same token within an hour answers the tasks the first made."
+          }
+        }
+      },
+      "StopTaskBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "project",
+          "family",
+          "revision",
+          "desired",
+          "placement_epoch",
+          "started_by",
+          "created_unix_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "desired": {
+            "enum": [
+              "running",
+              "stopped"
+            ]
+          },
+          "stop_reason": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "placement_epoch": {
+            "type": "integer"
+          },
+          "started_by": {
+            "type": "string"
+          },
+          "created_unix_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "ContainerStatus": {
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "restarts",
+          "health"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "created",
+              "running",
+              "exited"
+            ]
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "restarts": {
+            "type": "integer"
+          },
+          "health": {
+            "enum": [
+              "unknown",
+              "healthy",
+              "unhealthy"
+            ]
+          }
+        }
+      },
+      "TaskStatus": {
+        "type": "object",
+        "required": [
+          "task",
+          "node",
+          "sequence",
+          "state",
+          "containers",
+          "started_unix_ms",
+          "stopped_unix_ms",
+          "observed_unix_ms"
+        ],
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "pulling",
+              "starting",
+              "running",
+              "stopping",
+              "stopped",
+              "parked"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "containers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerStatus"
+            }
+          },
+          "started_unix_ms": {
+            "type": "integer"
+          },
+          "stopped_unix_ms": {
+            "type": "integer"
+          },
+          "observed_unix_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "DescribedTask": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "type": "object",
+            "required": [
+              "statuses"
+            ],
+            "properties": {
+              "statuses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskStatus"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Capacity": {
+        "type": "object",
+        "required": [
+          "cpu_millis",
+          "memory_mib"
+        ],
+        "properties": {
+          "cpu_millis": {
+            "type": "integer"
+          },
+          "memory_mib": {
+            "type": "integer"
+          }
+        }
+      },
+      "NodeStatus": {
+        "type": "object",
+        "required": [
+          "node",
+          "sequence",
+          "louhi_version",
+          "runtime",
+          "runtime_version",
+          "total",
+          "allocated",
+          "tasks",
+          "ready",
+          "conditions",
+          "observed_unix_ms"
+        ],
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "louhi_version": {
+            "type": "string"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "runtime_version": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Capacity"
+          },
+          "allocated": {
+            "$ref": "#/components/schemas/Capacity"
+          },
+          "tasks": {
+            "type": "integer"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observed_unix_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "node",
+          "version",
+          "ready",
+          "store"
+        ],
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "This node's id."
+          },
+          "version": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "This node's last report said it was ready; false before its first."
+          },
+          "store": {
+            "type": "object",
+            "required": [
+              "ready"
+            ],
+            "properties": {
+              "ready": {
+                "type": "boolean"
+              }
+            }
+          },
+          "tasks": {
+            "type": "integer",
+            "description": "louhi:admin only: the tasks its last report counted."
+          },
+          "report": {
+            "description": "louhi:admin only: its last report, null before its first.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NodeStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ProjectList": {
+        "type": "object",
+        "required": [
+          "projects"
+        ],
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "FamilyList": {
+        "type": "object",
+        "required": [
+          "families"
+        ],
+        "properties": {
+          "families": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskDefinitionList": {
+        "type": "object",
+        "required": [
+          "task_definitions"
+        ],
+        "properties": {
+          "task_definitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskDefinition"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskList": {
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "RunTaskResult": {
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        }
+      },
+      "NodeList": {
+        "type": "object",
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeStatus"
+            }
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "LogLine": {
+        "type": "object",
+        "required": [
+          "stream",
+          "time_ns",
+          "text"
+        ],
+        "properties": {
+          "stream": {
+            "enum": [
+              "stdout",
+              "stderr"
+            ]
+          },
+          "time_ns": {
+            "type": "integer",
+            "description": "Unix nanoseconds."
+          },
+          "text": {
+            "type": "string",
+            "description": "Without its newline; bytes that are not UTF-8 are U+FFFD."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Cut at 16 KiB."
+          }
+        }
+      },
+      "TaskLogs": {
+        "type": "object",
+        "required": [
+          "container",
+          "lines"
+        ],
+        "description": "Query: container (needed when the task has more than one), tail (1 to 400, 100 by default), after (Unix nanoseconds).",
+        "properties": {
+          "container": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The last line's time: the next call's after."
+          }
+        }
+      },
+      "OpenApi": {
+        "type": "object",
+        "description": "This document."
+      }
+    }
+  }
+}

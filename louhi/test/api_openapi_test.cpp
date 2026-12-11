@@ -9,11 +9,15 @@
 // design, "The API the dashboard reads"): every route is in the document
 // with its method, path and scope, and every path in the document is a
 // route, so the two cannot drift; the document is OpenAPI 3.1, titled Louhi,
-// at this build's version, and every reference in it resolves.
+// at this build's version, and every reference in it resolves. The copy in
+// docs/openapi.json, for a reader with no node, is what a node answers.
 
 #include <gtest/gtest.h>
 
 #include <boost/json.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <utility>
@@ -43,6 +47,23 @@ void references(const json::value& value, std::set<std::string>& out) {
   } else if (value.is_array()) {
     for (const auto& element : value.as_array()) references(element, out);
   }
+}
+
+// `value` laid out for a reader, two spaces a level, members in their order.
+std::string laid_out(const json::value& value, const std::string& margin = "") {
+  const std::string inner = margin + "  ";
+  std::string out;
+  if (value.is_object() && !value.as_object().empty()) {
+    for (const auto& [key, member] : value.as_object()) {
+      out += (out.empty() ? "{\n" : ",\n") + inner + json::serialize(key) + ": " + laid_out(member, inner);
+    }
+    return out + "\n" + margin + "}";
+  }
+  if (value.is_array() && !value.as_array().empty()) {
+    for (const auto& element : value.as_array()) out += (out.empty() ? "[\n" : ",\n") + inner + laid_out(element, inner);
+    return out + "\n" + margin + "]";
+  }
+  return json::serialize(value);
 }
 
 }  // namespace
@@ -96,6 +117,21 @@ TEST(OpenApi, EveryReferenceResolves) {
     const auto& kind = document.at("components").at(where.substr(0, slash)).as_object();
     EXPECT_TRUE(kind.contains(where.substr(slash + 1))) << ref << " resolves to nothing";
   }
+}
+
+TEST(OpenApi, TheCopyInTheDocsIsWhatANodeAnswers) {
+  const json::value document = api::openapi_document();
+  const std::string expected = laid_out(document) + "\n";
+  ASSERT_EQ(json::parse(expected), document) << "laying it out changed it";
+  std::ifstream in(std::filesystem::path(LOUHI_SOURCE_DIR) / "docs" / "openapi.json", std::ios::binary);
+  const std::string copy(std::istreambuf_iterator<char>(in), {});
+  if (copy == expected) return;
+  const std::filesystem::path written = std::filesystem::path(DANNAN_TEST_TEMP_ROOT) / "openapi.json";
+  std::filesystem::create_directories(written.parent_path());
+  std::ofstream out(written, std::ios::binary);
+  out << expected;
+  ASSERT_TRUE(out.flush()) << written;
+  FAIL() << "docs/openapi.json is not this build's document, which is now in " << written << ": copy it there";
 }
 
 TEST(Routes, EachIsUnderV1OnceAndNamesOnlyKnownParameters) {

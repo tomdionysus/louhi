@@ -1,6 +1,6 @@
 # Louhi - Active Work
 
-Last updated: 2026-12-10. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-11. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
@@ -8,15 +8,14 @@ of this file.
 **Resumed 2026-12-10** (the maintainer, directly and by the coordinating
 session). The focus is still the cryptography work: the latest Dannan and
 Dagda Louhi can take. In progress: the update below, **built and passing** (2026-12-10: 432 passed,
-14 skipped, 0 failed). It waits on
-`lugh-dev` 0.8.0, signed and not yet on the site; the coordinating session says
-when it is. Then Dannan 0.15.0
+14 skipped, 0 failed). `lugh-dev` 0.8.0 is published (2026-12-11, arm64 and amd64), so
+the squashes can go once the hosted workflow's trial passes. Then Dannan 0.15.0
 and Dagda's post-quantum releases as each lands (Next, item 3). On cores,
 the release gates of Dannan, Dagda, Ilmarinen and Lugh go first.
 
 **State.** 0.3.0 is released (tag `0.3.0` on `main`, Dannan 0.11.1, Dagda
 0.4.0, Lugh 0.6.0, all fetched by FetchContent). `develop` is at the store
-design (`e129a73`). `feature/dagda-store` (pushed to origin and forge) holds
+design and `LLMS.yaml` (`908f88e`). `feature/dagda-store` (pushed to origin and forge) holds
 item 3: the absorbing stop in its own key, `DagdaStore` over a
 `RegisterSpace` seam, `DagdaSpace` on Dagda's `Context`, and `louhi-node`
 with the records in Dagda by default (`--store-memory` for tests and
@@ -42,24 +41,48 @@ built against Dagda develop `00e0a9f` first (441 passed), and now as below.
 0.14.1, Dagda 0.8.2, Lir 0.2.1 and the staged Lugh 0.8.0; **446 tests, 432
 passed, 14 skipped** (13 want a Docker socket, 1 an XFS path), no warning. The
 Lugh session has been told. The staged Lugh was unpacked beside the build tree
-and not installed: if the published file's sha256 is not
-`cddbaac1a40cbabce1eb54b59c644e670c8408a6e4229d0d670c0955adc601c2`, the suite is
-run again. Signing in to a running Lugh is not covered.
+and not installed; the published file's sha256 is the same
+(`cddbaac1a40cbabce1eb54b59c644e670c8408a6e4229d0d670c0955adc601c2`, read from the
+index on 2026-12-11), so the suite is not run again for it. Signing in to a running Lugh is not covered.
 
-Left, **blocked on `lugh-dev` 0.8.0 being published:** the hosted workflow's
-trial, the squash onto `develop`, the push to origin and forge, and word to the
-coordinating session. No release unless the repin needs one, and then ask it
-first.
+**The trial so far** (2026-12-11, `debian:trixie` containers on node-b and node-c):
+check passes; release, events and clang each build and fail one test of theirs,
+`HostFilesTest.AnOutputDirectoryIsMadeItsOwnersAloneAndRemovedFollowingNoLink`
+(release 428 passed, events 431, clang 428; 14 skipped each). The test gave a directory to user
+100000, which a container with remapped users does not have; it uses 1000 now
+(`637e6e6`). tidy passes (81 files, nothing found, node-c). Still to pass:
+coverage, which runs the suite again with the corrected test and so stands for the
+other three. It is queued (`build/ci-trial/trial.sh coverage`, in the background),
+gives its cores up when the board asks, and queues itself again. Scripts read the
+whole `claim-board claims`: the form with a host leaves out a request to yield,
+until claim-board 0.6.1.
 
-**`LLMS.yaml` is written** (2026-12-10) and goes out with the next tagged
-release. It points to detail and does not hold it (the maintainer, 2026-12-10:
-the format has a maximum size, 1 MB, and the file is 20 kB). The coordinating
-session has cleared it for the tag, but it is updated and rationalised again
-before it (the standing order, below). It has no `distribution` section, because no Louhi
-package is published: add one in the commit that follows the first. That is the
-next release and not 0.3.0, which still accepts RSA (the coordinating session's
-advice); its debs are staged for the maintainer to sign, with their sha256s sent
-to the coordinating session.
+Left, in order: the hosted workflow's trial, running since 2026-12-11 (the
+maintainer allowed it and later ones like it: the stock `debian:trixie` image, no
+extra privileges, claimed cores, a board note, the container removed after;
+`build/ci-trial/trial.sh` on the Mac, a step named to run it alone); the squash onto
+`develop`, pushed to origin and forge, and its first hosted run watched; the same
+for `feature/ioc-check` and then `feature/openapi-file`; word to the coordinating
+session. No release unless the repin needs one, and then ask it first.
+
+**Dagda 0.8.4 is not used** (on apt for amd64 only, by mistake): 0.8.2 until
+0.8.5. **Dagda before 0.8.5 can collect live DATA** in a store 0.5.0 first wrote, where a
+register space shares its author with another space (told by the coordinating
+session, 2026-12-11). Louhi has no such store: nothing is deployed, and it has one
+space and no provider. Objects in Dagda (images, volumes) are not built on
+anything below 0.8.5.
+
+**`LLMS.yaml` is on `develop`** since 2026-12-10 (`908f88e`, `COMPLETED.md`),
+true of 0.3.0. The branches have the newer text, for the next release, and keep
+it at the squash. It points to detail and does not hold it (the maintainer,
+2026-12-10: the format has a maximum size, 1 MB). Before the next tag it is read
+whole against the code again, `checked_against` is set to that release,
+`project.version` is added (the format's 0.8.0; not pushed for that alone), and
+Dannan and Dagda are linked once they have files. It has no `distribution`
+section, because no Louhi package is published: add one in the commit that
+follows the first. That is the next release and not 0.3.0, which still accepts
+RSA (the coordinating session's advice); its debs are staged for the maintainer
+to sign, with their sha256s sent to the coordinating session.
 
 **GitHub CI.** The maintainer, 2026-12-10: "There absolutely should be Github
 CI. But it should work properly" (relayed by the coordinating session, whose
@@ -93,13 +116,16 @@ Two causes of the old failures, both Louhi's:
   clock on as the client reconnected, which ran out the new attempt's timeout.
   Fixed and proved (`COMPLETED.md`).
 
-With `lugh-dev` 0.8.0 published, the workflow's own commands are run in a
+The workflow's own commands are run in a
 `debian:trixie` container on the claimed Pi (a board note first, the container
 removed after). Then the squash, whose first hosted run is watched, and the
 result sent to the coordinating session; done when develop and main both pass.
-Until then no push to develop or main but that squash.
+Until then no push to develop or main but that squash. The push of `LLMS.yaml`
+(`908f88e`) was the one exception, by the maintainer's order; the old workflow
+ran on it and failed in the macOS job alone (the quota header, above); its other
+ten jobs passed.
 
-**`feature/ioc-check`**, this branch, off `feature/dagda-store` in the worktree
+**`feature/ioc-check`**, off `feature/dagda-store` in the worktree
 `build/worktrees/ioc` with that branch merged in (both are pushed, so it is
 merged and not rebased). **Built and passing**, clang and
 clang-tidy too (`COMPLETED.md`, 2026-12-10). It
@@ -107,6 +133,14 @@ is squashed onto `develop` on its own, after `feature/dagda-store`. Until Dannan
 testing library has the check's mechanism (put to Dannan for 0.16.0; Lugh needs
 the same, stack rule 3), Louhi keeps its own; at the repin after that it moves
 onto Dannan's and keeps only its rules and exemptions.
+
+**`feature/openapi-file`**, off `feature/ioc-check` (its test needs that branch's
+`LOUHI_SOURCE_DIR`) in the worktree `build/worktrees/openapi`. **Built and
+passing with g++** (`COMPLETED.md`, 2026-12-10); its check, clang and clang-tidy
+steps pass too. It is squashed onto `develop`
+after `feature/ioc-check`. **Each release copies `docs/openapi.json` anew**, since
+it carries the version: raise the version, run the suite, and copy the file the
+failing test names.
 
 **Owed after the update:** the two-node run of the Dagda
 store; the moves onto
@@ -168,12 +202,19 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
    store, once Dagda's staged hold (put, then the naming commit) exists;
    the register-space collector shipped in Dagda 0.8.2. The Dagda node
    then needs a DATA backend. Dagda runs the GC; Louhi never runs a collector.
-9. **The dashboard** (`2026-11-20-dashboard.md`) on `@lugh/admin-ui` and
-   Dannan's HTTP core; the read-only JSON view is owed by Lugh, unscheduled.
-10. **An API reference a reader can open without a node:** `docs/openapi.json`,
-   written by the code that serves `/v1/openapi.json`, with a test that fails
-   when the two differ. Chosen over a page written by hand, which would drift.
-   The commit that adds it points `LLMS.yaml` at it.
+9. **The API open to other origins** (the maintainer, 2026-12-11, by way of the
+   coordinating session: "Every API needs to do CORS"). First, Louhi's own scope on
+   every route: `GET /v1/projects`, `/v1/status` and `/v1/openapi.json` take any
+   signed-in token today, and one with no `louhi:` scope is to be refused (403),
+   since a token's audience alone does not say it was meant for Louhi. Being written
+   on `feature/scope-every-route` (worktree `build/worktrees/scope`, off
+   `feature/openapi-file`), and it goes onto `develop` after the three squashes: `Scope::any`
+   comes to mean any scope of Louhi's (admin, or one in any project), checked where
+   every route's scope is, tests first; with it `docs/openapi.json`, the README's
+   table, the design's and the dashboard's. Then CORS from Dannan's HTTP core (0.16.0), never written here: the
+   origins configured, none by default.
+10. **The dashboard** (`2026-11-20-dashboard.md`), from the start a Tir Admin plugin
+   that also runs standalone, on `tir-admin-ui` and Dannan's HTTP core. After 9.
 11. **The IoC check onto Dannan's mechanism**, at the repin that has it
    (0.16.0 is asked for), with the one IoC finding left (below).
 
@@ -181,13 +222,14 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 | Owner | What | Release | Confirmed |
 |---|---|---|---|
-| Lugh | `lugh-dev` 0.8.0 on Dannan 0.14.1 published to apt (blocks the workflow's trial and the squash) | 0.8.0, tagged and staged; the maintainer signs | yes (Lugh, 2026-12-10) |
+| Dagda | the collector's fix (Resume here) | 0.8.5 | in work |
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` | 0.11.0 | planned, no date |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp:295` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | in progress |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
-| Lugh | read-only JSON view in `@lugh/admin-ui`; B3 principal events | none | no |
+| Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
+| Lugh | B3 principal events | none | no |
 
 ## Audits (2026-12-07, read only)
 
@@ -272,11 +314,12 @@ The maintainer's rules (2026-11-20 and since), which override anything below:
   When work turns up something the schema could usefully carry, send it to
   the LLMS.yaml session with a real example from here and who would use it;
   until the maintainer has reviewed it, a field of our own begins `x-`.
-  **Owed at its next ordinary update, at the latest before the next tag:** the
-  format's 0.7.0 (2026-12-10): the links between projects, `identifier` on
-  standards, `project.checked_against`, `transports` read as layers, and its
-  checker run. The seven points end the coordinating session's document named
-  above; specification, section 5.6. A file valid before stays valid.
+  On the format's 0.7.0 since 2026-12-10 and through its checker. **Owed at the
+  tag:** the whole comparison above, then `project.checked_against` with that
+  release (it says when that was last done, so it is absent until then); and
+  `manifest` links to Dannan and Dagda once they have files (only Lugh and Lir
+  have), copied from theirs. Louhi's own `manifest` address opens once the file
+  is on the default branch.
 
 ## The build Pis
 
@@ -379,3 +422,17 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     0.8.2, then Dannan 0.15.0 and Dagda's post-quantum releases as each
     lands, each when the coordinating session says (2026-12-07).
 - Deferred: workload identity; what persistent volumes are made of.
+- **The hosted workflow is tried in a container on a build machine before it is
+  pushed** (the maintainer, 2026-12-11, for this trial and later ones): the stock
+  `debian:trixie` image, no extra privileges, claimed cores, a board note, the
+  container removed after. So the first hosted run is expected to pass. Any other
+  container on a build machine is still asked about.
+- **Every API route needs a scope of Louhi's** (the maintainer's order of
+  2026-12-11 on APIs open to other origins, by way of the coordinating session):
+  it replaces the design's "any signed-in token" for three routes. Lugh gives the
+  admin console one token that names every service's audience, so the audience does
+  not say that the token was meant for Louhi.
+- **Louhi is not deployed on a Dagda below 0.8.6** (the coordinating session's advice,
+  2026-12-11, taken): a single node restored from a backup can lose acknowledged writes
+  silently (`docs/architecture.md`, "Limits stated, not hidden"). It does not hold the
+  squashes, since nothing is deployed. The repin to 0.8.6 comes before any deployment.

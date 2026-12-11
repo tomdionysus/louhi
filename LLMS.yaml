@@ -28,6 +28,7 @@ project:
   status: alpha
   license: GPL-3.0-only
   repository: https://github.com/tomdionysus/louhi
+  manifest: https://raw.githubusercontent.com/tomdionysus/louhi/HEAD/LLMS.yaml
   intent:
     goals:
       - A caller describes a task and a count, never a machine.
@@ -87,17 +88,19 @@ stack:
       description: The directory and single sign-on. To Louhi it is an identity provider and nothing more.
       relationship: interoperates-with
       repository: https://github.com/tomdionysus/lugh
+      manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
     - name: Lir
       description: The event system, an MQTT broker. Louhi is a client of it.
       relationship: interoperates-with
       repository: https://github.com/tomdionysus/lir
+      manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
 
 integration:
   - kind: service
     name: HTTP API
     description: Call any node's HTTP API with a Lugh access token to declare projects and task definitions, run and stop tasks, and read their state and logs.
     use_when: A program runs or watches tasks. This is the normal route.
-    interfaces: [Louhi HTTP API, Lugh access token]
+    interfaces: [Louhi HTTP API, Louhi HTTPS API, Lugh access token]
     entry_point:
       path: README.md
       title: README, "The API in brief"
@@ -158,19 +161,31 @@ interfaces:
       Every node serves the same API, and its OpenAPI document at
       /v1/openapi.json. A read is of the answering node's copy of the records.
     versions: ["1"]
-    transports: [http, https]
+    transports: [http]
     specification:
       - path: louhi/api/routes.cpp
         title: Route table
         description: Every method, path, operation and required scope. The dispatch, the scope checks and the OpenAPI document are all read from it.
         authority: normative
-      - path: louhi/api/openapi.cpp
-        title: OpenAPI document source
+      - path: docs/openapi.json
+        title: OpenAPI document
+        description: What a node of this version answers at /v1/openapi.json. A test fails when the two differ.
         authority: reference
       - path: louhi/model/records.h
         title: Task definitions and the other records, with their bounds
         authority: normative
-    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, TLS 1.3, TLS 1.2, Distribution reference grammar]
+    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, Distribution reference grammar]
+  - name: Louhi HTTPS API
+    kind: api
+    direction: provides
+    role: server
+    description: The Louhi HTTP API over TLS, on a listener of its own. A node serves either or both.
+    requirements:
+      - The operator has set an HTTPS address, a certificate chain and its key.
+    versions: ["1"]
+    transports: [tls, http]
+    specification: docs/openapi.json
+    standards: [HTTP/1.1, JSON, OpenAPI 3.1, OAuth 2.0 Bearer Token, TLS 1.3, TLS 1.2]
   - name: louhi-ctl
     kind: command-line
     direction: provides
@@ -186,6 +201,8 @@ interfaces:
   - name: Dannan cluster
     kind: protocol
     direction: consumes
+    provided_by:
+      project: Dannan
     role: peer
     description: How nodes find, authenticate and reach one another. Dannan's protocol, spoken by its library in every Louhi node.
     specification: https://github.com/tomdionysus/dannan
@@ -209,6 +226,9 @@ interfaces:
   - name: Lugh access token
     kind: protocol
     direction: consumes
+    provided_by:
+      project: Lugh
+      interface: OAuth 2 and OpenID Connect
     role: resource server
     description: What every API request is signed in by. Tokens are verified offline against each trusted issuer's published keys.
     specification: louhi/api/auth.h
@@ -216,10 +236,12 @@ interfaces:
   - name: Docker Engine API
     kind: api
     direction: consumes
+    provided_by:
+      project: Docker Engine
     role: client
     description: How a node runs containers and pulls images. It sits behind a driver interface, so that another runtime can follow.
     versions: ["1.41"]
-    transports: [unix-socket]
+    transports: [unix-socket, http]
     specification:
       - url: https://docs.docker.com/reference/api/engine/
         title: Docker Engine API
@@ -313,12 +335,14 @@ dependencies:
     relationship: requires
     needed_for: [build, runtime]
     url: https://github.com/tomdionysus/lugh
+    manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
     description: Signs callers in. Its client library is linked, and a running Lugh issues the tokens. A build without it serves no API.
   - name: Lir
     kind: service
     relationship: optional
     needed_for: [build, runtime]
     url: https://github.com/tomdionysus/lir
+    manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
     description: Carries the events, and is off by default.
   - name: Docker Engine
     kind: runtime
@@ -378,7 +402,7 @@ components:
   - name: API
     description: The route table, the operations, sign-in, the OpenAPI document, and the HTTP server and client.
     path: louhi/api/
-    interfaces: [Louhi HTTP API]
+    interfaces: [Louhi HTTP API, Louhi HTTPS API]
   - name: Auth
     description: Verifies Lugh's tokens, and obtains a node's own.
     path: louhi/auth/

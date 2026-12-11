@@ -138,3 +138,12 @@ TODO/                 now and next (ACTIVE.md), the designs, and what shipped (C
   moments while Lir spreads the subscription across its nodes. Lir on Dannan 0.9.2 holds its
   acknowledgement until the other nodes have the subscription, for up to a second, which
   closes the gap except past that bound. The retained statuses are not affected.
+- Dagda's register spaces on a tombstone window can bring removed keys back from a node
+  started on older state (every Dagda version so far). Louhi's records space keeps its
+  tombstones for good, and nothing in Louhi removes a record yet, so it is not affected; a
+  future space of Louhi's must not take the window without a reason. A cluster whose every
+  node is restored from a backup is back at that backup, whatever the policy.
+- One node restored from a backup can lose writes it has since acknowledged, with nothing
+  logged: it reuses commit numbers its peers have already seen from it (Dagda up to 0.8.5, as
+  Dagda's side reports it from reading the code; no test yet). Do not restore a single node's
+  store from a backup until Louhi is on a Dagda release that fixes it, planned for 0.8.6.

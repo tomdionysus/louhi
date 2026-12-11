@@ -407,7 +407,8 @@ JSON over HTTP/1.1. Every request carries `Authorization: Bearer <Lugh access to
 | `GET /v1/projects/{project}/tasks/{task}/logs` | GetTaskLogs | `louhi:{project}:read` |
 
 `/v1/openapi.json` is the OpenAPI document, written from the same route table the API
-dispatches from. `/v1/status` is the node as it sees itself: its id, version, readiness
+dispatches from; [docs/openapi.json](docs/openapi.json) is the same document, to read
+without a node. `/v1/status` is the node as it sees itself: its id, version, readiness
 and its store's, and for `louhi:admin` its task count and full report. Errors are
 `{"error": code, "message": text}`.
 

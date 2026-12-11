@@ -15,6 +15,9 @@ reporter and the events read and write as they do.
   under "louhi/storage/v1"), opened with `Registers::defaults()`: HLC stamps, tombstones **never**
   (a removed record is never revived by a peer's older write; keys are never reused, since every
   record's key carries a random task id or a name the caller owns).
+- "Never" also keeps it clear of Dagda's window limit (2026-12-11, read from the code): a node
+  started on state older than a space's window can return removed keys. Nothing that withdraws
+  a right may be a removal: it is an entry that stays.
 - A key is the record's key as model/keys.h makes it; a value is the record's bytes as the codec
   writes them, each under Dagda's 64 KiB bound. A task definition over it is the one exception the
   plan names: it goes to a Dagda object named by the register. Today none comes near it (a

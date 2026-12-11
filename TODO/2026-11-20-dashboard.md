@@ -15,6 +15,23 @@ sign-in is lugh_client's relying-party class; the React shell and its styling,
 taken from Lugh's admin, live once where the group settles (open). Louhi's own
 part is its screens, its API and its OpenAPI document, below.
 
+**Since 2026-12-11 it is a plugin too.** The maintainer, through the coordinating
+session: "All agents with suitable projects need to add plugin split and
+refactoring to their plan." One route table of screens has two entries, the
+standalone page and a Tir Admin plugin (an ES module whose default export is a
+`Plugin`, contract 1). The shared React shell is settled by it: `tir-admin-ui`,
+taken at a tag. What that asks of Louhi:
+- The screens take their API client and event source from the library's contexts,
+  and draw only inside the root they are given, under the base path they are given.
+- `/.well-known/tir-admin.json` names the contract, the version and the module.
+- The manifest, the module and the API answer CORS for the console's origin, on
+  errors and event streams too, with the preflight answered without a token and
+  `ETag` and `WWW-Authenticate` exposed. It comes from Dannan's HTTP core.
+- Every route wants a `louhi:` scope, so "any signed-in token" below goes.
+- In the plugin the token is the console's. Standalone, the library signs its
+  requests with a session cookie and a CSRF token, where this design has the page
+  hold a bearer token: to settle when the screens are begun.
+
 ## Configuration
 
 In `config.yaml`, through Dannan's config reader:
@@ -83,6 +100,5 @@ What exists (design, "The endpoints") plus, each behind its scope:
    events, unpark (no dependency).
 3. Password sign-in and session tokens, on Dannan's credential helper and
    keyed limits (in no Dannan release yet: queued for Dannan 0.12.0).
-4. The screens, on the shared React shell once the group settles where it
-   lives.
+4. The screens, on `tir-admin-ui`, with both entries from the start.
 5. Static serving and the SPA fallback, on Dannan's HTTP core (Q1).

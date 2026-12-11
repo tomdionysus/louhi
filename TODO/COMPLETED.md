@@ -4,6 +4,44 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## LLMS.yaml on develop (2026-12-10)
+
+The maintainer, relayed: "push a live LLMS.yaml now to default branch on all
+repos, in one commit".
+
+- `908f88e` on `develop`, origin and forge: the file and its README link, saying
+  only what `develop` has (records in memory, RSA chains not refused, no
+  `docs/openapi.json`), `checked_against` 0.3.0. Its public address answers 200.
+- Merged into the three branches, which keep their newer text.
+- Documentation only: the format's checker passes; nothing was built or run.
+
+## LLMS.yaml onto the format's 0.7.0 (2026-12-10)
+
+On `feature/openapi-file`, not yet on develop.
+
+- `manifest` links for Louhi, Lugh and Lir; `provided_by` on the three
+  interfaces Louhi uses; the API as two entries, HTTP and HTTPS, since
+  `transports` is now one stack of layers and not a choice.
+- Documentation only: the format's checker passes; nothing was built or run.
+
+## The OpenAPI document in the docs (2026-12-10)
+
+On `feature/openapi-file`, not yet on develop.
+
+- `docs/openapi.json` is what `/v1/openapi.json` answers, to read without a
+  node; the README and `LLMS.yaml` point at it.
+- `OpenApi.TheCopyInTheDocsIsWhatANodeAnswers` compares the two byte for byte.
+  When they differ it writes the right text into the build tree and names it,
+  never into the source tree: a test does not change what it checks.
+- **Red first:** it fails with the file absent, and passes with the file that
+  run wrote.
+- **Gate on node-e:** release, g++, warnings as errors, the same packages as the
+  update below: **439 passed, 14 skipped** of 453 (452 and 1 new). Formatting
+  clean.
+- **Clang, on node-c:** the check passes; clang release, **436 passed, 14 skipped**
+  of 450 (the 3 Lir publisher tests are not built in that step). Clang-tidy,
+  83 files: nothing found.
+
 ## Inversion of control, checked by a test (2026-12-10)
 
 On `feature/ioc-check`, not yet on develop.

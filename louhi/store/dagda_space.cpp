@@ -79,14 +79,15 @@ Head DagdaSpace::current() const {
   return head_of(read.view->generation, read.view->hash);
 }
 
-void DagdaSpace::load(Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) {
-  // The first page is at the current view and names its head; the rest are
-  // read at that head, so the records are one state while the space moves.
+void DagdaSpace::load(std::optional<Head> at, Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) {
+  // With no head given the first page is at the current view and names its head;
+  // the rest are read at that head, so the records are one state while the space moves.
   struct Walk {
     std::optional<heads::HeadIdentity> at;
     std::vector<Entry> entries;
   };
   auto walk = std::make_shared<Walk>();
+  if (at) walk->at = identity_of(*at);
   auto step = std::make_shared<std::function<void(dannan::sched::Cursor<std::string>)>>();
   *step = [this, walk, step, deadline, executor, done = std::move(done)](dannan::sched::Cursor<std::string> from) mutable {
     auto page = [walk, step, done](dagda::RegisterList listed) mutable {

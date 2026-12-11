@@ -34,8 +34,10 @@
 // Whole (discipline 3): ready() is false until this node is caught up with its
 // peers in the space (RegisterSpace::caught_up) and the mirror holds the head
 // that answer covered; a node alone is caught up at once (the maintainer,
-// 2026-11-23). Once whole it stays so. A failed load, change read or caught-up
-// answer is asked again after a backoff, and said in the log.
+// 2026-11-23). Once whole it stays so. A failed load or caught-up answer is
+// asked again after a backoff. A failed change read loads the records anew at
+// once: the space lets go of its older heads, and nothing can be read from one
+// again. Each is said in the log.
 //
 // Thread-safe. Its own work runs on a strand of `io`.
 namespace louhi::store {
@@ -44,7 +46,7 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
  public:
   struct Options {
     Deadline call{30'000};
-    // How long a failed load, change read or caught-up answer waits to be asked again.
+    // How long a failed load or caught-up answer waits to be asked again.
     std::chrono::milliseconds backoff{5'000};
     // Calls `fn` after `delay`, on any thread. Waits on nothing.
     std::function<void(std::chrono::milliseconds, std::function<void()>)> after;
@@ -83,6 +85,8 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
   void load();
   void catch_up();
   void sync();
+  // The newest head known here: the last notice's, or the current view's.
+  Head newest() const;
   // What the head now applied settles: the writes it holds, and wholeness.
   void release();
   // Prompts the watchers under any of `keys`; every watcher when `all`.
@@ -102,10 +106,14 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
 
   // On the strand.
   Head _applied;
+  // The head the last notice named.
+  Head _told;
   // The head this node was caught up at, until the mirror holds it.
   std::optional<Head> _covered;
+  // A change read is out, or the load that answers a failed one.
   bool _syncing = false;
   bool _again = false;
+  bool _started = false;
   bool _stopped = false;
   std::optional<uint64_t> _watch;
   std::vector<Waiter> _waiters;

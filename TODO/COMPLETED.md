@@ -4,6 +4,32 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The mirror follows Dagda's head (2026-12-11)
+
+Two faults in `DagdaStore`, on `develop` only (0.3.0 has no Dagda store), found by two nodes on
+node-c writing at once, on Dagda 0.8.2. The gate, on node-c: release with g++
+and with clang, 477 passed and 1 skipped each, the skipped quota test passing by itself on its
+xfs; tidy and check clean.
+
+- **Writes stopped for good.** Dagda's upkeep cuts a node's history to its current head past 256
+  records or 64 MiB; a mirror a step behind read for ever from a head no longer held. A failed
+  change read now loads the records anew, at once; only a failed load waits for the backoff.
+- **A peer's last write before both went idle was missed until the next.** Dagda posts the notice
+  before the view `current()` answers from has moved. The mirror now follows the head the notice
+  names, and loads at it: a load at the old view, its head cut, went round without end.
+- Red first: three tests for the first fault, two for the second, one of which failed for its own
+  reason only once the first half of the mend was in. A sixth, that each write waiting on a load
+  is answered once, passed when first run.
+- The run with 3,000 records, with the first mend and not the second: 5,540 writes acknowledged,
+  all on both nodes at the end, through single and double kills; its two failures were the second
+  fault. Both writing, 20 to 30 writes a second in all, each node loaded anew 14 times over 2,600
+  writes of its own and as many of its peer's. One load lost its head to a cut. A write took
+  0.18 s at the median with few records, 0.34 to 0.56 s with 3,000 and more, 7.0 s at worst. How
+  long a load takes was not measured. **The second mend has not been run on two nodes**; the run
+  on Dagda 0.8.5 does that.
+- In an earlier, smaller run node B had no write acknowledged in the second before it was killed.
+  Writes of several seconds were seen later, which may be why; not proved.
+
 ## The API on Dannan's http::Server (2026-12-11)
 
 The gate, on node-a, on Dannan 0.14.1: release with g++ and with clang, **469 passed, 2

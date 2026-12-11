@@ -7,6 +7,7 @@
 
 #include "louhi/store/dagda_store.h"
 
+#include <algorithm>
 #include <boost/asio/dispatch.hpp>
 #include <boost/asio/post.hpp>
 #include <utility>
@@ -23,10 +24,13 @@ void DagdaStore::start() {
   auto self = shared_from_this();
   asio::dispatch(_strand, [self] {
     // Watch first, so no move between the load and the first notice is missed:
-    // a notice only prompts a catch-up from the head last applied.
+    // a notice names the head to catch up to from the one last applied.
     std::weak_ptr<DagdaStore> weak = self;
-    self->_watch = self->_space.watch(self->_strand, [weak](Head, Head) {
-      if (auto again = weak.lock()) again->sync();
+    self->_watch = self->_space.watch(self->_strand, [weak](Head, Head after) {
+      auto again = weak.lock();
+      if (!again) return;
+      again->_told = after;
+      again->sync();
     });
     self->load();
   });
@@ -44,7 +48,10 @@ void DagdaStore::stop() {
 void DagdaStore::load() {
   if (_stopped) return;
   auto self = shared_from_this();
-  _space.load(_options.call, _strand, [self](Result<std::pair<Head, std::vector<Entry>>> got) {
+  // At the head a notice named, not at a view still behind it: the view's own
+  // head may be gone, and then nothing could be followed from it.
+  const Head head = newest();
+  _space.load(head == Head{} ? std::nullopt : std::optional<Head>(head), _options.call, _strand, [self](Result<std::pair<Head, std::vector<Entry>>> got) {
     if (self->_stopped) return;
     if (!got.ok()) {
       self->_logger.warn("loading the records failed (" + got.error().message + "); trying again");
@@ -60,11 +67,13 @@ void DagdaStore::load() {
       for (auto& entry : got.value().second) self->_entries.emplace(std::move(entry.key), std::move(entry.value));
       self->_loaded = true;
     }
+    const bool first = !std::exchange(self->_started, true);
+    self->_syncing = false;
     self->_applied = got.value().first;
     self->_logger.info("records loaded: " + std::to_string(got.value().second.size()));
     self->prompt({}, true);
     self->sync();
-    self->catch_up();
+    if (first) self->catch_up();
   });
 }
 
@@ -87,6 +96,12 @@ void DagdaStore::catch_up() {
   });
 }
 
+Head DagdaStore::newest() const {
+  // A notice can come before the current view holds the head it names, and
+  // nothing tells of the view when it follows.
+  return std::max(_space.current(), _told);
+}
+
 void DagdaStore::sync() {
   {
     dannan::contract::Lock lock(_mutex);
@@ -97,22 +112,21 @@ void DagdaStore::sync() {
     _again = true;
     return;
   }
-  const Head target = _space.current();
+  const Head target = newest();
   if (target == _applied) return release();
   _syncing = true;
   _again = false;
   auto self = shared_from_this();
   _space.changes(_applied, target, _options.call, _strand, [self, target](Result<std::vector<Change>> got) {
-    self->_syncing = false;
     if (self->_stopped) return;
     if (!got.ok()) {
-      self->_logger.warn("catching the records up failed (" + got.error().message + "); trying again");
-      std::weak_ptr<DagdaStore> weak = self;
-      self->_options.after(self->_options.backoff, [weak] {
-        if (auto again = weak.lock()) asio::dispatch(again->_strand, [again] { again->sync(); });
-      });
-      return;
+      // The space may no longer hold the head last applied (Dagda's upkeep cuts
+      // its history to the current one), and then no read from it ever succeeds.
+      // A load needs no older head. Still syncing until it is done, so a notice starts nothing.
+      self->_logger.warn("reading what changed in the records failed (" + got.error().message + "); loading them anew");
+      return self->load();
     }
+    self->_syncing = false;
     std::vector<std::string> keys;
     {
       dannan::contract::Lock lock(self->_mutex);

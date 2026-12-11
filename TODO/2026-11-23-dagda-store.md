@@ -55,6 +55,13 @@ copy of the space's registers in memory:
   are prompted;
 - `put` and `erase` commit through `registers().commit`, and the commit's new head is applied the
   same way, so a write is visible here once its completion runs.
+- Dagda's upkeep cuts a node's history to its current head (past 256 records or 64 MiB), so the
+  head last applied may be gone when the next change is read. Any change read that fails is
+  answered by loading the records anew, at once; only a failed load waits for the backoff
+  (2026-12-11).
+- The head followed to, and loaded at, is the newer of the last notice's `after` and the current
+  view's. A peer's acceptance posts the notice before the view moves, and nothing tells of the
+  view when it follows, so `current()` alone misses a peer's last write (2026-12-11).
 
 ## Whole, and discipline 3
 

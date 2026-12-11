@@ -57,12 +57,15 @@ class RegisterSpace {
  public:
   virtual ~RegisterSpace() = default;
 
-  // The head this node holds now. Waits on nothing.
+  // The head of the current view. It can be behind the last move watch() told
+  // of, and nothing tells when it follows. Waits on nothing.
   virtual Head current() const = 0;
-  // Every live register, in key order, at the space's current view; the head
-  // they were all read at with them.
-  virtual void load(Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) = 0;
-  // The keys whose registers differ between two heads this node holds.
+  // Every live register, in key order, at the head `at`, which this node holds,
+  // or at the space's current view when none is given; the head they were all
+  // read at with them.
+  virtual void load(std::optional<Head> at, Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) = 0;
+  // The keys whose registers differ between two heads this node holds. Fails for
+  // a head it no longer holds, then and ever after.
   virtual void changes(Head before, Head after, Deadline deadline, Executor executor, Completion<std::vector<Change>> done) = 0;
   // The ops in one commit, all or nothing.
   virtual void commit(std::vector<Op> ops, Deadline deadline, Executor executor, Completion<Done> done) = 0;

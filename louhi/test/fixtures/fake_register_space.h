@@ -10,6 +10,7 @@
 #include <boost/asio/post.hpp>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,8 +20,10 @@
 // A register space in memory (store/register_space.h): every head kept as a
 // snapshot by its generation, so the changes between any two are a diff of
 // two snapshots; a peer's write is a commit no caller waits on. A test fails
-// the next load, change read or caught-up answer as it likes, and has a peer's
-// commit arrive with that answer. Thread-safe.
+// the next load, change read or caught-up answer as it likes, has a peer's
+// commit arrive with that answer, has the space let go of its older heads, as
+// Dagda's upkeep does when it cuts its history, and has a peer's commit told of
+// before the current view holds it. Thread-safe.
 namespace louhi::test {
 
 class FakeRegisterSpace final : public store::RegisterSpace {
@@ -30,30 +33,41 @@ class FakeRegisterSpace final : public store::RegisterSpace {
   int fail_loads = 0;
   int fail_changes = 0;
   int fail_caught_up = 0;
+  // Loads that fail once a change read has failed.
+  int fail_loads_after_changes = 0;
   // Folded in by the next caught-up answer, as Dagda moves the view to the head
   // it names.
   std::vector<store::Op> arrives_with_caught_up;
 
   store::Head current() const override {
     std::lock_guard<std::mutex> lock(_mutex);
-    return head_of(_snapshots.size() - 1);
+    return head_of(_view);
   }
-  void load(store::Deadline, store::Executor executor, store::Completion<std::pair<store::Head, std::vector<store::Entry>>> done) override {
+  void load(std::optional<store::Head> at, store::Deadline, store::Executor executor,
+            store::Completion<std::pair<store::Head, std::vector<store::Entry>>> done) override {
     std::lock_guard<std::mutex> lock(_mutex);
     ++loads;
     if (fail_loads > 0) {
       --fail_loads;
       return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "no answer"});
     }
+    if (at && at->generation < _held_from)
+      return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "this node does not hold the head"});
+    const size_t generation = at ? at->generation : _view;
     std::vector<store::Entry> entries;
-    for (const auto& [key, value] : _snapshots.back()) entries.push_back({key, value});
-    post(executor, std::move(done), std::make_pair(head_of(_snapshots.size() - 1), std::move(entries)));
+    for (const auto& [key, value] : _snapshots.at(generation)) entries.push_back({key, value});
+    post(executor, std::move(done), std::make_pair(head_of(generation), std::move(entries)));
   }
   void changes(store::Head before, store::Head after, store::Deadline, store::Executor executor, store::Completion<std::vector<store::Change>> done) override {
     std::lock_guard<std::mutex> lock(_mutex);
     if (fail_changes > 0) {
       --fail_changes;
+      fail_loads += std::exchange(fail_loads_after_changes, 0);
       return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "no answer"});
+    }
+    if (before.generation < _held_from || after.generation < _held_from) {
+      fail_loads += std::exchange(fail_loads_after_changes, 0);
+      return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "this node does not hold the head"});
     }
     const auto& a = _snapshots.at(before.generation);
     const auto& b = _snapshots.at(after.generation);
@@ -109,6 +123,31 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
   }
 
+  // The same, but the current view stays where it was, with no notice when it
+  // moves: Dagda tells of the head a peer's acceptance made, and its view moves
+  // only when something reads the space (heads::Space::accept, current). With
+  // `cut`, the space's history is cut to the head it makes.
+  void peer_ahead_of_the_view(std::vector<store::Op> ops, bool cut = false) {
+    std::vector<Moved> told;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      const size_t view = _view;
+      if (cut) _held_from = _snapshots.size();
+      told = apply(ops);
+      _view = view;
+    }
+    for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
+  }
+
+  // As peer(), and the space's history is cut to the head it makes.
+  void merged(std::vector<store::Op> ops) {
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      _held_from = _snapshots.size();
+    }
+    peer(std::move(ops));
+  }
+
   int loads = 0;
 
  private:
@@ -132,6 +171,7 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     }
     const store::Head before = head_of(_snapshots.size() - 1);
     _snapshots.push_back(std::move(next));
+    _view = _snapshots.size() - 1;
     const store::Head after = head_of(_snapshots.size() - 1);
     std::vector<Moved> told;
     for (const auto& [id, watcher] : _watchers) told.push_back({watcher, {before, after}});
@@ -145,6 +185,10 @@ class FakeRegisterSpace final : public store::RegisterSpace {
 
   mutable std::mutex _mutex;
   std::vector<std::map<std::string, store::Bytes>> _snapshots;
+  // The generation current() answers, and a load with no head given.
+  size_t _view = 0;
+  // The oldest generation still held.
+  size_t _held_from = 0;
   std::map<uint64_t, Watcher> _watchers;
   uint64_t _next = 1;
 };

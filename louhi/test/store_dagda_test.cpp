@@ -15,7 +15,10 @@
 //   (discipline 3; a node alone is at once), and for the mirror to hold the
 //   head that answer covered; each failed step is tried again after the
 //   backoff, the store never whole meanwhile;
-// - a move between the load and the first notice is not missed.
+// - a head the space no longer holds is never read from again: the records are
+//   loaded anew, at once, and the writes waiting on them complete;
+// - a move between the load and the first notice is not missed, nor the last
+//   of a peer's when the space's current view is still behind the notice.
 // Stepped timers and a polled io context: no sleep.
 
 #include <gtest/gtest.h>
@@ -52,8 +55,9 @@ struct DagdaStoreTest : ::testing::Test {
   }
   void settle() {
     io.restart();
-    while (io.poll() > 0) {
-    }
+    // Bounded, so work that begets itself without end fails and does not hang.
+    int ran = 0;
+    while (io.poll_one() > 0) ASSERT_LT(++ran, 10'000) << "never settles";
   }
   void start() {
     make();
@@ -143,6 +147,7 @@ TEST_F(DagdaStoreTest, NotWholeUntilTheMirrorHoldsWhatTheCaughtUpAnswerCovered) 
   // whole here would have the agent take that record's task for a stranger.
   space.arrives_with_caught_up = {{"task/web/a", bytes_of("a peer's")}};
   space.fail_changes = 1;
+  space.fail_loads_after_changes = 1;
   start();
   EXPECT_FALSE(store->get("task/web/a"));
   EXPECT_FALSE(store->ready()) << "caught up in the space, but not in the mirror";
@@ -162,11 +167,101 @@ TEST_F(DagdaStoreTest, AFailedLoadOrCatchUpIsTriedAgainAfterTheBackoff) {
   EXPECT_EQ(space.loads, 2);
 
   space.fail_changes = 1;
+  space.fail_loads_after_changes = 1;
   space.peer({{"task/web/b", bytes_of("two")}});
   settle();
   EXPECT_FALSE(store->get("task/web/b"));
   advance(milliseconds(1000));
   EXPECT_EQ(store->get("task/web/b"), bytes_of("two"));
+}
+
+// Found on two nodes writing at once (2026-12-11): Dagda cut its history to the
+// current head while the mirror stood at the one before. Reading what changed
+// since that head was tried for ever, and every later write timed out.
+TEST_F(DagdaStoreTest, AHeadTheSpaceNoLongerHoldsIsLoadedAnewAndFollowedFromThere) {
+  space.peer({{"task/web/a", bytes_of("one")}, {"task/web/b", bytes_of("two")}});
+  start();
+  ASSERT_TRUE(store->ready());
+  int prompted = 0;
+  store->watch("task/", io.get_executor(), [&] { ++prompted; });
+  space.merged({{"task/web/a", std::nullopt}, {"task/web/c", bytes_of("three")}});
+  settle();
+  const std::vector<std::pair<std::string, store::Bytes>> merged{{"task/web/b", bytes_of("two")}, {"task/web/c", bytes_of("three")}};
+  EXPECT_EQ(store->list("task/"), merged) << "at once, with no backoff; what was removed meanwhile is gone";
+  EXPECT_EQ(prompted, 1);
+  EXPECT_TRUE(store->ready()) << "once whole it stays so";
+  EXPECT_EQ(space.loads, 2);
+
+  space.peer({{"task/web/d", bytes_of("four")}});
+  settle();
+  EXPECT_EQ(store->get("task/web/d"), bytes_of("four"));
+  EXPECT_EQ(space.loads, 2) << "followed by its changes again";
+}
+
+TEST_F(DagdaStoreTest, AWriteCompletesThoughTheHeadTheMirrorStoodAtIsGone) {
+  start();
+  space.merged({{"task/web/a", bytes_of("a peer's")}});
+  EXPECT_TRUE(put("task/web/b", "ours"));
+  EXPECT_EQ(store->get("task/web/a"), bytes_of("a peer's"));
+  EXPECT_EQ(store->get("task/web/b"), bytes_of("ours"));
+}
+
+TEST_F(DagdaStoreTest, EachWriteWaitingWhileTheRecordsAreLoadedAnewIsAnsweredOnce) {
+  start();
+  space.merged({{"task/web/peer", bytes_of("a peer's")}});
+  // The first load that answers it fails, so all three wait over the backoff.
+  space.fail_loads_after_changes = 1;
+  std::vector<int> answered(3);
+  for (size_t i = 0; i < answered.size(); ++i)
+    store->put("task/web/" + std::to_string(i), bytes_of("ours"), store::Deadline(5000), io.get_executor(), [&, i](runtime::Result<store::Done> r) {
+      EXPECT_TRUE(r.ok());
+      EXPECT_EQ(store->get("task/web/" + std::to_string(i)), bytes_of("ours")) << "read back when the completion runs";
+      ++answered[i];
+    });
+  settle();
+  EXPECT_EQ(answered, std::vector<int>(3, 0)) << "not yet read back here";
+  advance(milliseconds(1000));
+  EXPECT_EQ(answered, std::vector<int>(3, 1));
+  advance(milliseconds(5000));
+  EXPECT_EQ(answered, std::vector<int>(3, 1)) << "and never again";
+  EXPECT_EQ(store->list("task/").size(), 4u);
+}
+
+// Found on two nodes (2026-12-11): a peer's last write before both went idle was
+// missing here until the next one, the notice having come before the view moved.
+TEST_F(DagdaStoreTest, APeersWriteToldOfBeforeTheViewHoldsItIsAppliedWithNoLaterMove) {
+  start();
+  space.peer_ahead_of_the_view({{"task/web/a", bytes_of("the last")}});
+  settle();
+  EXPECT_EQ(store->get("task/web/a"), bytes_of("the last"));
+}
+
+// The same with the history cut: the view is still at a head no longer held, so
+// records loaded at the view could never be followed from there.
+TEST_F(DagdaStoreTest, ALoadIsAtTheHeadToldOfWhenTheViewIsBehindItAndItsHeadGone) {
+  start();
+  space.peer_ahead_of_the_view({{"task/web/a", bytes_of("the last")}}, true);
+  settle();
+  EXPECT_EQ(store->get("task/web/a"), bytes_of("the last"));
+  EXPECT_EQ(space.loads, 2);
+}
+
+TEST_F(DagdaStoreTest, MovesWhileTheRecordsCannotBeReadDoNotAddRetries) {
+  start();
+  space.fail_changes = 1;
+  space.fail_loads_after_changes = 2;
+  for (int i = 0; i < 5; ++i) {
+    space.peer({{"task/web/" + std::to_string(i), bytes_of("one")}});
+    settle();
+  }
+  EXPECT_EQ(space.loads, 2) << "the first, and the one that failed";
+  advance(milliseconds(1000));
+  EXPECT_EQ(space.loads, 3) << "one retry for the five moves";
+  advance(milliseconds(1000));
+  EXPECT_EQ(space.loads, 4);
+  EXPECT_EQ(store->list("task/").size(), 5u);
+  advance(milliseconds(5000));
+  EXPECT_EQ(space.loads, 4) << "nothing left to retry";
 }
 
 TEST_F(DagdaStoreTest, AfterStopNothingMoreIsApplied) {

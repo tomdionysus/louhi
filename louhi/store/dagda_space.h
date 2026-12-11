@@ -39,7 +39,7 @@ class DagdaSpace final : public RegisterSpace {
   static std::unique_ptr<DagdaSpace> open(dagda::Context& context, Deadline deadline);
 
   Head current() const override;
-  void load(Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) override;
+  void load(std::optional<Head> at, Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) override;
   void changes(Head before, Head after, Deadline deadline, Executor executor, Completion<std::vector<Change>> done) override;
   void commit(std::vector<Op> ops, Deadline deadline, Executor executor, Completion<Done> done) override;
   void caught_up(Deadline deadline, Executor executor, Completion<Head> done) override;

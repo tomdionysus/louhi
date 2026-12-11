@@ -14,8 +14,10 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
    Dannan 0.14.2, the least accepted since).
    `louhi-ctl` does not move (item 2).
 
-Everything before it is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer
-but the signing of Louhi's staged debs.
+**Just landed:** the mirror follows Dagda's head (`COMPLETED.md`). Left of it: its hosted run,
+and the two-node run on Dagda 0.8.5, the first to run its second mend on two nodes.
+
+Everything is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer.
 
 **`louhi-node`'s rules on `run_node_program`** (the design is in `tools/louhi_node.cpp`):
 - Dagda's node is made in `prepare` with `OpenLater` and opened in `host`, never in
@@ -66,9 +68,8 @@ read whole against the code again, `checked_against` is set to that release,
 `project.version` is added (the format's 0.8.0; not pushed for that alone), and Dannan
 and Dagda are linked once they have files. It has no `distribution` section, because no
 Louhi package is published: add one in the commit that follows the first. That is the
-next release and not 0.3.0, which still accepts RSA (the coordinating session's advice);
-its debs are staged for the maintainer to sign, with their sha256s sent to the
-coordinating session.
+next release: 0.3.0 is not published, since it accepts RSA certificates and RS256
+tokens (2026-12-10), and none of its debs wait to be signed.
 
 **GitHub CI.** The maintainer, 2026-12-10: "There absolutely should be Github CI. But it
 should work properly" (relayed; the order is
@@ -101,8 +102,12 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    after both write; after a node is killed while it writes and its peer wrote on alone;
    after a clean stop; after both are killed; and when both wrote the same records apart.
    Tried against `fake_node.py`: a sound one passes, one that forgets three acknowledged
-   writes at a restart fails every check after it. Not yet tried against `louhi-node`.
+   writes at a restart fails every check after it. Its first try against `louhi-node` found the fault
+   above (Resume here); the logs are in `build/pair/trial-0.8.2/`.
    It ends processes, not machines, so it says nothing of a power cut.
+   **Found while reading the store, not fixed:** a write that is committed and waits for the
+   mirror (`DagdaStore::_waiters`) has no deadline of its own, so a mirror that cannot load
+   never answers it; the rule is that no call waits without one. Its own small step, test first.
    **Separately, before the next tag,** custody is made by the steps in
    `docs/packaging.md` exactly as written, from the built package on a clean machine;
    they were written from Dannan's tool and have not been run.
@@ -387,6 +392,14 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     0.8.2, then Dannan 0.15.0 and Dagda's post-quantum releases as each
     lands, each when the coordinating session says (2026-12-07).
 - Deferred: workload identity; what persistent volumes are made of.
+- **A change read that fails is answered by loading the records anew, at once; only a
+  failed load waits for the backoff** (2026-12-11). Dagda's upkeep cuts its history to
+  the current head, and says which failure it was only in words, which Louhi does not parse. A load
+  needs no older head, so it is right after either.
+- 2026-12-11 (this session's): **the mirror follows, and loads at, the newer of the last notice's
+  head and `current()`'s.** Dagda posts the notice before its view moves and tells nothing when
+  it does, so `current()` alone misses a peer's last write; and a load at a view whose head is
+  gone could never be followed from.
 - **The hosted workflow is tried in a container on a build machine before it is
   pushed** (the maintainer, 2026-12-11, for this trial and later ones): the stock
   `debian:trixie` image, no extra privileges, claimed cores, a board note, the

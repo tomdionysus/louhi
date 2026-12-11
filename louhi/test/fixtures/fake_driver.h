@@ -8,6 +8,7 @@
 #pragma once
 
 #include <boost/asio/post.hpp>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -44,6 +45,25 @@ class FakeDriver final : public runtime::Driver {
   void fail_next(const std::string& operation, runtime::Error error) {
     std::lock_guard<std::mutex> lock(_mutex);
     _failures[operation] = std::move(error);
+  }
+  // Every resolve() from now on is answered only by release_resolves().
+  void hold_resolves() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _holding = true;
+  }
+  // Answers what was held, and holds no more.
+  void release_resolves() {
+    std::vector<std::function<void()>> held;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      _holding = false;
+      held.swap(_held);
+    }
+    for (const auto& answer : held) answer();
+  }
+  size_t held_resolves() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _held.size();
   }
   // An image that cannot be pulled.
   void refuse_image(const std::string& image) {
@@ -153,7 +173,15 @@ class FakeDriver final : public runtime::Driver {
         }
       }
     }
-    complete(executor, std::move(done), failed ? runtime::Result<std::string>(*failed) : runtime::Result<std::string>(digest));
+    auto result = failed ? runtime::Result<std::string>(*failed) : runtime::Result<std::string>(digest);
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      if (_holding) {
+        _held.push_back([executor, done = std::move(done), result = std::move(result)] { complete(executor, done, result); });
+        return;
+      }
+    }
+    complete(executor, std::move(done), std::move(result));
   }
   void pull(const std::string& image, runtime::Deadline, runtime::Executor executor, runtime::Completion<runtime::ImageInfo> done) override {
     auto failed = take("pull", image);
@@ -336,6 +364,8 @@ class FakeDriver final : public runtime::Driver {
   std::set<std::string> _refused_images;
   std::map<uint64_t, Watcher> _watchers;
   std::vector<std::string> _calls;
+  bool _holding = false;
+  std::vector<std::function<void()>> _held;
   uint64_t _next_id = 0;
   uint64_t _next_watch = 0;
   uint64_t _clock = 1'790'000'000'000;

@@ -7,10 +7,13 @@
 
 // The API over HTTP (api/http.h): no request is answered without a Bearer
 // token the authenticator accepts; a signed-in request is the Api's to
-// answer, as JSON, and the connection closes after it; a body over the limit
-// is refused whole; a request not read whole within the deadline is closed
-// unanswered. The query is %XX-decoded strictly and names each parameter
-// once. Every answer's status line carries its reason phrase. Over HTTPS the
+// answer, as JSON, and the connection then takes the next one unless the
+// caller asked for it to close; a body over the limit is refused whole; a head
+// or a body not read whole within the deadline is answered 408. What Dannan's
+// server answers itself is Louhi's JSON error too. A request the Api is long
+// in answering is not cut off; a stop lets the request in hand finish, within
+// a bound. The query is %XX-decoded strictly and names each parameter once.
+// Every answer's status line carries its reason phrase. Over HTTPS the
 // same, the client checking the server's chain and name, and the key exchange
 // is the post-quantum hybrid with every caller that has it, an elliptic curve
 // with one that has not, and nothing else; a client given an
@@ -84,13 +87,36 @@ struct HttpTest : ::testing::Test {
   api::Api api{store, wall, test::node_id(1), images, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "test")};
   std::unique_ptr<api::HttpServer> server;
 
-  void start(std::chrono::milliseconds read_timeout = std::chrono::milliseconds(30000)) {
+  static api::HttpConfig plain_config() {
     api::HttpConfig config;
     config.plain = api::HttpListen{"127.0.0.1", 0};
     config.maximum_body = 1024;
-    config.read_timeout = read_timeout;
-    server = std::make_unique<api::HttpServer>(io, api, authenticator, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+    return config;
+  }
+
+  void start(const api::HttpConfig& config = plain_config()) { start(config, steady); }
+  void start(const api::HttpConfig& config, const dannan::contract::TimeSource& time) {
+    server = std::make_unique<api::HttpServer>(io, api, authenticator, time, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
     server->start();
+  }
+  void start(std::chrono::milliseconds read_timeout) {
+    auto config = plain_config();
+    config.read_timeout = read_timeout;
+    start(config);
+  }
+
+  // A project, and a request to register a definition in it whose image the
+  // driver holds, so the request stays in hand until it is released.
+  std::string held_request() {
+    EXPECT_EQ(status_of(exchange(with_body("PUT", "/v1/projects/web", "admin", "{}"))), 200u);
+    images.digests = {{"alpine", "sha256:" + std::string(64, 'b')}};
+    images.hold_resolves();
+    return with_body("POST", "/v1/projects/web/task-definitions", "admin",
+                     R"({"family":"f","cpu_millis":1,"memory_mib":4,"containers":[{"name":"a","image":"alpine"}]})");
+  }
+  bool in_hand() {
+    for (int i = 0; i < 2000 && images.held_resolves() == 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    return images.held_resolves() > 0;
   }
 
   ~HttpTest() override {
@@ -114,7 +140,7 @@ struct HttpTest : ::testing::Test {
   }
 
   static std::string get(const std::string& path, const std::string& token) {
-    return "GET " + path + " HTTP/1.1\r\nHost: louhi\r\n" + (token.empty() ? "" : "Authorization: Bearer " + token + "\r\n") + "\r\n";
+    return "GET " + path + " HTTP/1.1\r\nHost: louhi\r\nConnection: close\r\n" + (token.empty() ? "" : "Authorization: Bearer " + token + "\r\n") + "\r\n";
   }
 
   static unsigned status_of(const std::string& reply) { return reply.size() > 12 ? static_cast<unsigned>(std::stoi(reply.substr(9, 3))) : 0; }
@@ -124,8 +150,8 @@ struct HttpTest : ::testing::Test {
   static std::string status_line(const std::string& reply) { return reply.substr(0, reply.find("\r\n")); }
 
   static std::string with_body(const std::string& method, const std::string& path, const std::string& token, const std::string& body) {
-    return method + " " + path + " HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer " + token + "\r\nContent-Length: " + std::to_string(body.size()) +
-           "\r\n\r\n" + body;
+    return method + " " + path + " HTTP/1.1\r\nHost: louhi\r\nConnection: close\r\nAuthorization: Bearer " + token +
+           "\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
   }
 
   // Bytes put in the store as they are.
@@ -272,11 +298,9 @@ TEST_F(HttpTest, TheOpenApiDocumentNeedsAToken) {
   EXPECT_EQ(body_of(reply).at("openapi"), "3.1.0");
 }
 
-TEST_F(HttpTest, ASignedInRequestIsTheApisToAnswerAndTheConnectionThenCloses) {
+TEST_F(HttpTest, ASignedInRequestIsTheApisToAnswerAndTheConnectionClosesWhenAsked) {
   start();
-  const std::string body = R"({"description":"The public site"})";
-  auto reply = exchange("PUT /v1/projects/web HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer admin\r\nContent-Type: application/json\r\nContent-Length: " +
-                        std::to_string(body.size()) + "\r\n\r\n" + body);
+  auto reply = exchange(with_body("PUT", "/v1/projects/web", "admin", R"({"description":"The public site"})"));
   EXPECT_EQ(status_of(reply), 200u) << reply;
   EXPECT_NE(reply.find("Connection: close"), std::string::npos);
   EXPECT_NE(reply.find("Content-Type: application/json"), std::string::npos);
@@ -290,9 +314,50 @@ TEST_F(HttpTest, ASignedInRequestIsTheApisToAnswerAndTheConnectionThenCloses) {
 TEST_F(HttpTest, ABodyOverTheLimitIsRefusedWhole) {
   start();
   const std::string body(2048, ' ');
-  const auto reply = exchange("PUT /v1/projects/web HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer admin\r\nContent-Length: " + std::to_string(body.size()) +
-                              "\r\n\r\n" + body);
+  const auto reply = exchange(with_body("PUT", "/v1/projects/web", "admin", body));
   EXPECT_EQ(status_of(reply), 413u) << reply;
+  EXPECT_EQ(body_of(reply).at("error"), "too_large");
+}
+
+TEST_F(HttpTest, AConnectionTakesTheNextRequest) {
+  start();
+  const std::string body = R"({"description":"The public site"})";
+  const auto reply = exchange("PUT /v1/projects/web HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer admin\r\nContent-Length: " + std::to_string(body.size()) +
+                              "\r\n\r\n" + body + get("/v1/projects/web", "admin"));
+  EXPECT_EQ(status_of(reply), 200u) << reply;
+  const auto second = reply.find("HTTP/1.1 ", 1);
+  ASSERT_NE(second, std::string::npos) << "the second request was not answered: " << reply;
+  EXPECT_EQ(status_of(reply.substr(second)), 200u) << reply;
+  EXPECT_EQ(body_of(reply.substr(second)).at("description"), "The public site");
+}
+
+// The token is checked for each request, not for the connection.
+TEST_F(HttpTest, ALaterRequestOnAConnectionNeedsItsOwnToken) {
+  start();
+  const auto reply = exchange("GET /v1/projects HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer admin\r\n\r\n" + get("/v1/projects", ""));
+  EXPECT_EQ(status_of(reply), 200u) << reply;
+  const auto second = reply.find("HTTP/1.1 ", 1);
+  ASSERT_NE(second, std::string::npos) << reply;
+  EXPECT_EQ(status_of(reply.substr(second)), 401u) << reply;
+}
+
+TEST_F(HttpTest, ARequestThatIsNotHttpIsToldSoAsJson) {
+  start();
+  const auto reply = exchange("nonsense\r\n\r\n");
+  EXPECT_EQ(status_of(reply), 400u) << reply;
+  EXPECT_EQ(body_of(reply).at("error"), "invalid");
+}
+
+// No method is answered without a token, one the API has no route for included.
+TEST_F(HttpTest, AMethodTheApiDoesNotTakeNeedsATokenToo) {
+  start();
+  EXPECT_EQ(status_of(exchange(with_body("PATCH", "/v1/projects", "forged", ""))), 401u);
+  EXPECT_EQ(status_of(exchange(with_body("PATCH", "/v1/projects", "admin", ""))), 405u);
+}
+
+TEST_F(HttpTest, HealthIsNotAnsweredWithoutAToken) {
+  start();
+  EXPECT_EQ(status_of(exchange(get("/health", ""))), 401u);
 }
 
 TEST_F(HttpTest, AMalformedQueryIsInvalid) {
@@ -300,9 +365,57 @@ TEST_F(HttpTest, AMalformedQueryIsInvalid) {
   EXPECT_EQ(status_of(exchange(get("/v1/projects?next=%zz", "admin"))), 400u);
 }
 
-TEST_F(HttpTest, ARequestNotReadWholeWithinTheDeadlineIsClosedUnanswered) {
+TEST_F(HttpTest, AHeadNotReadWholeWithinTheDeadlineIsTimedOut) {
   start(std::chrono::milliseconds(100));
-  EXPECT_EQ(exchange("GET /v1/projects HTTP/1.1\r\nHost: lou"), "");
+  const auto reply = exchange("GET /v1/projects HTTP/1.1\r\nHost: lou");
+  EXPECT_EQ(status_of(reply), 408u) << reply;
+  EXPECT_EQ(body_of(reply).at("error"), "timed_out");
+}
+
+TEST_F(HttpTest, ABodyNotReadWholeWithinTheDeadlineIsTimedOutAndDoesNothing) {
+  start(std::chrono::milliseconds(100));
+  const auto reply = exchange("PUT /v1/projects/web HTTP/1.1\r\nHost: louhi\r\nAuthorization: Bearer admin\r\nContent-Length: 2\r\n\r\n{");
+  EXPECT_EQ(status_of(reply), 408u) << reply;
+  EXPECT_EQ(body_of(reply).at("error"), "timed_out");
+  EXPECT_EQ(status_of(exchange(get("/v1/projects/web", "admin"))), 404u);
+}
+
+// A definition of max_containers images may take the resolve deadline for each.
+TEST_F(HttpTest, ARequestTheApiIsLongInAnsweringIsNotCutOff) {
+  dannan::test::SteppedTime time;
+  start(plain_config(), time);
+  const auto request = held_request();
+  auto reply = std::async(std::launch::async, [&] { return exchange(request); });
+  const bool held = in_hand();
+  time.advance(api::Api::resolve_deadline * model::max_containers);
+  EXPECT_EQ(reply.wait_for(std::chrono::milliseconds(200)), std::future_status::timeout) << "cut off while the Api worked";
+  images.release_resolves();
+  EXPECT_TRUE(held);
+  EXPECT_EQ(status_of(reply.get()), 200u);
+}
+
+TEST_F(HttpTest, AStopLetsTheRequestInHandFinish) {
+  start();
+  const auto request = held_request();
+  auto reply = std::async(std::launch::async, [&] { return exchange(request); });
+  EXPECT_TRUE(in_hand());
+  auto stopped = std::async(std::launch::async, [&] { server->stop(); });
+  EXPECT_EQ(stopped.wait_for(std::chrono::milliseconds(200)), std::future_status::timeout) << "it did not wait for the request";
+  images.release_resolves();
+  EXPECT_EQ(status_of(reply.get()), 200u);
+  EXPECT_EQ(stopped.wait_for(std::chrono::seconds(4)), std::future_status::ready) << "it waited on after the answer";
+}
+
+TEST_F(HttpTest, AStopClosesWhatDoesNotFinishWithinItsBound) {
+  auto config = plain_config();
+  config.stop_wait = std::chrono::milliseconds(100);
+  start(config);
+  const auto request = held_request();
+  auto reply = std::async(std::launch::async, [&] { return exchange(request); });
+  EXPECT_TRUE(in_hand());
+  server->stop();
+  EXPECT_EQ(reply.get(), "") << "closed unanswered";
+  images.release_resolves();
 }
 
 TEST(ApiEndpoint, AnEndpointIsASchemeAHostAndAPort) {
@@ -351,7 +464,7 @@ TEST_F(HttpTest, AClientThatCannotConnectSaysSo) {
 }
 
 TEST_F(HttpTest, ServingNeedsAListener) {
-  api::HttpServer none(io, api, authenticator, api::HttpConfig{}, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+  api::HttpServer none(io, api, authenticator, steady, api::HttpConfig{}, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
   EXPECT_THROW(none.start(), std::invalid_argument);
 }
 
@@ -383,8 +496,7 @@ TEST_F(HttpTest, TheClientSpeaksToTheServerOverHttps) {
   https.host = "127.0.0.1";
   https.certificates = pki.server();
   config.tls = https;
-  server = std::make_unique<api::HttpServer>(io, api, authenticator, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
-  server->start();
+  start(config);
   EXPECT_EQ(server->port(), 0u) << "no plain listener";
   ASSERT_NE(server->tls_port(), 0u);
   api::Client client(io, api::Endpoint{true, "127.0.0.1", server->tls_port()}, steady, pki.trust());
@@ -401,8 +513,7 @@ TEST_F(HttpTest, HttpsAgreesItsKeysByThePostQuantumHybridOrACurve) {
   https.host = "127.0.0.1";
   https.certificates = pki.server();
   config.tls = https;
-  server = std::make_unique<api::HttpServer>(io, api, authenticator, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
-  server->start();
+  start(config);
   const auto port = server->tls_port();
   EXPECT_EQ(agreed_group(port, "X25519MLKEM768"), "X25519MLKEM768");
   EXPECT_EQ(agreed_group(port, "X25519:X25519MLKEM768"), "X25519MLKEM768") << "the hybrid, though the caller would rather not";
@@ -418,7 +529,7 @@ TEST_F(HttpTest, CertificatesThatCannotBeLoadedAreRefusedAtStart) {
   https.host = "127.0.0.1";
   https.certificates = {dir.path() / "none.crt", dir.path() / "none.key", {}};
   config.tls = https;
-  api::HttpServer refused(io, api, authenticator, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+  api::HttpServer refused(io, api, authenticator, steady, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
   EXPECT_THROW(refused.start(), std::runtime_error);
 }
 

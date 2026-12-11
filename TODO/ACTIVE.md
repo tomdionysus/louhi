@@ -10,8 +10,9 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
    branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`,
-   readiness and health, `agree::Registers`. **Next, with Dannan 0.14.2**: `http::Server`,
-   Router and Client.
+   readiness and health, `agree::Registers`, the API on `http::Server` (which needs
+   Dannan 0.14.2, the least accepted since).
+   `louhi-ctl` does not move (item 2).
 
 Everything before it is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer
 but the signing of Louhi's staged debs.
@@ -38,7 +39,7 @@ but the signing of Louhi's staged debs.
 nowhere:
 - The records live in Dagda by default (`--store-memory` for tests and trials); key
   custody is required, and the Dagda node has no DATA backend.
-- The stack is linked from its apt `-dev` packages: Dannan 0.14.1, Dagda 0.8.2 or a later
+- The stack is linked from its apt `-dev` packages: Dannan 0.14.2, Dagda 0.8.2 or a later
   0.8, Lugh 0.8.0, Lir 0.2.1, Boost 1.92.0, each version a cache variable. Nothing is
   fetched but by `tools/ci.sh asan`, `tsan` and `fuzz`
   (`LOUHI_INSTRUMENTED_DEPENDENCIES`).
@@ -89,17 +90,35 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 ## Next, in order
 
-1. **Item 3 finished:** the Dagda store run on two louhi-nodes with
-   custody, their own cluster, on two Pis with the coordinating session.
-   Custody is made there by the steps in `docs/packaging.md`, which were
-   written from Dannan's tool and have not been run. **Before the next tag**
-   they are run exactly as written, from the built package on a clean machine;
-   this run counts only if it does that.
+1. **Item 3 finished:** the Dagda store run on two louhi-nodes with custody, their own
+   cluster, on two Pis, **on Dagda 0.8.5 and not before** (the coordinating session,
+   2026-12-11: a run on 0.8.2 would be repeated); it starts when that session says 0.8.5 is
+   staged, and Louhi claims its own cores. Written and waiting, untracked:
+   `build/pair/pair.py` (the driver, on the Mac over ssh) and `side.py` (one node's side).
+   No container, no package installed, no change to a Pi: throwaway directories, a cluster
+   key of its own, a trial token issuer on loopback, Dagda unpacked beside the system's.
+   What must hold is that every acknowledged write is on both nodes and the two agree:
+   after both write; after a node is killed while it writes and its peer wrote on alone;
+   after a clean stop; after both are killed; and when both wrote the same records apart.
+   Tried against `fake_node.py`: a sound one passes, one that forgets three acknowledged
+   writes at a restart fails every check after it. Not yet tried against `louhi-node`.
+   It ends processes, not machines, so it says nothing of a power cut.
+   **Separately, before the next tag,** custody is made by the steps in
+   `docs/packaging.md` exactly as written, from the built package on a clean machine;
+   they were written from Dannan's tool and have not been run.
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
-   tests first): `http::Server`, Router and Client for `api/http.cpp` and `api/client.cpp`. **`http::Server` only from Dannan 0.14.2**
-   (tagged 2026-12-11; whether it is on apt is not checked): from 0.13.0 to 0.14.1 an
-   exchange that ends badly keeps its place until a restart, and in time every request
-   but `/health` gets 503.
+   tests first):
+   - `http::Server` for `api/http.cpp`: done (`COMPLETED.md`).
+     **Never released on a Dannan before 0.14.2** (on apt since 2026-12-11; the ABI is
+     0.14.1's): from 0.13.0 to 0.14.1 an exchange that ends badly keeps its place
+     until a restart, and in time every request but `/health` gets 503.
+   - **`api/client.cpp` stays on Dannan's `StreamConnector`.** `http::Client` looks names up
+     through `dns::Resolver`, which asks the DNS servers of `resolv.conf` and knows neither
+     the hosts file nor `localhost`, and which throws when no server is named, even for an
+     endpoint given as an address (read in 0.14.1's source, 2026-12-11). `louhi-ctl` would
+     lose endpoints that work today. `localhost` and literal addresses are on Dannan's list for
+     0.16.0, the hosts file only if a second project asks; whether the move is worth it is
+     decided here once 0.16.0 is on apt (the coordinating session, 2026-12-11).
 3. **P0, with Dannan 0.15.0 and Dagda's v20 (Dagda 0.10.0):** the
    `crypto::openssl::StandardSuite` built once in the root and passed to
    `Node` and `run_node_program`; custody v2 (`dannan-custody upgrade`);
@@ -127,6 +146,9 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    Dannan 0.15.0 only: in 0.14.x it can miss a register or let a forgotten
    promise be counted. It waits 11 s before it reads, so its deadline is
    longer than that (Dannan, `975ce49`, 2026-12-10). Louhi does not call it yet.
+   A value it hands over, or a notice or a repair does, may be a transaction's intent:
+   check `agree::is_intent()` before taking it as a value, and keep its version (Dannan,
+   2026-12-11). A transaction's own records are not handed over from 0.15.0.
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
@@ -154,6 +176,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` | 0.11.0 | planned, no date |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
+| Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.16.0 | on its list (the coordinating session, 2026-12-11) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | in progress |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
@@ -164,7 +187,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
 **Cryptography.** Louhi implements no algorithm; everything is Dannan's.
 - Domain id: `identity::sha256("louhi/domain/v1")`, `store/dagda_space.cpp:53`.
 - Storage key: `identity::hkdf_sha256_secret(cluster.master, "louhi/storage/v1")`, `store/dagda_space.cpp:62`.
-- API server TLS: `listen::Certificates`, operator's certificate, `api/http.cpp:256`; from Dannan 0.12.3 an RSA chain is refused at load.
+- API server TLS: `listen::Certificates`, operator's certificate, `HttpServer::start` in `api/http.cpp`; from Dannan 0.12.3 an RSA chain is refused at load.
 - API client TLS: Dannan's connector with `ClientTls`, `api/client.cpp:154`; RSA refused from 0.12.3.
 - Lir client TLS settings passed through, `events/lir.cpp:17`.
 - Token verification: `lugh_client` (Lugh 0.6.0 still calls Dannan's `verify_rs256`; gone from 0.7.0 and Dannan 0.13.0).
@@ -360,7 +383,7 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     "louhi/storage/2"; Louhi re-encrypts nothing itself (Dagda,
     2026-12-07, Dagda's v20 design, "A hosted system's own key").
   - Every project updates to the current Dannan and Dagda; development
-    unrelated to it pauses; Louhi's update is Dannan 0.14.1 and Dagda
+    unrelated to it pauses; Louhi's update is Dannan 0.14.2 and Dagda
     0.8.2, then Dannan 0.15.0 and Dagda's post-quantum releases as each
     lands, each when the coordinating session says (2026-12-07).
 - Deferred: workload identity; what persistent volumes are made of.
@@ -378,3 +401,5 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   2026-12-11, taken): a single node restored from a backup can lose acknowledged writes
   silently (`docs/architecture.md`, "Limits stated, not hidden"). It does not hold the
   squashes, since nothing is deployed. The repin to 0.8.6 comes before any deployment.
+  Confirmed the same day: Dagda's restore cases have all run, and the lost writes may be
+  the node's own or its peers'. 0.8.6 brings the guard.

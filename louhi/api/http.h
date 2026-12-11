@@ -17,18 +17,20 @@
 #include <string>
 #include <string_view>
 
+#include "dannan/contract/time_source.h"
 #include "dannan/listen/certificates.h"
 #include "dannan/status/log.h"
 #include "louhi/api/api.h"
 #include "louhi/api/auth.h"
 #include "louhi/api/json.h"
 
-// The API over HTTP/1.1 (design, "API and sign-on"), on Dannan's public
-// listeners: plain HTTP, and HTTPS on its own port, each the operator's choice
-// (the maintainer, 2026-11-15). One request per connection: the request is read whole
-// within the read deadline and the body limit, signed in from its
-// Authorization header, answered by the Api, and the connection closed once
-// the answer is written. HTTP is Louhi's own, as the stack settled.
+// The API over HTTP/1.1 (design, "API and sign-on"), on Dannan's HTTP server:
+// plain HTTP, and HTTPS on its own port, each the operator's choice (the
+// maintainer, 2026-11-15). Every request, whatever its path and method, is
+// signed in from its Authorization header before its body is read, then read
+// whole within the body limit and the read deadline and answered by the Api,
+// whose route table says what its path is. What Dannan's server answers itself
+// (a malformed, late or over-long request) has the Api's error body.
 namespace louhi::api {
 
 struct HttpListen {
@@ -47,8 +49,10 @@ struct HttpConfig {
   std::optional<HttpsListen> tls;
   size_t maximum_body = max_body;
   size_t maximum_header = 16 * 1024;
-  // A request not read whole within this is closed unanswered.
+  // A head not read whole within this is answered 408, and then a body.
   std::chrono::milliseconds read_timeout{30000};
+  // How long stop() lets the requests in hand finish before it closes them.
+  std::chrono::milliseconds stop_wait{5000};
   // At most this many connections open at once on each listener.
   size_t maximum_connections = 256;
 };
@@ -64,8 +68,10 @@ Target parse_target(std::string_view target);
 
 class HttpServer {
  public:
-  // The Api and the authenticator outlive the server.
-  HttpServer(boost::asio::io_context& io, Api& api, const Authenticator& authenticator, HttpConfig config, dannan::status::ScopedLogger logger);
+  // The Api, the authenticator and `time`, which every deadline is kept on,
+  // outlive the server and the io context's last work.
+  HttpServer(boost::asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
+             dannan::status::ScopedLogger logger);
   ~HttpServer();
   HttpServer(const HttpServer&) = delete;
   HttpServer& operator=(const HttpServer&) = delete;
@@ -74,15 +80,15 @@ class HttpServer {
   // std::system_error when it cannot bind, std::runtime_error for certificates
   // it cannot load.
   void start();
-  // Stops accepting and closes every connection; a request in flight is not
-  // answered. Never from an io thread.
+  // Stops accepting, waits at most stop_wait (real time) for the requests in
+  // hand to be answered, and closes what is left unanswered. No request
+  // reaches the Api after it returns. Never from an io thread.
   void stop();
   uint16_t port() const noexcept;
   // Zero without HTTPS.
   uint16_t tls_port() const noexcept;
 
  private:
-  friend class Exchange;
   struct State;
   std::shared_ptr<State> _state;
 };

@@ -44,7 +44,7 @@ find_package(yaml-cpp 0.7 CONFIG REQUIRED)
 #
 # Dannan, the network layer, found by minor: it keeps its ABI across a minor's
 # patches.
-set(LOUHI_DANNAN_VERSION "0.14.1" CACHE STRING "Dannan's version, the least patch of its minor")
+set(LOUHI_DANNAN_VERSION "0.14.2" CACHE STRING "Dannan's version, the least patch of its minor")
 # Dagda, the storage layer, where Louhi's records live (design, "Records"),
 # found by minor. No release of it promises another's ABI, but its SONAME is the
 # whole version, so a binary always loads the release it was built with. Off

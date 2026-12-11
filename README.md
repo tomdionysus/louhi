@@ -56,7 +56,7 @@ sudo apt-get install g++ cmake ninja-build dannan-boost1.92-dev libdannan-dev \
 ```
 
 That is a C++20 compiler, CMake 3.24 or later, the stack's Boost 1.92.0, OpenSSL 3,
-yaml-cpp, and the rest of the stack: Dannan 0.14.1 and Dagda 0.8.2 (or a later
+yaml-cpp, and the rest of the stack: Dannan 0.14.2 and Dagda 0.8.2 (or a later
 patch of 0.14 and of 0.8) and Lugh's client 0.8.0. GoogleTest is only for the tests, and `liblir-dev` 0.2.1
 only for the events. All are found by `find_package`; nothing is fetched. Packages unpacked
 under a directory rather than installed are found by naming its `usr` in

@@ -4,6 +4,32 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The API on Dannan's http::Server (2026-12-11)
+
+The gate, on node-a, on Dannan 0.14.1: release with g++ and with clang, **469 passed, 2
+skipped** each (no xfs there), 471 being 462 and the 9; tidy and check clean.
+Landed on Dannan 0.14.2, now the least the build and the packages accept, with `8ea00c6`
+merged in: on node-c, release with g++, **all 472 pass** (the quota test run by itself on
+its xfs); check clean. clang and tidy were not run again there: the hosted run has both.
+
+- Louhi's own connection, parser and write loop are gone from `api/http.cpp`. The path and
+  scope rules stay in the Api's route table: a catch-all for each method hands it every
+  request. The query is still read by `api::parse_target`: Dannan's `Exchange::query()`
+  makes '+' a space and takes a name twice.
+- The token is checked for each request, before its body is read. Dannan's own answers have
+  Louhi's JSON error body. `/health` is not served: nothing is answered without a token.
+- The bounds are set, not Dannan's defaults (64 KiB of body, 30 s idle, which runs while the
+  Api works): idle is longer than the Api's longest answer, and the body has Louhi's own
+  read deadline, since a body sent a byte at a time never idles.
+- `stop()` lets the requests in hand finish within `stop_wait` (5 s) and then closes them;
+  before, it cut them off.
+- **What callers see change:** a connection takes the next request, and a late head or body
+  is answered 408 where it was closed unanswered.
+- The Api is called under a shared lock that only the stop takes alone, so requests still go
+  side by side.
+- **Red first:** 6 of 24 failed on the old server. The long answer's test passed there (it
+  had no idle bound) and fails with the idle bound left at Dannan's default.
+
 ## The HTTPS listener names its key exchange groups (2026-12-11)
 
 The gate, on node-a: release with g++ and with clang, **461 passed, 2 skipped** each (no xfs

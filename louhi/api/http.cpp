@@ -8,50 +8,52 @@
 #include "louhi/api/http.h"
 
 #include <atomic>
-#include <boost/asio/post.hpp>
-#include <boost/asio/steady_timer.hpp>
-#include <boost/beast/core/flat_buffer.hpp>
-#include <boost/beast/http.hpp>
 #include <boost/json.hpp>
+#include <future>
 #include <stdexcept>
-#include <vector>
 
-#include "dannan/contract/thread_safety.h"
+#include "dannan/contract/time_wait.h"
 #include "dannan/encoding/percent.h"
+#include "dannan/http/server.h"
 #include "dannan/listen/listener.h"
+#include "louhi/model/records.h"
 
 namespace louhi::api {
 
 namespace {
 
 namespace asio = boost::asio;
-namespace beast = boost::beast;
-namespace bhttp = beast::http;
+namespace http = dannan::http;
+using Field = boost::beast::http::field;
 
-const char* status_text(unsigned status) {
+// The longest the Api works on one request: each image of a definition
+// resolved in turn, and a minute for the write and the answer. Dannan's idle
+// deadline runs while it works, so it is never shorter than this.
+constexpr std::chrono::milliseconds longest_answer = Api::resolve_deadline * model::max_containers + std::chrono::minutes(1);
+
+http::Response rendered(const Response& response) {
+  http::Response out;
+  out.status = static_cast<http::Status>(response.status);
+  out.headers.set(Field::content_type, "application/json");
+  if (response.status == 401) out.headers.set(Field::www_authenticate, "Bearer realm=\"louhi\"");
+  out.body = boost::json::serialize(response.body);
+  return out;
+}
+
+// The error body's code for an answer Dannan's server makes itself.
+std::string_view code_of(http::Status status) {
   switch (status) {
-    case 200:
-      return "OK";
-    case 400:
-      return "Bad Request";
-    case 401:
-      return "Unauthorized";
-    case 403:
-      return "Forbidden";
-    case 404:
-      return "Not Found";
-    case 405:
-      return "Method Not Allowed";
-    case 409:
-      return "Conflict";
-    case 413:
-      return "Payload Too Large";
-    case 431:
-      return "Request Header Fields Too Large";
-    case 500:
-      return "Internal Server Error";
+    case http::Status::request_timeout:
+      return "timed_out";
+    case http::Status::payload_too_large:
+    case http::Status::request_header_fields_too_large:
+      return "too_large";
+    case http::Status::service_unavailable:
+      return "busy";
+    case http::Status::internal_server_error:
+      return "internal";
     default:
-      return "Service Unavailable";
+      return "invalid";
   }
 }
 
@@ -86,134 +88,83 @@ Target parse_target(std::string_view target) {
   return out;
 }
 
-class Exchange;
-
 struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
-  State(asio::io_context& io_context, Api& a, const Authenticator& auth, HttpConfig cfg, dannan::status::ScopedLogger log)
-      : io(io_context), api(a), authenticator(auth), config(std::move(cfg)), logger(std::move(log)) {}
+  State(asio::io_context& io_context, Api& a, const Authenticator& auth, const dannan::contract::TimeSource& t, HttpConfig cfg,
+        dannan::status::ScopedLogger log)
+      : io(io_context), api(a), authenticator(auth), time(t), config(std::move(cfg)), logger(std::move(log)) {}
 
-  void begin(std::shared_ptr<dannan::listen::Stream> stream);
+  void take(std::shared_ptr<http::Exchange> exchange);
+  http::Router routes();
   std::unique_ptr<dannan::listen::StreamListener> listen(const std::string& name, const HttpListen& where,
                                                          std::shared_ptr<dannan::listen::Certificates> certificates);
-  void forget(Exchange* gone) {
-    dannan::contract::Lock lock(mutex);
-    exchanges.erase(gone);
-  }
 
   asio::io_context& io;
   Api& api;
   const Authenticator& authenticator;
+  const dannan::contract::TimeSource& time;
   const HttpConfig config;
   dannan::status::ScopedLogger logger;
+  // Before the server, which goes first.
   std::unique_ptr<dannan::listen::StreamListener> plain;
   std::unique_ptr<dannan::listen::StreamListener> tls;
+  std::unique_ptr<http::Server> server;
   std::atomic<uint16_t> port{0};
   std::atomic<uint16_t> tls_port{0};
-  bool started = false;
-
-  dannan::contract::Mutex mutex;
+  // Shared while a request is handed to the Api, so requests go side by side;
+  // exclusive to set `stopped`, so none is handed over once stop() has.
+  dannan::contract::IoSharedMutex mutex;
   bool stopped DANNAN_GUARDED_BY(mutex) = false;
-  std::map<Exchange*, std::weak_ptr<Exchange>> exchanges DANNAN_GUARDED_BY(mutex);
 };
 
-// One connection: one request read whole within the deadline, answered, and
-// the connection closed once the answer is written. Everything on the
-// stream's strand; the Api's answer is brought back to it.
-class Exchange final : public std::enable_shared_from_this<Exchange> {
- public:
-  Exchange(std::shared_ptr<dannan::listen::Stream> stream, std::weak_ptr<HttpServer::State> state, HttpConfig config)
-      : _stream(std::move(stream)), _state(std::move(state)), _config(config), _timer(_stream->get_executor()) {}
-
-  void start() {
-    _parser.emplace();
-    _parser->body_limit(_config.maximum_body);
-    _parser->header_limit(static_cast<uint32_t>(_config.maximum_header));
-    _timer.expires_after(_config.read_timeout);
-    _timer.async_wait([weak = weak_from_this()](const boost::system::error_code& ec) {
-      if (const auto self = weak.lock(); self && !ec && !self->_read) self->terminate();
-    });
-    bhttp::async_read(*_stream, _buffer, *_parser, [self = shared_from_this()](const boost::system::error_code& ec, size_t) {
-      self->_read = true;
-      self->_timer.cancel();
-      if (ec == bhttp::error::body_limit) return self->respond(error_response(413, "too_large", "the body is larger than the limit"));
-      if (ec == bhttp::error::header_limit) return self->respond(error_response(431, "too_large", "the headers are larger than the limit"));
-      if (ec) return self->terminate();
-      self->handle(self->_parser->release());
-    });
-  }
-
-  // Ends it at once, unanswered. On the stream's strand.
-  void terminate() {
-    if (_done) return;
-    _done = true;
-    _timer.cancel();
-    _stream->abort();
-    if (const auto state = _state.lock()) state->forget(this);
-  }
-
- private:
-  void handle(bhttp::request<bhttp::string_body> message) {
-    std::shared_ptr<HttpServer::State> state = _state.lock();
-    if (!state) return terminate();
-    Target target;
-    try {
-      target = parse_target(std::string_view(message.target().data(), message.target().size()));
-    } catch (const Invalid& error) {
-      return respond(error_response(400, "invalid", error.what()));
-    }
-    const auto authorization = message[bhttp::field::authorization];
-    auto signed_in = state->authenticator.authenticate(std::string_view(authorization.data(), authorization.size()));
-    if (auto* why = std::get_if<std::string>(&signed_in)) return respond(error_response(401, "unauthenticated", *why));
-
-    Request request;
-    request.method = std::string(message.method_string());
+// Signs the request in, reads its body within the read deadline, and hands it
+// to the Api. On the connection's strand until the body is asked for.
+void HttpServer::State::take(std::shared_ptr<http::Exchange> exchange) {
+  const auto& head = exchange->head();
+  Request request;
+  try {
+    Target target = parse_target(std::string_view(head.target().data(), head.target().size()));
     request.path = std::move(target.path);
     request.query = std::move(target.query);
-    request.body = std::move(message.body());
-    state->api.handle(std::get<Grant>(signed_in), request, [self = shared_from_this()](Response response) {
-      asio::post(self->_stream->get_executor(), [self, response = std::move(response)]() mutable { self->respond(std::move(response)); });
-    });
+  } catch (const Invalid& error) {
+    return exchange->respond(rendered(error_response(400, "invalid", error.what())));
   }
+  const auto authorization = head[Field::authorization];
+  auto signed_in = authenticator.authenticate(std::string_view(authorization.data(), authorization.size()));
+  if (auto* why = std::get_if<std::string>(&signed_in)) return exchange->respond(rendered(error_response(401, "unauthenticated", *why)));
+  request.method = std::string(head.method_string());
 
-  void respond(Response response) {
-    if (_done || _ending) return;
-    _ending = true;
-    const std::string body = boost::json::serialize(response.body);
-    std::string head = "HTTP/1.1 " + std::to_string(response.status) + " " + status_text(response.status) +
-                       "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nCache-Control: no-store\r\n";
-    if (response.status == 401) head += "WWW-Authenticate: Bearer realm=\"louhi\"\r\n";
-    _stream->send(head + "Connection: close\r\n\r\n" + body);
-    // The answer is written, then over TLS close_notify, within the close
-    // bound; then the exchange is forgotten.
-    _stream->when_finished([self = shared_from_this()] {
-      self->_done = true;
-      if (const auto state = self->_state.lock()) state->forget(self.get());
-    });
-    _stream->close();
-  }
+  // Whichever is first, the body read or the deadline, answers.
+  auto settled = std::make_shared<std::atomic<bool>>(false);
+  auto late = dannan::contract::TimeWait::start(io.get_executor(), time, time.now() + config.read_timeout, [exchange, settled] {
+    if (!settled->exchange(true)) exchange->respond(rendered(error_response(408, "timed_out", "the request body did not arrive in time")));
+  });
+  exchange->read_whole(config.maximum_body, [weak = weak_from_this(), exchange, settled, late, grant = std::move(std::get<Grant>(signed_in)),
+                                             request = std::move(request)](std::optional<std::string> body, const std::string&) mutable {
+    late->cancel();
+    // Without a body Dannan's server has answered, or the connection has gone.
+    if (settled->exchange(true) || !body) return;
+    request.body = std::move(*body);
+    const auto state = weak.lock();
+    if (!state) return;
+    dannan::contract::ReadLock lock(state->mutex);
+    if (state->stopped) return;
+    state->api.handle(grant, request, [exchange](Response response) { exchange->respond(rendered(response)); });
+  });
+}
 
-  std::shared_ptr<dannan::listen::Stream> _stream;
-  std::weak_ptr<HttpServer::State> _state;
-  // A copy: the server's state may go first.
-  const HttpConfig _config;
-  asio::steady_timer _timer;
-  beast::flat_buffer _buffer;
-  std::optional<bhttp::request_parser<bhttp::string_body>> _parser;
-  bool _read = false;
-  bool _ending = false;
-  bool _done = false;
-};
-
-void HttpServer::State::begin(std::shared_ptr<dannan::listen::Stream> stream) {
-  auto exchange = std::make_shared<Exchange>(std::move(stream), weak_from_this(), config);
-  bool refused = false;
-  {
-    dannan::contract::Lock lock(mutex);
-    refused = stopped;
-    if (!refused) exchanges.emplace(exchange.get(), exchange);
-  }
-  if (refused) return exchange->terminate();
-  exchange->start();
+http::Router HttpServer::State::routes() {
+  http::RouteOptions bounds;
+  bounds.body_limit = config.maximum_body;
+  bounds.idle = config.read_timeout + longest_answer;
+  const auto handler = [weak = weak_from_this()](std::shared_ptr<http::Exchange> exchange) {
+    if (const auto state = weak.lock()) state->take(std::move(exchange));
+  };
+  http::Router router;
+  for (const auto method : {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_}) router.add(method, "/{path...}", handler, bounds);
+  // The methods no route of the Api takes, which it refuses at once, so the
+  // fallback's default bounds do.
+  router.fallback([handler](std::shared_ptr<http::Exchange> exchange, bool, const std::vector<http::Verb>&) { handler(std::move(exchange)); });
+  return router;
 }
 
 std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const std::string& name, const HttpListen& where,
@@ -228,16 +179,14 @@ std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const 
   // Named, so OpenSSL's defaults and their finite-field groups never decide.
   settings.tls.tuning.groups = "X25519MLKEM768/X25519:secp256r1:secp384r1";
   settings.max_connections = config.maximum_connections;
-  auto listener = std::make_unique<dannan::listen::StreamListener>(io, std::move(settings));
-  listener->start(io.get_executor(), [weak = weak_from_this()](std::shared_ptr<dannan::listen::Stream> stream) {
-    if (const auto s = weak.lock()) return s->begin(std::move(stream));
-    stream->abort();
-  });
+  auto listener = std::make_unique<dannan::listen::StreamListener>(io, std::move(settings), &time);
+  server->serve(*listener);
   return listener;
 }
 
-HttpServer::HttpServer(asio::io_context& io, Api& api, const Authenticator& authenticator, HttpConfig config, dannan::status::ScopedLogger logger)
-    : _state(std::make_shared<State>(io, api, authenticator, std::move(config), std::move(logger))) {}
+HttpServer::HttpServer(asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
+                       dannan::status::ScopedLogger logger)
+    : _state(std::make_shared<State>(io, api, authenticator, time, std::move(config), std::move(logger))) {}
 
 HttpServer::~HttpServer() {
   try {
@@ -250,29 +199,51 @@ HttpServer::~HttpServer() {
 void HttpServer::start() {
   auto& s = *_state;
   if (!s.config.plain && !s.config.tls) throw std::invalid_argument("the API has neither an HTTP nor an HTTPS listener");
+  // Read first, so that nothing listens when they cannot be.
+  std::shared_ptr<dannan::listen::Certificates> certificates;
+  if (s.config.tls) certificates = std::make_shared<dannan::listen::Certificates>(s.config.tls->certificates);
+
+  http::ServerOptions options;
+  options.header_bytes = s.config.maximum_header;
+  // A connection has one request in hand, so the listeners' caps are the bound.
+  options.in_flight = 2 * s.config.maximum_connections;
+  options.head_deadline = s.config.read_timeout;
+  options.default_headers.set(Field::cache_control, "no-store");
+  options.error_body = [](http::Status status, const std::string& reason) {
+    return rendered(error_response(static_cast<unsigned>(status), code_of(status), reason));
+  };
+  options.time = &s.time;
+  s.server = std::make_unique<http::Server>(s.io.get_executor(), std::move(options), s.routes(), nullptr, s.logger);
   if (const auto& plain = s.config.plain) {
     s.plain = s.listen("api-http", *plain, nullptr);
     s.port = s.plain->port();
     s.logger.info("HTTP listening on " + plain->host + ":" + std::to_string(s.port.load()));
   }
   if (const auto& tls = s.config.tls) {
-    s.tls = s.listen("api-https", *tls, std::make_shared<dannan::listen::Certificates>(tls->certificates));
+    s.tls = s.listen("api-https", *tls, std::move(certificates));
     s.tls_port = s.tls->port();
     s.logger.info("HTTPS listening on " + tls->host + ":" + std::to_string(s.tls_port.load()));
   }
-  s.started = true;
 }
 
 void HttpServer::stop() {
-  if (!_state->started) return;
+  auto& s = *_state;
+  if (!s.server) return;
   {
-    dannan::contract::Lock lock(_state->mutex);
-    if (_state->stopped) return;
-    _state->stopped = true;
+    dannan::contract::ReadLock lock(s.mutex);
+    if (s.stopped) return;
   }
-  for (auto* listener : {_state->plain.get(), _state->tls.get()})
-    if (listener) listener->stop_accepting();
-  for (auto* listener : {_state->plain.get(), _state->tls.get()})
+  auto finished = std::make_shared<std::promise<void>>();
+  auto future = finished->get_future();
+  s.server->stop([finished] { finished->set_value(); });
+  const bool clean = future.wait_for(s.config.stop_wait) == std::future_status::ready;
+  {
+    dannan::contract::WriteLock lock(s.mutex);
+    s.stopped = true;
+  }
+  if (clean) return;
+  s.logger.warn("requests in hand were not answered within the stop's bound; closing them");
+  for (auto* listener : {s.plain.get(), s.tls.get()})
     if (listener) listener->close_all();
 }
 

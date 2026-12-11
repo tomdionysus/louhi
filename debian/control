@@ -5,7 +5,7 @@ Maintainer: tomdionysus <tomdionysus@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
  cmake,
- libdannan-dev (>= 0.14.1),
+ libdannan-dev (>= 0.14.2),
  libdannan-dev (<< 0.15~),
  libdagda-dev (>= 0.8.2),
  libdagda-dev (<< 0.9~),

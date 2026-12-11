@@ -574,7 +574,8 @@ class Hosted {
       https.certificates.key = _options.api_tls_key;
       http.tls = std::move(https);
     }
-    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, std::move(http), _context.logger("louhi.http"));
+    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, dannan::contract::steady_time_source(), std::move(http),
+                                                       _context.logger("louhi.http"));
     _server->start();
     dannan::json::object line;
     line["event"] = "api";

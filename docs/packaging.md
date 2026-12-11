@@ -23,7 +23,7 @@ CMake install rules decide where every file goes.
 ## Dependencies
 
 - Dannan's and Dagda's shared libraries, through `${shlibs:Depends}`; not
-  bundled. Building needs `libdannan-dev` 0.14.1 or a later patch of 0.14,
+  bundled. Building needs `libdannan-dev` 0.14.2 or a later patch of 0.14,
   `libdagda-dev` 0.8.2 or a later patch of 0.8 (the package then depends on the
   one Dagda release it was built with, whose SONAME is the whole version)
   and `dannan-boost1.92-dev`, the Boost the stack is built with.

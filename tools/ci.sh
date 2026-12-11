@@ -9,7 +9,8 @@
 #
 #   tools/ci.sh check      the header block on every source, and clang-format
 #   tools/ci.sh release    g++ release build, warnings as errors, and the tests
-#   tools/ci.sh clang      the same with clang++ (and -Wthread-safety)
+#   tools/ci.sh clang      the same with clang++ (and -Wthread-safety), where
+#                          plain char is signed, as it is on x86-64 and macOS
 #   tools/ci.sh asan       AddressSanitizer and UndefinedBehaviorSanitizer
 #   tools/ci.sh tsan       ThreadSanitizer, with Dannan's suppressions
 #   tools/ci.sh coverage   a coverage build's tests; lcov report build-ci/coverage.info
@@ -116,7 +117,10 @@ case "$step" in
     "$out/events/louhi_tests"
     ;;
   clang)
-    CXX=clang++ configure clang -DCMAKE_BUILD_TYPE=Release
+    # arm64 Linux has char unsigned, so a char compared with a byte of 0x80 or
+    # more is right there and wrong elsewhere, unseen (found in Dannan,
+    # 2026-12-11). The release step keeps the platform's own.
+    CXX=clang++ configure clang -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-fsigned-char
     "$out/clang/louhi_tests"
     ;;
   asan)

@@ -5,13 +5,20 @@ of this file.
 
 ## Resume here
 
-**Resumed 2026-12-10** (the maintainer, directly and by the coordinating
-session). The focus is still the cryptography work: the latest Dannan and
-Dagda Louhi can take. In progress: the update below, **built and passing** (2026-12-10: 432 passed,
-14 skipped, 0 failed). `lugh-dev` 0.8.0 is published (2026-12-11, arm64 and amd64), so
-the squashes can go once the hosted workflow's trial passes. Then Dannan 0.15.0
-and Dagda's post-quantum releases as each lands (Next, item 3). On cores,
-the release gates of Dannan, Dagda, Ilmarinen and Lugh go first.
+The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
+cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
+1. **Coverage, the last step of the hosted workflow's trial**: running on node-a since
+   03:30Z on 2026-12-11 (below).
+2. **The squashes onto `develop`**, when it passes: `feature/dagda-store`,
+   `feature/ioc-check`, `feature/openapi-file`, then `feature/scope-every-route`. Each is
+   pushed to origin and forge; the first one's hosted run is watched and reported to the
+   coordinating session. Each branch is checked against its squash, recorded and deleted
+   on both servers.
+3. **The scope fix's gate** (Next, item 9): clang is running on node-c, then tidy.
+4. **`tools/ci.sh` refuses to pass with nothing to check** (Next, item 12).
+5. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
+
+Nothing waits on the maintainer but the signing of Louhi's staged debs.
 
 **State.** 0.3.0 is released (tag `0.3.0` on `main`, Dannan 0.11.1, Dagda
 0.4.0, Lugh 0.6.0, all fetched by FetchContent). `develop` is at the store
@@ -50,20 +57,13 @@ check passes; release, events and clang each build and fail one test of theirs,
 `HostFilesTest.AnOutputDirectoryIsMadeItsOwnersAloneAndRemovedFollowingNoLink`
 (release 428 passed, events 431, clang 428; 14 skipped each). The test gave a directory to user
 100000, which a container with remapped users does not have; it uses 1000 now
-(`637e6e6`). tidy passes (81 files, nothing found, node-c). Still to pass:
-coverage, which runs the suite again with the corrected test and so stands for the
-other three. It is queued (`build/ci-trial/trial.sh coverage`, in the background),
-gives its cores up when the board asks, and queues itself again. Scripts read the
-whole `claim-board claims`: the form with a host leaves out a request to yield,
-until claim-board 0.6.1.
+(`637e6e6`). tidy passes (81 files, nothing found, node-c). Coverage is
+left: it runs the suite again with the corrected test and so stands for the other
+three (`build/ci-trial/trial.sh coverage`, in the background; it gives its cores up
+when the board asks and queues itself again). Scripts read the whole `claim-board
+claims`: the form with a host leaves out a request to yield, until claim-board 0.6.1.
 
-Left, in order: the hosted workflow's trial, running since 2026-12-11 (the
-maintainer allowed it and later ones like it: the stock `debian:trixie` image, no
-extra privileges, claimed cores, a board note, the container removed after;
-`build/ci-trial/trial.sh` on the Mac, a step named to run it alone); the squash onto
-`develop`, pushed to origin and forge, and its first hosted run watched; the same
-for `feature/ioc-check` and then `feature/openapi-file`; word to the coordinating
-session. No release unless the repin needs one, and then ask it first.
+No release unless the repin needs one, and then ask the coordinating session first.
 
 **Dagda 0.8.4 is not used** (on apt for amd64 only, by mistake): 0.8.2 until
 0.8.5. **Dagda before 0.8.5 can collect live DATA** in a store 0.5.0 first wrote, where a
@@ -210,13 +210,20 @@ Dannan's own pieces that now exist (below); P0 with Dannan 0.15.0.
    on `feature/scope-every-route` (worktree `build/worktrees/scope`, off
    `feature/openapi-file`), and it goes onto `develop` after the three squashes: `Scope::any`
    comes to mean any scope of Louhi's (admin, or one in any project), checked where
-   every route's scope is, tests first; with it `docs/openapi.json`, the README's
+   every route's scope is. Release gate on node-c: 4 tests red without it, then 451 passed,
+   1 skipped; check passes (in a git tree); clang and tidy are left. With it `docs/openapi.json`, the README's
    table, the design's and the dashboard's. Then CORS from Dannan's HTTP core (0.16.0), never written here: the
    origins configured, none by default.
 10. **The dashboard** (`2026-11-20-dashboard.md`), from the start a Tir Admin plugin
    that also runs standalone, on `tir-admin-ui` and Dannan's HTTP core. After 9.
 11. **The IoC check onto Dannan's mechanism**, at the repin that has it
    (0.16.0 is asked for), with the one IoC finding left (below).
+12. **`tools/ci.sh check` and `tidy` fail when they find no source.** They list the
+   sources with `git ls-files`, and in a copy with no `.git` the list was empty and
+   `check` passed (found 2026-12-11). `build/pi.sh` made such copies; it makes them git
+   trees now. `check` was run again in all four branches' own worktrees the same day and
+   passes; the tidy runs on record name 81 and 83 files, so they were real. On
+   `feature/ci-no-empty-check`, after the scope fix.
 
 ## Waiting on others
 

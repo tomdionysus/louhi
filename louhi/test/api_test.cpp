@@ -592,9 +592,28 @@ TEST_F(ApiTest, EveryRoutesScopeIsCheckedFromTheTable) {
   }
 }
 
+// Design, "The endpoints": a good token with no scope of Louhi's was meant for
+// another service, and no route answers it.
+TEST_F(ApiTest, ATokenWithNoScopeOfLouhisIsRefusedOnEveryRoute) {
+  const auto foreign = grant_of({"openid", "lir:pub:louhi/#", "louhi:web"});
+  for (const api::Route& route : api::routes()) {
+    std::string path(route.path);
+    for (const auto& [name, value] : std::vector<std::pair<std::string, std::string>>{
+             {"{project}", "web"}, {"{family}", "frontend"}, {"{revision}", "1"}, {"{task}", std::string(32, '0')}})
+      if (const auto at = path.find(name); at != std::string::npos) path.replace(at, name.size(), value);
+    const auto r = call(foreign, std::string(route.method), path, "{}");
+    EXPECT_EQ(r.status, 403u) << route.method << " " << path;
+    EXPECT_EQ(code(r), "forbidden") << route.method << " " << path;
+    if (route.scope == api::Scope::any) {
+      EXPECT_NE(json::serialize(r.body).find("any louhi: scope"), std::string::npos) << json::serialize(r.body);
+    }
+  }
+}
+
 // Dashboard design, "The API the dashboard reads": the OpenAPI document is
-// answered to any signed-in token, and to none without one (api_http_test).
-TEST_F(ApiTest, TheOpenApiDocumentIsAnsweredToAnySignedInToken) {
+// answered to any token with a scope of Louhi's, and to none without a token
+// (api_http_test).
+TEST_F(ApiTest, TheOpenApiDocumentIsAnsweredToAnyScopeOfLouhis) {
   auto r = call(grant_of({"louhi:batch:read"}), "GET", "/v1/openapi.json");
   ASSERT_EQ(r.status, 200u);
   EXPECT_EQ(r.body.at("openapi"), "3.1.0");
@@ -602,7 +621,7 @@ TEST_F(ApiTest, TheOpenApiDocumentIsAnsweredToAnySignedInToken) {
   EXPECT_EQ(call(admin, "POST", "/v1/openapi.json").status, 405u);
 }
 
-// GET /v1/status: this node as it sees itself, to any signed-in token: its
+// GET /v1/status: this node as it sees itself, to any scope of Louhi's: its
 // id, Louhi's version, whether its last report said it was ready (not before
 // its first), and the store's state; louhi:admin also sees how many tasks it
 // runs and the report itself.

@@ -384,14 +384,15 @@ The nodes share their records, so any of them answers for the cluster; a node ru
 
 JSON over HTTP/1.1. Every request carries `Authorization: Bearer <Lugh access token>`, with
 `louhi` among the token's audiences. A token's scopes are `louhi:admin` (everything) and
-`louhi:<project>:<action>`, the action `read`, `register`, `run`, or `*` for all three.
+`louhi:<project>:<action>`, the action `read`, `register`, `run`, or `*` for all three. A
+token with none of them is refused on every route (403).
 
 | Method and path | Operation | Scope |
 |---|---|---|
-| `GET /v1/status` | GetStatus | any token; the detail for `louhi:admin` |
-| `GET /v1/openapi.json` | GetOpenApi | any token |
+| `GET /v1/status` | GetStatus | any `louhi:` scope; the detail for `louhi:admin` |
+| `GET /v1/openapi.json` | GetOpenApi | any `louhi:` scope |
 | `GET /v1/nodes` | ListNodes | `louhi:admin` |
-| `GET /v1/projects` | ListProjects | any token; the projects it holds a scope in, all for admin |
+| `GET /v1/projects` | ListProjects | any `louhi:` scope; the projects the token holds a scope in, all for admin |
 | `PUT /v1/projects/{project}` | PutProject | `louhi:admin` |
 | `GET /v1/projects/{project}` | GetProject | `louhi:{project}:read` |
 | `PUT /v1/projects/{project}/quota` | PutQuota | `louhi:admin` |

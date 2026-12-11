@@ -69,6 +69,8 @@ class Grant {
   bool may(std::string_view project, Action action) const;
   // Whether it holds any scope in `project`.
   bool holds(std::string_view project) const;
+  // Whether it holds any scope of Louhi's: admin, or one in some project.
+  bool holds_any() const noexcept { return _admin || !_projects.empty(); }
   // The projects it holds a scope in, in order; empty for admin, who holds
   // them all.
   std::vector<std::string> projects() const;

@@ -98,7 +98,8 @@ Lir only an MQTT broker.
   token so a retry does not run twice.
 - **Sign-in.** Lugh access tokens only, verified offline against each trusted issuer's
   keys, with no anonymous mode. What a token may do is its own claims: `louhi` among its
-  audiences, and its scopes, until it expires.
+  audiences, and its scopes, until it expires. With no scope of Louhi's it is refused on
+  every route.
 - **Admission registers.** The revision and quota registers on Dannan's agreement
   (`louhi/admit/`), built and tested on Dannan's simulation harness; the API does not call
   them yet.

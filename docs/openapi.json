@@ -15,8 +15,8 @@
       "get": {
         "operationId": "GetStatus",
         "summary": "This node as it sees itself",
-        "description": "Scope: any signed-in token.",
-        "x-louhi-scope": "any signed-in token",
+        "description": "Scope: any louhi: scope.",
+        "x-louhi-scope": "any louhi: scope",
         "responses": {
           "200": {
             "description": "This node as it sees itself",
@@ -38,8 +38,8 @@
       "get": {
         "operationId": "GetOpenApi",
         "summary": "This document",
-        "description": "Scope: any signed-in token.",
-        "x-louhi-scope": "any signed-in token",
+        "description": "Scope: any louhi: scope.",
+        "x-louhi-scope": "any louhi: scope",
         "responses": {
           "200": {
             "description": "This document",
@@ -92,8 +92,8 @@
       "get": {
         "operationId": "ListProjects",
         "summary": "The projects the token holds a scope in, all for admin",
-        "description": "Scope: any signed-in token.",
-        "x-louhi-scope": "any signed-in token",
+        "description": "Scope: any louhi: scope.",
+        "x-louhi-scope": "any louhi: scope",
         "responses": {
           "200": {
             "description": "The projects the token holds a scope in, all for admin",

@@ -552,7 +552,7 @@ without one.
 | Method and path | AWS's name | Scope |
 |---|---|---|
 | `PUT /v1/projects/{project}` | (none) | `louhi:admin` |
-| `GET /v1/projects` | (none) | any; lists the projects the token holds a scope in, all for admin |
+| `GET /v1/projects` | (none) | any `louhi:` scope; lists the projects the token holds a scope in, all for admin |
 | `GET /v1/projects/{project}` | (none) | `louhi:{project}:read` |
 | `PUT /v1/projects/{project}/quota` | (none) | `louhi:admin` |
 | `GET /v1/projects/{project}/quota` | (none) | `louhi:{project}:read` |
@@ -565,12 +565,15 @@ without one.
 | `GET /v1/projects/{project}/tasks/{task}` | DescribeTasks | `louhi:{project}:read` |
 | `POST /v1/projects/{project}/tasks/{task}/stop` | StopTask | `louhi:{project}:run` |
 | `GET /v1/nodes` | (none) | `louhi:admin` |
-| `GET /v1/status` | (none) | any; this node's view, its detail for `louhi:admin` only |
-| `GET /v1/openapi.json` | (none) | any; the OpenAPI 3.1 document, written from the route table |
+| `GET /v1/status` | (none) | any `louhi:` scope; this node's view, its detail for `louhi:admin` only |
+| `GET /v1/openapi.json` | (none) | any `louhi:` scope; the OpenAPI 3.1 document, written from the route table |
 
 - The actions are `read`, `register` and `run` (the maintainer, 2026-11-15);
   `louhi:admin` grants everything and `louhi:{project}:*` every action in
   one project. A scope that does not parse is skipped, as Lir skips one.
+- A token with no scope of Louhi's is refused on every route (403): one token
+  may name several services' audiences, so `louhi` among them does not say
+  that it was meant for Louhi (2026-12-11).
 - Plain HTTP, and HTTPS on its own port with the operator's certificate,
   each the operator's choice, as Lir serves (the maintainer, 2026-11-15).
 - A token bound to a key or a certificate (`cnf`) is refused until its

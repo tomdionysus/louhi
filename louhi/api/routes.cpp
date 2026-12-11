@@ -43,7 +43,7 @@ std::string scope_text(Scope scope, std::string_view project) {
   const auto in_project = [&](Action action) { return "louhi:" + std::string(project) + ":" + action_name(action); };
   switch (scope) {
     case Scope::any:
-      return "";
+      return "any louhi: scope";
     case Scope::admin:
       return "louhi:admin";
     case Scope::read:

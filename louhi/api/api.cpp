@@ -95,7 +95,7 @@ bool fits(std::string_view route, const std::vector<std::string>& segments) {
 bool permitted(const Grant& grant, Scope scope, std::string_view project) {
   switch (scope) {
     case Scope::any:
-      return true;
+      return grant.holds_any();
     case Scope::admin:
       return grant.admin();
     case Scope::read:

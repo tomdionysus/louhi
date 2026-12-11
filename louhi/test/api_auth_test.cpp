@@ -134,4 +134,14 @@ TEST(Grant, ScopesThatDoNotParseGrantNothing) {
   api::Grant grant("eve", scopes, 0);
   EXPECT_FALSE(grant.admin());
   EXPECT_TRUE(grant.projects().empty());
+  EXPECT_FALSE(grant.holds_any());
+}
+
+// Design, "The endpoints": the audience alone does not say a token was meant
+// for Louhi, so a route of no one project wants some scope of Louhi's.
+TEST(Grant, HoldsAnyIsAdminOrAScopeInSomeProject) {
+  EXPECT_FALSE(api::Grant().holds_any());
+  EXPECT_FALSE(api::Grant("eve", std::vector<std::string>{}, 0).holds_any());
+  EXPECT_TRUE(api::Grant("root", std::vector<std::string>{"louhi:admin"}, 0).holds_any());
+  EXPECT_TRUE(api::Grant("bob", std::vector<std::string>{"openid", "louhi:web:run"}, 0).holds_any());
 }

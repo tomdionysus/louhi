@@ -21,8 +21,10 @@
 // (1 and up) and {task} (a task id); a value that is not one is not found.
 namespace louhi::api {
 
-// Who may call a route: any signed-in token, louhi:admin, or the action in
-// the path's project.
+// Who may call a route: a token with any scope of Louhi's (louhi:admin, or an
+// action in some project), one with louhi:admin, or one with the action in the
+// path's project. A token with none was meant for another service: its
+// audience alone does not say otherwise, since one token may name several.
 enum class Scope : uint8_t { any = 1, admin = 2, read = 3, register_definitions = 4, run = 5 };
 
 // What a route does; the Api's dispatch switches on it.
@@ -60,7 +62,7 @@ struct Route {
 std::span<const Route> routes() noexcept;
 
 // The scope a route needs, as a token carries it: "louhi:admin",
-// "louhi:<project>:read" and so on; empty for any.
+// "louhi:<project>:read" and so on; in words for any, which is no one scope.
 std::string scope_text(Scope scope, std::string_view project);
 
 }  // namespace louhi::api

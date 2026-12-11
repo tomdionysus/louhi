@@ -27,7 +27,7 @@ taken at a tag. What that asks of Louhi:
 - The manifest, the module and the API answer CORS for the console's origin, on
   errors and event streams too, with the preflight answered without a token and
   `ETag` and `WWW-Authenticate` exposed. It comes from Dannan's HTTP core.
-- Every route wants a `louhi:` scope, so "any signed-in token" below goes.
+- Every route wants a `louhi:` scope (written on `feature/scope-every-route`).
 - In the plugin the token is the console's. Standalone, the library signs its
   requests with a session cookie and a CSRF token, where this design has the page
   hold a bearer token: to settle when the screens are begun.
@@ -89,11 +89,11 @@ What exists (design, "The endpoints") plus, each behind its scope:
    and checks scopes from, and the document is written from it with
    hand-written schemas (`louhi/api/openapi.cpp`), built once and answered
    from memory. `GET /v1/openapi.json` needs a token like every route (the
-   design's rule, "none is answered without one"): any signed-in token, no
+   design's rule, "none is answered without one"), with any `louhi:`
    scope. A dashboard fetches it after signing in.
 2. `/v1/status` done (2026-11-20): this node's id, version, readiness (its
    last report's; false before its first) and the store's `ready()` to any
-   token, and for `louhi:admin` also its task count and the report itself,
+   `louhi:` scope, and for `louhi:admin` also its task count and the report itself,
    all from what the Api already reads (this node's `node/<id>` record);
    the members, Lir's connection and the runtime's limits wait for an
    interface the Api is given. Still to do: `/v1/nodes/{node}`, task

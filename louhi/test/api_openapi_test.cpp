@@ -90,7 +90,8 @@ TEST(OpenApi, EveryRouteIsInTheDocumentAndEveryPathIsARoute) {
     const json::value* operation = item->as_object().if_contains(lowercase(route.method));
     ASSERT_NE(operation, nullptr) << route.method << " " << route.path << " is not in the document";
     EXPECT_EQ(std::string(operation->at("operationId").as_string()), std::string(route.operation_id));
-    const std::string scope = route.scope == api::Scope::any ? "any signed-in token" : api::scope_text(route.scope, "{project}");
+    const std::string scope = api::scope_text(route.scope, "{project}");
+    EXPECT_NE(scope.find("louhi:"), std::string::npos) << "every route needs a scope of Louhi's: " << route.path;
     EXPECT_EQ(std::string(operation->at("x-louhi-scope").as_string()), scope) << route.path;
   }
   size_t operations = 0;
@@ -160,7 +161,7 @@ TEST(Routes, EachIsUnderV1OnceAndNamesOnlyKnownParameters) {
 }
 
 TEST(Routes, ScopesReadAsATokenCarriesThem) {
-  EXPECT_EQ(api::scope_text(api::Scope::any, "web"), "");
+  EXPECT_EQ(api::scope_text(api::Scope::any, "web"), "any louhi: scope") << "no one scope, so said in words";
   EXPECT_EQ(api::scope_text(api::Scope::admin, "web"), "louhi:admin");
   EXPECT_EQ(api::scope_text(api::Scope::read, "web"), "louhi:web:read");
   EXPECT_EQ(api::scope_text(api::Scope::register_definitions, "web"), "louhi:web:register");

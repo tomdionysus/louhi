@@ -212,7 +212,7 @@ std::string lowercase(std::string_view method) {
 
 json::object operation_of(const Route& route) {
   const Shape shape = shape_of(route.operation);
-  const std::string scope = route.scope == Scope::any ? "any signed-in token" : scope_text(route.scope, "{project}");
+  const std::string scope = scope_text(route.scope, "{project}");
   json::array parameters;
   std::string_view rest = route.path;
   while (!rest.empty()) {

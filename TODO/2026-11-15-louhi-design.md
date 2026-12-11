@@ -186,7 +186,8 @@ store is its implementation and `MemoryStore` stays for tests.
   attachment); **Task** (the definition revision it runs, and where the
   system decided it runs).
 - **TaskStatus** and **NodeStatus**: what a node observes. Written only by
-  that node.
+  that node. The node's health in Dannan's record of it is made from the same
+  facts (`louhi.runtime`, `louhi.store`), for peers and for placement.
 - The network records (Vpc, Subnet, RouteTable, SecurityGroup, Gateway,
   LoadBalancer) and the storage records (Volume), below.
 

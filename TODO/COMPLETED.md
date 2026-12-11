@@ -4,6 +4,19 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The node's health from what its runtime and store say (2026-12-11)
+
+The gate, on node-a: release with g++ and with clang, **459 passed, 2 skipped** each (no xfs
+there), 461 being 455 and the 6; tidy and check clean. Run there, the real node says
+`not_ready` with no runtime, and with a Docker that cannot bound storage.
+
+- `node::health_checks` (pure, `louhi/node/status.h`) makes `louhi.runtime` and
+  `louhi.store` from the facts of the status record; the reporter gives both after every
+  answer, with an expiry, to Dannan's `Readiness` through a function the root passes.
+  Dannan advertises the worst in the node's record. Louhi places nothing by it yet: a task
+  runs on the node asked, until services are placed.
+- **Red first:** 6 tests failed on the stub, 26 of the same filter passing.
+
 ## louhi-node on Dannan's node program (2026-12-11)
 
 The gate, on node-a: release with g++ and with clang, **453 passed, 2 skipped** each (no xfs

@@ -13,6 +13,8 @@
 // - a report that says something new is, each with a higher sequence;
 // - a runtime that does not answer is reported so, and so is its return;
 // - a report the store did not take is written again;
+// - every answer is given to the node's health as two checks, louhi.runtime and
+//   louhi.store, and a reporter that stops answering reads as not ready;
 // - once stopped, nothing more is asked, written or published, whatever was
 //   still to come.
 // Driven by a fake runtime and stepped clocks: no sleep anywhere.
@@ -37,6 +39,7 @@
 #include "louhi/test/fixtures/timers.h"
 
 using namespace louhi;
+using dannan::status::Health;
 using std::chrono::milliseconds;
 using std::chrono::seconds;
 
@@ -51,6 +54,7 @@ struct NodeReporter : ::testing::Test {
   dannan::test::SteppedWall wall{1'800'000'000'000};
   test::Timers timers{time};
   std::vector<model::NodeStatus> published;
+  dannan::status::Readiness readiness{{}, &wall};
   node::Facts fixed;
   std::shared_ptr<node::StatusReporter> reporter;
 
@@ -63,9 +67,17 @@ struct NodeReporter : ::testing::Test {
   }
   void make() {
     agent::Clock clock{&time, &wall, [this](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); }};
-    reporter = std::make_shared<node::StatusReporter>(driver, desired, store, fixed, clock, io.get_executor(),
-                                                      dannan::status::ScopedLogger(dannan::status::null_sink(), "node"),
-                                                      [this](const model::NodeStatus& status) { published.push_back(status); });
+    reporter = std::make_shared<node::StatusReporter>(
+        driver, desired, store, fixed, clock, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "node"),
+        [this](const model::NodeStatus& status) { published.push_back(status); },
+        [this](const node::Check& check, milliseconds valid_for) { readiness.set(check.name, check.health, check.reason, valid_for); });
+  }
+  dannan::status::CheckState check(const std::string& name) const {
+    for (const auto& each : readiness.checks()) {
+      if (each.name == name) return each;
+    }
+    ADD_FAILURE() << "no check " << name;
+    return {};
   }
   void start() {
     make();
@@ -181,6 +193,49 @@ TEST_F(NodeReporter, AReportTheStoreDidNotTakeIsWrittenAgain) {
   const auto sequence = stored()->sequence;
   advance(seconds(10));
   EXPECT_EQ(stored()->sequence, sequence);
+}
+
+TEST_F(NodeReporter, ANodeWithNothingWrongIsHealthy) {
+  start();
+  EXPECT_EQ(check("louhi.runtime").health, Health::ready);
+  EXPECT_EQ(check("louhi.store").health, Health::ready);
+}
+
+TEST_F(NodeReporter, ARuntimeThatDoesNotAnswerMakesTheNodeNotReadyUntilItDoes) {
+  driver.fail_next("describe", {runtime::Error::Kind::unavailable, "no such socket"});
+  start();
+  EXPECT_EQ(check("louhi.runtime").health, Health::not_ready);
+  EXPECT_EQ(check("louhi.runtime").reason, "runtime unreachable: no such socket");
+  EXPECT_EQ(check("louhi.store").health, Health::ready);
+
+  advance(seconds(10));
+  EXPECT_EQ(check("louhi.runtime").health, Health::ready);
+}
+
+TEST_F(NodeReporter, AStoreNotYetWholeDegradesTheNode) {
+  store.unready = true;
+  start();
+  EXPECT_EQ(check("louhi.store").health, Health::degraded);
+  EXPECT_EQ(check("louhi.store").reason, "the store holds only what was declared since this node started");
+  EXPECT_EQ(check("louhi.runtime").health, Health::ready);
+
+  store.unready = false;
+  advance(seconds(10));
+  EXPECT_EQ(check("louhi.store").health, Health::ready);
+}
+
+// Two intervals and the runtime's deadline: one answer may come late.
+TEST_F(NodeReporter, HealthNotGivenAgainIsNotReady) {
+  start();
+  for (int i = 0; i < 10; ++i) advance(seconds(10));
+  EXPECT_EQ(check("louhi.runtime").health, Health::ready);
+
+  reporter->stop();
+  advance(seconds(29));
+  EXPECT_EQ(check("louhi.runtime").health, Health::ready);
+  advance(seconds(2));
+  EXPECT_EQ(check("louhi.runtime").health, Health::not_ready);
+  EXPECT_EQ(check("louhi.store").health, Health::not_ready);
 }
 
 TEST_F(NodeReporter, OnceStoppedItAsksNothingMore) {

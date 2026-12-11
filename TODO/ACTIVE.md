@@ -9,11 +9,9 @@ The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. 
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
 1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
-   branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`.
-   **Next: readiness and health.** The reporter also pushes what it finds to Dannan's
-   `Readiness` as `louhi.runtime` and `louhi.store`, each with an expiry, so placement
-   passes over a node whose Docker has died. Then `agree::Registers`, and, with Dannan
-   0.14.2, `http::Server`, Router and Client.
+   branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`,
+   readiness and health. **Next: `agree::Registers`**, then, with Dannan 0.14.2,
+   `http::Server`, Router and Client.
 
 Everything before it is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer
 but the signing of Louhi's staged debs.
@@ -99,7 +97,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    this run counts only if it does that.
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
    tests first):
-   readiness and health (`status/readiness.h`); `agree::Registers` (0.13.0)
+   `agree::Registers` (0.13.0)
    for `admit::AgreementRegisters`, `take_revision`, `admit_tasks` and
    `release_task` staying Louhi's; `http::Server`, Router and Client for
    `api/http.cpp` and `api/client.cpp`. **`http::Server` only from Dannan 0.14.2**
@@ -282,6 +280,11 @@ elsewhere.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
+- 2026-12-11 (this session's): a lack the operator allows makes the node's health
+  `degraded`, never `ready`: tasks run, short of something, which is what Dannan's word
+  means, and placement still chooses the node. A store that is not whole is `degraded` too,
+  its own check, so it is not taken for the runtime's fault. Verdicts expire after two
+  intervals and the runtime's deadline (30 s), so a hung reporter reads as `not_ready`.
 - 2026-12-11 (this session's, not the maintainer's): a step of `IpHost` that got no answer (timed out, cancelled, could not be
   started) fails with that fault, never `refused`: refused means the program ran and said
   no, and after a timeout what it did is not known. The pair's removal is tried either way.

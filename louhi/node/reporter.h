@@ -39,15 +39,22 @@ class StatusReporter : public std::enable_shared_from_this<StatusReporter> {
   // nothing and never calls back.
   using Publish = std::function<void(const model::NodeStatus&)>;
 
+  // Called with each of Louhi's health checks after every answer of the
+  // runtime, changed or not, as Publish is. A check stands for `valid_for`: one
+  // not given again by then is out of date, and the node not ready.
+  using PushCheck = std::function<void(const Check&, std::chrono::milliseconds valid_for)>;
+
   // `fixed` is what does not change while the node runs: its id, and what the
   // operator allows and offers. The runtime's answer and the store's state are
-  // filled in here. `publish` may be empty. Everything by reference, and the
+  // filled in here. `publish` and `push`
+  // may be empty. Everything by reference, and the
   // clock's sources, outlive stop().
   StatusReporter(runtime::Driver& driver, const agent::Desired& desired, store::Store& store, Facts fixed, agent::Clock clock, runtime::Executor executor,
-                 dannan::status::ScopedLogger logger, Publish publish, Options options);
+                 dannan::status::ScopedLogger logger, Publish publish, PushCheck push, Options options);
   StatusReporter(runtime::Driver& driver, const agent::Desired& desired, store::Store& store, Facts fixed, agent::Clock clock, runtime::Executor executor,
-                 dannan::status::ScopedLogger logger, Publish publish = {})
-      : StatusReporter(driver, desired, store, std::move(fixed), std::move(clock), std::move(executor), std::move(logger), std::move(publish), Options()) {}
+                 dannan::status::ScopedLogger logger, Publish publish = {}, PushCheck push = {})
+      : StatusReporter(driver, desired, store, std::move(fixed), std::move(clock), std::move(executor), std::move(logger), std::move(publish), std::move(push),
+                       Options()) {}
 
   // Waits on nothing; thread-safe.
   void start();
@@ -72,6 +79,7 @@ class StatusReporter : public std::enable_shared_from_this<StatusReporter> {
   const runtime::Executor _executor;
   const dannan::status::ScopedLogger _logger;
   const Publish _publish;
+  const PushCheck _push;
   const Options _options;
 
   mutable dannan::contract::Mutex _mutex;

@@ -15,7 +15,7 @@
 namespace louhi::node {
 
 StatusReporter::StatusReporter(runtime::Driver& driver, const agent::Desired& desired, store::Store& store, Facts fixed, agent::Clock clock,
-                               runtime::Executor executor, dannan::status::ScopedLogger logger, Publish publish, Options options)
+                               runtime::Executor executor, dannan::status::ScopedLogger logger, Publish publish, PushCheck push, Options options)
     : _driver(driver),
       _desired(desired),
       _store(store),
@@ -24,6 +24,7 @@ StatusReporter::StatusReporter(runtime::Driver& driver, const agent::Desired& de
       _executor(std::move(executor)),
       _logger(std::move(logger)),
       _publish(std::move(publish)),
+      _push(std::move(push)),
       _options(options) {}
 
 void StatusReporter::start() { ask(); }
@@ -58,6 +59,12 @@ void StatusReporter::answered(runtime::Result<runtime::RuntimeInfo> answer) {
     facts.runtime_error = answer.error().message;
   }
   auto now = node_status(facts, _desired.assignments(), _sequence + 1, _clock.wall->unix_ms());
+  if (_push) {
+    // One answer may come late: the next is asked for after the interval and
+    // may take its whole deadline.
+    const auto valid_for = 2 * _options.interval + std::chrono::duration_cast<std::chrono::milliseconds>(_options.describe_deadline);
+    for (const auto& check : health_checks(facts, now)) _push(check, valid_for);
+  }
   if (_unwritten || !_last || !same_report(*_last, now)) {
     ++_sequence;
     _unwritten = false;

@@ -9,12 +9,15 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 #include "louhi/version.h"
 
 namespace louhi::node {
 
 namespace {
+
+constexpr const char* kStoreNotWhole = "the store holds only what was declared since this node started";
 
 // Text from outside, cut to `maximum` bytes and stopped at any NUL.
 std::string bounded(const std::string& text, size_t maximum) {
@@ -66,7 +69,7 @@ model::NodeStatus node_status(const Facts& facts, const std::vector<agent::Assig
                               : "the runtime has no user namespaces: root in a container is root on the node; no task is launched");
     }
   }
-  if (!facts.store_whole) add(out.conditions, "the store holds only what was declared since this node started");
+  if (!facts.store_whole) add(out.conditions, kStoreNotWhole);
 
   uint64_t cpu = 0;
   uint64_t memory = 0;
@@ -79,6 +82,27 @@ model::NodeStatus node_status(const Facts& facts, const std::vector<agent::Assig
   out.allocated.cpu_millis = saturated(cpu);
   out.allocated.memory_mib = saturated(memory);
   return out;
+}
+
+std::vector<Check> health_checks(const Facts& facts, const model::NodeStatus& status) {
+  using dannan::status::Health;
+  Check runtime{"louhi.runtime", Health::ready, {}};
+  for (const auto& condition : status.conditions) {
+    if (condition == kStoreNotWhole) continue;
+    if (!runtime.reason.empty()) runtime.reason += ". ";
+    runtime.reason += condition;
+  }
+  if (!status.ready) {
+    runtime.health = Health::not_ready;
+  } else if (!runtime.reason.empty()) {
+    runtime.health = Health::degraded;
+  }
+  Check store{"louhi.store", Health::ready, {}};
+  if (!facts.store_whole) {
+    store.health = Health::degraded;
+    store.reason = kStoreNotWhole;
+  }
+  return {std::move(runtime), std::move(store)};
 }
 
 bool same_report(const model::NodeStatus& a, const model::NodeStatus& b) {

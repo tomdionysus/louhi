@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "dannan/status/readiness.h"
 #include "louhi/agent/specs.h"
 #include "louhi/model/records.h"
 #include "louhi/runtime/driver.h"
@@ -47,6 +48,20 @@ struct Facts {
 // running, saturating. Text from the runtime is cut to the record's bounds,
 // so the result always validates.
 model::NodeStatus node_status(const Facts& facts, const std::vector<agent::Assignment>& placed, uint64_t sequence, uint64_t observed_unix_ms);
+
+// One of Louhi's checks in the node's health (dannan/status/readiness.h). The
+// reason may hold a path: only for callers with a credential.
+struct Check {
+  std::string name;
+  dannan::status::Health health = dannan::status::Health::ready;
+  std::string reason;
+};
+
+// `status`, made from `facts`, as health checks. louhi.runtime: not_ready when
+// no task can be launched here, degraded when tasks run without something the
+// runtime should enforce. louhi.store: degraded until the store is whole.
+// Always both, so a check that recovers says so.
+std::vector<Check> health_checks(const Facts& facts, const model::NodeStatus& status);
 
 // Whether two reports say the same thing, sequence and time aside: a node
 // writes and advertises again only when they differ.

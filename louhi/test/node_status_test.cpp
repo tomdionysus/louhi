@@ -11,7 +11,9 @@
 // it cannot or is degraded named as a condition. A node that cannot reach its
 // runtime, or whose runtime cannot enforce memory limits, is not ready unless
 // the operator allows the latter. The record always validates, whatever the
-// runtime said.
+// runtime said. The same facts are the node's health checks: louhi.runtime,
+// not ready where the record is not and degraded where the operator allows a
+// lack, and louhi.store, degraded until the store is whole.
 
 #include <gtest/gtest.h>
 
@@ -247,4 +249,37 @@ TEST(NodeStatus, SameFactsSameReportApartFromSequenceAndTime) {
   facts.runtime->limits_pids = false;
   b = node::node_status(facts, {}, 3, 3);
   EXPECT_FALSE(node::same_report(a, b));
+}
+
+TEST(NodeStatus, ALackTheOperatorAllowsDegradesTheHealthAndOneNotAllowedEndsIt) {
+  node::Facts facts;
+  facts.self = test::node_id(1);
+  facts.runtime = capable();
+  facts.runtime->limits_memory = false;
+  facts.runtime->limits_pids = false;
+
+  auto checks = node::health_checks(facts, node::node_status(facts, {}, 1, 1));
+  ASSERT_EQ(checks.size(), 2u);
+  EXPECT_EQ(checks[0].name, "louhi.runtime");
+  EXPECT_EQ(checks[0].health, dannan::status::Health::not_ready);
+  EXPECT_EQ(checks[0].reason, "the runtime cannot enforce memory limits; no task is launched. the runtime cannot enforce process limits");
+
+  facts.allow_unenforced_memory = true;
+  checks = node::health_checks(facts, node::node_status(facts, {}, 1, 1));
+  ASSERT_EQ(checks.size(), 2u);
+  EXPECT_EQ(checks[0].health, dannan::status::Health::degraded);
+}
+
+TEST(NodeStatus, AStoreThatIsNotWholeIsNotTheRuntimesFault) {
+  node::Facts facts;
+  facts.self = test::node_id(1);
+  facts.runtime = capable();
+  facts.store_whole = false;
+  const auto checks = node::health_checks(facts, node::node_status(facts, {}, 1, 1));
+  ASSERT_EQ(checks.size(), 2u);
+  EXPECT_EQ(checks[0].health, dannan::status::Health::ready);
+  EXPECT_EQ(checks[0].reason, "");
+  EXPECT_EQ(checks[1].name, "louhi.store");
+  EXPECT_EQ(checks[1].health, dannan::status::Health::degraded);
+  EXPECT_EQ(checks[1].reason, "the store holds only what was declared since this node started");
 }

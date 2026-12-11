@@ -407,7 +407,10 @@ class Hosted {
     fixed.offer_memory_mib = options.offer_memory_mib;
     louhi::node::StatusReporter::Publish publish;
     if (_events) publish = [this](const louhi::model::NodeStatus& status) { _events->node_status(status); };
-    _reporter = std::make_shared<louhi::node::StatusReporter>(_driver, _desired, _store, std::move(fixed), clock, _io.executor(), _logger, std::move(publish));
+    _reporter = std::make_shared<louhi::node::StatusReporter>(_driver, _desired, _store, std::move(fixed), clock, _io.executor(), _logger, std::move(publish),
+                                                              [this](const louhi::node::Check& check, std::chrono::milliseconds valid_for) {
+                                                                _context.readiness().set(check.name, check.health, check.reason, valid_for);
+                                                              });
 
     _api.emplace(_store, dannan::contract::system_wall_clock(), _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000),
                  _events.get());

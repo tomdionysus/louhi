@@ -32,8 +32,9 @@ browser); that script is not in git.
 
 **In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
 Dagda 0.9.0 is tagged; nothing packaged on it). Written, none of it
-compiled: the store adapter, the commit answer's tests, the API's listener and client, and the Lugh
-plugin with its test. Next is the rest of step 2. Louhi waits in the board's queue for two cores. Found by reading:
+compiled: the store adapter, the commit answer's tests, the API's listener and client, the Lugh
+plugin, and every test's move to 0.15.0. Next in step 2 are the two roots, `tools/louhi_ctl.cpp`
+and `tools/louhi_node.cpp`. Louhi waits in the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -71,12 +72,10 @@ Steps, in order:
      builds them. The node: `supervise::add_relaxation_setting` for the API's `groups` and
      `certificate` and the issuer's `groups` and `peer`. `louhi-ctl`: `groups` and `peer`, WARNing
      to stderr through a `ConsoleSink`; `ClientTrust(environment)` when no `--ca` is given.
-   - The tests: `status::null_sink()` has gone (`std::make_shared<status::NullSink>()`), in
-     `api_http`, `api`, `node_reporter`, `store_dagda_space`, `store_dagda`, `store`,
-     `agent_store_bindings`, `events` and `agent`; `steady_time_source()` and
-     `system_wall_clock()` in `agent_docker`, `api_http` and `runtime_docker_driver`;
-     `ioc_check_test.cpp:42` names the old calls it forbids. `api_http`'s HTTPS tests need Dannan's
-     `test/fixtures/tls_tuning.h` (`classical_tuning()`), their PKI being ES256.
+   - **Written:** the tests' sinks (`status::NullSink`), clocks and TLS lists (`classical_tuning()`,
+     the HTTPS tests' PKI being ES256). Check on the first run: `api_http`'s
+     `ConnectingSpendsTheSameDeadlineAsTheAnswer`, the client's connector now keeping its deadline
+     on the injected clock.
 3. **Tests written, the old answer still behind the function, so that they run red once.** The
    commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
    pure function on `mutation.settled` alone (`dagda::MutationSettled`, `context.h:170-179`; the

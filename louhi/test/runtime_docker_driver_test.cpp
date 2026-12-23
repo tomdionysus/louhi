@@ -63,8 +63,7 @@ class DockerDriverTest : public ::testing::Test {
   void SetUp() override {
     if (socket_path() == nullptr) GTEST_SKIP() << "LOUHI_DOCKER_SOCKET is not set";
     _thread = std::thread([this] { _io.run(); });
-    driver = std::make_unique<docker::DockerDriver>(std::make_shared<docker::LocalHttp>(executor(), socket_path()), dannan::contract::steady_time_source(),
-                                                    Registries({"docker.io"}, {}));
+    driver = std::make_unique<docker::DockerDriver>(std::make_shared<docker::LocalHttp>(executor(), socket_path()), steady, Registries({"docker.io"}, {}));
     task = model::TaskId::random();
   }
   void TearDown() override {
@@ -137,6 +136,7 @@ class DockerDriverTest : public ::testing::Test {
     return created.ok() ? created.value() : std::string();
   }
 
+  const dannan::contract::SteadyTimeSource steady;
   std::unique_ptr<Driver> driver;
   model::TaskId task;
 

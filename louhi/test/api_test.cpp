@@ -23,10 +23,12 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
 #include <boost/json.hpp>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/events/events.h"
 #include "louhi/model/codec.h"
@@ -44,7 +46,7 @@ namespace json = boost::json;
 
 namespace {
 
-dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(dannan::status::null_sink(), "test"); }
+dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"); }
 
 api::Grant grant_of(std::vector<std::string> scopes, std::string subject = "alice") { return api::Grant(std::move(subject), scopes, 0); }
 

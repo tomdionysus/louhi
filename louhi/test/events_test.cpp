@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/api/api.h"
 #include "louhi/model/codec.h"
@@ -154,7 +155,9 @@ struct ApiEventsTest : EventsTest {
   boost::asio::io_context io;
   store::MemoryStore store;
   test::FakeDriver images;
-  api::Api api{store, wall, self, images, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "test"), store::Deadline(1000), &events};
+  api::Api api{
+      store,  wall, self, images, io.get_executor(), dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"), store::Deadline(1000),
+      &events};
   api::Grant admin{"root", std::vector<std::string>{"louhi:admin"}, 0};
 
   ApiEventsTest() { images.digests = {{"alpine", "sha256:" + std::string(64, 'b')}}; }

@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/store/dagda_store.h"
 #include "louhi/test/fixtures/fake_register_space.h"
@@ -53,7 +54,8 @@ struct DagdaStoreTest : ::testing::Test {
     store::DagdaStore::Options options;
     options.backoff = milliseconds(1000);
     options.after = [this](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); };
-    store = std::make_shared<store::DagdaStore>(space, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "test"), options);
+    store = std::make_shared<store::DagdaStore>(space, io.get_executor(), dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"),
+                                                options);
   }
   void settle() {
     io.restart();

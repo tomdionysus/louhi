@@ -14,6 +14,7 @@
 
 #include <boost/asio/io_context.hpp>
 
+#include "dannan/status/log.h"
 #include "louhi/agent/store_bindings.h"
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
@@ -25,7 +26,7 @@ namespace asio = boost::asio;
 
 namespace {
 
-dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(dannan::status::null_sink(), "test"); }
+dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"); }
 
 struct StoreDesiredTest : ::testing::Test {
   asio::io_context io;

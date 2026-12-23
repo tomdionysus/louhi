@@ -39,7 +39,8 @@ const std::vector<Rule>& rules() {
   static const std::vector<Rule> all = {
       {"a clock",
        std::regex(R"(\b(\w+_clock|Clock)::now\s*\(|\bstd::time\s*\(|\b(steady_time_source|system_wall_clock|SteadyTimeSource|SystemWallClock)\b)"),
-       {"std::chrono::steady_clock::now()", "Clock::now() + deadline", "std::time(nullptr)", "dannan::contract::steady_time_source()"},
+       {"std::chrono::steady_clock::now()", "Clock::now() + deadline", "std::time(nullptr)", "dannan::contract::SteadyTimeSource steady;",
+        "dannan::contract::SystemWallClock wall;"},
        {"_time.now()", "_time->now()", "const dannan::contract::TimeSource& time"}},
       {"the environment",
        std::regex(R"(\bstd::getenv\b|::getenv\b|\b(secure_getenv|setenv|process_environment|gethostname)\b)"),

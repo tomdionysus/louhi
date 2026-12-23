@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/agent/store_bindings.h"
 #include "louhi/model/keys.h"
@@ -44,7 +45,7 @@ void put(store::Store& s, asio::io_context& io, const std::string& key, model::B
   ASSERT_TRUE(done);
 }
 
-dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(dannan::status::null_sink(), "test"); }
+dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"); }
 
 }  // namespace
 

@@ -34,11 +34,13 @@
 
 #include <algorithm>
 #include <boost/asio/io_context.hpp>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/runtime/labels.h"
 #include "louhi/test/fixtures/fake_desired.h"
@@ -111,7 +113,7 @@ struct AgentTest : ::testing::Test {
   void make_agent() {
     Clock clock{&time, &wall, [this](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); }};
     agent = std::make_shared<Agent>(driver, desired, reports, self_node, clock, io.get_executor(),
-                                    dannan::status::ScopedLogger(dannan::status::null_sink(), "agent"), policy);
+                                    dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "agent"), policy);
   }
   // Runs everything ready, until nothing is.
   void settle() {

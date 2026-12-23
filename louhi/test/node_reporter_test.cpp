@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
@@ -68,7 +69,7 @@ struct NodeReporter : ::testing::Test {
   void make() {
     agent::Clock clock{&time, &wall, [this](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); }};
     reporter = std::make_shared<node::StatusReporter>(
-        driver, desired, store, fixed, clock, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "node"),
+        driver, desired, store, fixed, clock, io.get_executor(), dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "node"),
         [this](const model::NodeStatus& status) { published.push_back(status); },
         [this](const node::Check& check, milliseconds valid_for) { readiness.set(check.name, check.health, check.reason, valid_for); });
   }

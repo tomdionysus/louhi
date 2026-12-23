@@ -93,8 +93,9 @@ TEST(AgentOnDocker, RunsAndStopsARealTask) {
   auto work = asio::make_work_guard(io);
   std::thread runner([&] { io.run(); });
 
-  runtime::docker::DockerDriver driver(std::make_shared<runtime::docker::LocalHttp>(io.get_executor(), socket), dannan::contract::steady_time_source(),
-                                       runtime::Registries({"docker.io"}, {}));
+  const dannan::contract::SteadyTimeSource steady;
+  const dannan::contract::SystemWallClock wall;
+  runtime::docker::DockerDriver driver(std::make_shared<runtime::docker::LocalHttp>(io.get_executor(), socket), steady, runtime::Registries({"docker.io"}, {}));
   StaticDesired desired;
   Waiting reports;
   const model::NodeId self = model::NodeId::random();
@@ -133,8 +134,7 @@ TEST(AgentOnDocker, RunsAndStopsARealTask) {
   // Nor can any bound storage yet (ext4); the refusal is tested against the
   // fake, and the runtime's refusal of a bound by the driver's test.
   policy.allow_unbounded_storage = true;
-  Clock clock{&dannan::contract::steady_time_source(), &dannan::contract::system_wall_clock(),
-              [&io](std::chrono::milliseconds delay, std::function<void()> fn) {
+  Clock clock{&steady, &wall, [&io](std::chrono::milliseconds delay, std::function<void()> fn) {
                 auto timer = std::make_shared<asio::steady_timer>(io, delay);
                 timer->async_wait([timer, fn = std::move(fn)](const boost::system::error_code& failed) {
                   if (!failed) fn();
@@ -142,7 +142,7 @@ TEST(AgentOnDocker, RunsAndStopsARealTask) {
               }};
   auto agent = std::make_shared<Agent>(
       driver, desired, reports, self, clock, io.get_executor(),
-      dannan::status::ScopedLogger(dannan::status::console_sink(dannan::status::LogFormat::text, dannan::status::LogLevel::info), "agent"), policy);
+      dannan::status::ScopedLogger(dannan::status::console_sink(dannan::status::LogFormat::text, dannan::status::LogLevel::info, wall), "agent"), policy);
   agent->start();
   // On every way out, a failed ASSERT's early return included: the io stops
   // and its thread is joined before the agent and the driver go, so a

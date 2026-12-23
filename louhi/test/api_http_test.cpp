@@ -47,8 +47,10 @@
 #include "dannan/identity/signing.h"
 #include "dannan/listen/certificates.h"
 #include "dannan/listen/connector.h"
+#include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "louhi/api/client.h"
 #include "louhi/api/http.h"
 #include "louhi/model/codec.h"
@@ -80,11 +82,11 @@ struct HttpTest : ::testing::Test {
   dannan::test::SteppedWall wall;
   // The clients' deadlines here run on the timers' own clock, but for the test
   // that steps one.
-  const dannan::contract::TimeSource& steady = dannan::contract::steady_time_source();
+  const dannan::contract::SteadyTimeSource steady;
   OneTokenVerifier verifier;
   api::Authenticator authenticator{verifier, wall};
   test::FakeDriver images;
-  api::Api api{store, wall, test::node_id(1), images, io.get_executor(), dannan::status::ScopedLogger(dannan::status::null_sink(), "test")};
+  api::Api api{store, wall, test::node_id(1), images, io.get_executor(), dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test")};
   std::unique_ptr<api::HttpServer> server;
 
   static api::HttpConfig plain_config() {
@@ -96,7 +98,8 @@ struct HttpTest : ::testing::Test {
 
   void start(const api::HttpConfig& config = plain_config()) { start(config, steady); }
   void start(const api::HttpConfig& config, const dannan::contract::TimeSource& time) {
-    server = std::make_unique<api::HttpServer>(io, api, authenticator, time, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+    server = std::make_unique<api::HttpServer>(io, api, authenticator, time, config,
+                                               dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"));
     server->start();
   }
   void start(std::chrono::milliseconds read_timeout) {
@@ -464,7 +467,7 @@ TEST_F(HttpTest, AClientThatCannotConnectSaysSo) {
 }
 
 TEST_F(HttpTest, ServingNeedsAListener) {
-  api::HttpServer none(io, api, authenticator, steady, api::HttpConfig{}, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+  api::HttpServer none(io, api, authenticator, steady, api::HttpConfig{}, dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"));
   EXPECT_THROW(none.start(), std::invalid_argument);
 }
 
@@ -495,11 +498,12 @@ TEST_F(HttpTest, TheClientSpeaksToTheServerOverHttps) {
   api::HttpsListen https;
   https.host = "127.0.0.1";
   https.certificates = pki.server();
+  https.tuning = dannan::test::classical_tuning();
   config.tls = https;
   start(config);
   EXPECT_EQ(server->port(), 0u) << "no plain listener";
   ASSERT_NE(server->tls_port(), 0u);
-  api::Client client(io, api::Endpoint{true, "127.0.0.1", server->tls_port()}, steady, pki.trust());
+  api::Client client(io, api::Endpoint{true, "127.0.0.1", server->tls_port()}, steady, pki.trust(), dannan::test::classical_tuning());
   const auto r = ask(client, "admin");
   ASSERT_TRUE(r.ok()) << r.error().message;
   EXPECT_EQ(r.value().status, 200u);
@@ -512,6 +516,7 @@ TEST_F(HttpTest, HttpsAgreesItsKeysByThePostQuantumHybridOrACurve) {
   api::HttpsListen https;
   https.host = "127.0.0.1";
   https.certificates = pki.server();
+  https.tuning = dannan::test::classical_tuning();
   config.tls = https;
   start(config);
   const auto port = server->tls_port();
@@ -529,7 +534,7 @@ TEST_F(HttpTest, CertificatesThatCannotBeLoadedAreRefusedAtStart) {
   https.host = "127.0.0.1";
   https.certificates = {dir.path() / "none.crt", dir.path() / "none.key", {}};
   config.tls = https;
-  api::HttpServer refused(io, api, authenticator, steady, config, dannan::status::ScopedLogger(dannan::status::null_sink(), "test"));
+  api::HttpServer refused(io, api, authenticator, steady, config, dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"));
   EXPECT_THROW(refused.start(), std::runtime_error);
 }
 

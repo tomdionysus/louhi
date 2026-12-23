@@ -70,7 +70,9 @@ sudo chown louhi:louhi /etc/louhi/cluster.key
 
 # The node's key custody, its own on every node, made once. The credential's
 # root is printed once, straight into systemd-creds.
-sudo apt install dannan-tools
+# The tool is of the Dannan the package is built on: a newer one writes a custody
+# this node cannot read.
+sudo apt install 'dannan-tools=0.14.*'
 sudo install -d -o louhi -g louhi -m 0700 /var/lib/louhi
 sudo install -d -m 0700 /etc/credstore.encrypted
 sudo -u louhi dannan-custody init --state /var/lib/louhi --credential louhi-root \

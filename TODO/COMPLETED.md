@@ -4,6 +4,25 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The package installs, and its custody steps proven (2026-12-23)
+
+The steps of `docs/packaging.md`, "To bring a node up after installing", run as written (with
+`-y` for apt) in a temporary unprivileged `debian:trixie` container with the built package and a
+throwaway key, on the maintainer's yes; three runs, one per fix, and two faults found:
+- **The package did not install on a fresh machine.** At debhelper level 13 `dh_installsysusers`
+  runs only when asked for, so `debian/louhi.sysusers` was never packaged, no `louhi` user was
+  made, and the postinst's `chown` failed. Mended by `dh-sequence-installsysusers` in
+  `debian/control`; the user is made before the service and secrets steps; lintian clean. No
+  Louhi package was ever published.
+- **The document installed a key tool the node cannot follow.** `apt install dannan-tools` gives
+  0.15.0, whose custody is version 2; the node on 0.14.2 said "not a key custody file". The
+  step now asks for `dannan-tools=0.14.*`.
+The third run: the install and all six commands before `systemctl edit` ended well; the node, as
+`louhi` with the credential opened by hand, took its custody, ran for 20 s and stopped cleanly;
+without the credential it refused, naming it. Not run, there being no systemd: `systemctl edit`,
+`enable --now` and the unit's own confinement. No TPM: `systemd-creds` sealed to the host's key.
+No Docker there, so no task ran. No C++ changed, so no gate. Containers, keys and files removed.
+
 ## The network drivers on a real kernel, and the node's own traffic filtered (2026-12-23)
 
 Found by reading before the trial: `render()` hooked forwarded packets only, so a task and its own

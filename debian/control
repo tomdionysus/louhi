@@ -4,6 +4,7 @@ Priority: optional
 Maintainer: tomdionysus <tomdionysus@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
+ dh-sequence-installsysusers,
  cmake,
  libdannan-dev (>= 0.14.2),
  libdannan-dev (<< 0.15~),

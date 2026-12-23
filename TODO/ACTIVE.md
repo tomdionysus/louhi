@@ -15,22 +15,26 @@ API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's se
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
 **State (2026-12-23):** everything is on `develop` and both remotes (`COMPLETED.md`): Dagda
-0.8.6 repinned with hosted CI green, the two-node run done, the dependency audit done (nothing
-to update), the maintainer's ruling on a cluster of one applied.
+0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
+package mended and its custody steps proven in a container, the dependency audit done (nothing to
+update), the maintainer's ruling on a cluster of one applied.
 
-**In progress (2026-12-23), two steps:**
-1. **The custody steps of `docs/packaging.md`**, once, exactly as written, in a temporary
-   `debian:trixie` container on a Pi with the built package and a throwaway key (the
-   maintainer: "Yes, in a container"); steps that need systemd or a TPM are reported.
-2. **The Dagda 0.9.0 move on a feature branch** (the rule below): Dagda's `develop` in a private
+**In progress (2026-12-23):**
+1. **The Dagda 0.9.0 move on a feature branch** (the rule below): Dagda's `develop` in a private
    prefix, then the `settled` answers in `store/dagda_space.cpp:149-152`, tests first.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
 settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s
 (`proxy_delay`), so a task's first connection is slow; Docker's own FORWARD policy may drop
 traffic between tasks on a real node, which a private namespace cannot show; `louhi-node` runs as
-`louhi`, while `ip`, `nft` and `nsenter` need CAP_NET_ADMIN and CAP_SYS_ADMIN. The VRF attach has
-not run on a kernel. The two runs approved are spent: another needs the maintainer's yes.
+`louhi`, and its unit grants CAP_SYS_ADMIN but not CAP_NET_ADMIN, which `ip` and `nft` need. The
+VRF attach has not run on a kernel. The two runs approved are spent: another needs the maintainer's yes.
+
+Left by the custody run, small, neither mended: the postinst's closing words name the cluster key
+and the configuration but not custody, without which the node refuses to start; and with no
+Docker socket the agent logs four or five warnings a second for as long as it lasts. At the
+Dannan repin, `docs/packaging.md`'s `dannan-tools=0.14.*` moves with it: 0.15.0's custody is
+version 2, which an older node refuses, and an older custody needs `dannan-custody upgrade`.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both

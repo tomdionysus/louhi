@@ -31,11 +31,13 @@ Dagda 0.9.0 also adds a typed outcome to `MutationEvidence` (taken up from Louhi
 yet, against a refusal, nothing written. At the 0.9.0 repin `DagdaSpace::commit` answers a
 refusal 503 `not_written` and only a late commit `not_confirmed`, with a test that forces each,
 and the README's clock paragraph says so.
-The form (Dagda, 2026-12-23, on its `develop` `cbe0fbf78`, CI green, no tag yet):
-`evidence.mutation.settled`, a `MutationSettled`: `committed` (it stood), `refused` (nothing
-happened, `mutation.why` says why: answer `not_written`), `may_land` (too late to be sure: answer
-`not_confirmed`; read before a retry). No parsing of `why`. Dagda's case
-`Context.EveryCommitSaysHowItSettled`; its `docs/guide/registers.md`.
+The form (Dagda's `develop` `cbe0fbf78`, CI green, no tag yet; read in its guide's table, the
+first word from Dagda having named three of five): `evidence.mutation.settled`, a
+`MutationSettled`, with no parsing of `why`. At the repin: `finished` is done; `refused` is
+refused for a conflict, as now, else 503 `not_written` (nothing was written); `short_of_majority`
+(stands here only), `stopped` (nothing said of what was written), `may_land` and any value not
+known are 503 `not_confirmed`, as all are today. A test forces each of the five and one unknown.
+Dagda's case `Context.EveryCommitSaysHowItSettled`; its `docs/guide/registers.md`.
 
 The next steps, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh
 go first):

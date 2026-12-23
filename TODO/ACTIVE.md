@@ -36,7 +36,7 @@ the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
-  `cbe0fbf78` (which still calls itself 0.8.6), and Lugh's `feature/crypto-update` `f1ea149` with
+  `cbe0fbf78` (which still calls itself 0.8.6), and Lugh's `feature/crypto-update` `63dd57a` with
   `LUGH_BUILD_NODE=OFF`. Lir stays off (`LOUHI_BUILD_LIR`): no release of it is on 0.15.0.
 - Copies to read, not in git: `build/dannan-0150`, `build/dagda-develop`, `build/lugh-crypto`.
   The whole root is in Dannan's `README.md` and in Dagda's `README.md:95-110`.
@@ -45,7 +45,12 @@ Steps, in order:
 1. The prefix: `build/stack-090/prefix.sh <address> cbe0fbf78 <lugh commit>` (written, not run; not
    in git), on two claimed cores. Aonbharr's session is building the same Dagda commit on Dannan
    0.15.0 and lets Louhi copy it; the script does so where it is, and otherwise builds Dagda itself.
-   Lugh's session has been asked whether `63dd57a`, the branch's head now, is the commit to build.
+   The Lugh commit is `63dd57a` (its session, 2026-12-23: right for the client on 0.15.0, but never
+   compiled anywhere, so a compile error goes to that session). It wants Boost 1.92.0 exactly and
+   OpenSSL 3.5; `client_relying_party_test.cpp` and `client_https_test.cpp` on its branch show the
+   constructors' new shape. Aonbharr's prefix is `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
+   on node-a or node-b first and then on all; its session says when it is there. It has not been
+   tried moved: check with `ldd` that Dannan and Dagda both come from the copy.
 2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
    old commit answer kept behind the new function):
    - `store/dagda_space`: `Head.hash` 48 bytes (`Digest48`; `store/register_space.h:32`);
@@ -69,7 +74,8 @@ Steps, in order:
    - The tests' uses of `steady_time_source()` and `system_wall_clock()` (`agent_docker_test`,
      `api_http_test`, `runtime_docker_driver_test`).
 3. The commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
-   pure function on `mutation.settled` alone. `finished` is done; `refused` is `Kind::refused` (503
+   pure function on `mutation.settled` alone (`dagda::MutationSettled`, `context.h:170-179`; the
+   evidence is at `context.h:191` and `:321`). `finished` is done; `refused` is `Kind::refused` (503
    `not_written`), naming the key when there is a `conflict`; `may_land`, `short_of_majority`,
    `stopped` and any value unknown are `Kind::timed_out` (503 `not_confirmed`). `why` is carried,
    never read. A test for each of the six in `store_dagda_space_test.cpp`: red once on the old

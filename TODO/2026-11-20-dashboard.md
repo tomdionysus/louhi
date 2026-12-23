@@ -27,10 +27,11 @@ taken at a tag. What that asks of Louhi:
 - The manifest, the module and the API answer CORS for the console's origin, on
   errors and event streams too, with the preflight answered without a token and
   `ETag` and `WWW-Authenticate` exposed. It comes from Dannan's HTTP core.
-- Every route wants a `louhi:` scope (written on `feature/scope-every-route`).
+- Every route wants a `louhi:` scope (done).
 - In the plugin the token is the console's. Standalone, the library signs its
   requests with a session cookie and a CSRF token, where this design has the page
-  hold a bearer token: to settle when the screens are begun.
+  hold a bearer token: to settle with the server's sign-in (Order, 3). The page is
+  written as the library has it, and until then works with the stand-in only.
 
 ## Configuration
 
@@ -74,6 +75,10 @@ What exists (design, "The endpoints") plus, each behind its scope:
 
 ## The screens
 
+Built 2026-12-23 but for what `/v1` does not answer yet: a quota's use, a task's
+events, unpark. The task list shows what each task was asked to be; its state is on
+its own screen.
+
 - **Cluster**: nodes, their readiness, capacity and tasks; what this node sees.
 - **Projects**: quota against use, task definitions, tasks by state.
 - **Task**: its definition, every node's status, its events, and stop or
@@ -100,5 +105,7 @@ What exists (design, "The endpoints") plus, each behind its scope:
    events, unpark (no dependency).
 3. Password sign-in and session tokens, on Dannan's credential helper and
    keyed limits (in no Dannan release yet: queued for Dannan 0.12.0).
-4. The screens, on `tir-admin-ui`, with both entries from the start.
+4. Done (2026-12-23), ahead of 3 and the rest of 2: the screens, on `tir-admin-ui`,
+   with both entries, written against `/v1` as it stands,
+   and tested against a stand-in of it (`dashboard/`).
 5. Static serving and the SPA fallback, on Dannan's HTTP core (Q1).

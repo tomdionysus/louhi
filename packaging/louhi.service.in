@@ -1,7 +1,7 @@
 [Unit]
 Description=Louhi compute node
 Documentation=man:louhi-node(1)
-After=network-online.target docker.service
+After=network-online.target docker.service time-sync.target
 Wants=network-online.target
 
 [Service]

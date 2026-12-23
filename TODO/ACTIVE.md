@@ -6,8 +6,7 @@ of this file.
 ## Resume here
 
 **Resumed** (the maintainer, 2026-12-23; the stop of 2026-12-11 had been lifted for all on
-2026-12-13). `develop` is `f8913ef` on GitHub and the forge; the forge hold is lifted, so both
-remotes take every push again.
+2026-12-13). The forge hold is lifted: GitHub and the forge both take every push.
 
 Since the stop (the coordinating session's plan): Dagda 0.8.5 and 0.8.6 are on apt; Dannan
 0.15.0 is staged, not on apt; **the stack repins once, onto Dannan 0.16.0** (SONAME is
@@ -15,12 +14,37 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-Asked of the coordinating session (2026-12-23), and waiting: whether the single two-node run
-goes on Dagda 0.8.6 rather than 0.8.5 (recommended), after repinning `develop` and CI to 0.8.6
-from a fresh build tree. Answered to it the same day: the clock question (Louhi stores and
-compares no hybrid stamp); one finding kept for the repin: a `ClockOutOfBounds` thrown out of
-Dagda's commit would be answered 500 (`api.cpp:245`), not 503; a typed 503 and its test come
-with the move to the Dannan that throws it.
+**Landed: Dagda 0.8.6** (`COMPLETED.md`), the unit after `time-sync.target`. A clock refusal
+needs no code: Dagda's asynchronous commit returns it in `mutation.why`, so the API answers it
+503 `not_confirmed` (Dagda's `context.cpp:555-569`). Dagda 0.8.6 is now on every build Pi's
+system (the coordinating session), so no prefix is needed.
+
+**Next: the one two-node run on Dagda 0.8.6**, on two free Pis (any), a board note first, logs
+kept for the coordinating session (`build/pair/`: `pair.py` with a config made from
+`run-0.8.5.json`, a probe tree with `probe_patch.py`, never committed). It adds the paged-load
+cut, a second mend on two nodes, loads timed apart, and the times of failed loads and missed
+writes. Run once.
+
+Then, at low priority (Tom's order through the coordinating session, 2026-12-23: "update
+common packages and dependencies to their latest versions"): Louhi's third-party
+dependencies to their latest releases, on a feature branch with the usual gate, audit
+before and after, CVEs fixed recorded, reported to the coordinating session. Louhi's are
+few: the Actions in `.github/workflows` (`actions/checkout@v7`,
+`codecov/codecov-action@v7`, `github/codeql-action@v4`) and the `debian:trixie` image
+(rolling, apt-current on every run); GoogleTest, Boost and OpenSSL come from Debian or the
+stack's packages, and FetchContent names only the stack, whose pins stay as planned. Hands
+off the Pis' and the Mac's system packages. No tag or release without Tom's fresh yes.
+
+Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
+is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
+one-way (read an older "0.9.0" for v20, or "0.11.0", as 0.10.0); `http::Client`'s `localhost`
+and literal addresses come in Dannan 0.17.0; until Dagda 0.10.0 an object named from a Dannan
+agreement register must also be named from a Dagda register or head space (Louhi names none).
+Dagda 0.9.0 also adds a typed outcome to `MutationEvidence` (taken up from Louhi's note,
+2026-12-23): a late flag, the deadline having answered first and the commit possibly landing
+yet, against a refusal, nothing written. At the 0.9.0 repin `DagdaSpace::commit` answers a
+refusal 503 `not_written` and only a late commit `not_confirmed`, with a test that forces each,
+and the README's clock paragraph says so.
 
 The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
@@ -467,6 +491,13 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   task not confirmed holds its place until it is read back or for the token's hour**, since within
   it a repeat may make it: holding too much is safe, too little is not. The cost: after an outage,
   runs that never landed can fill a quota for up to an hour.
+- 2026-12-23 (the coordinating session's): **the service starts `After=time-sync.target`
+  without `Wants=`**, so it waits for a node's clock where a wait service is installed and still
+  starts where none is; every node needs a time daemon (Dagda's guide, "The problem is Time"),
+  said in the README and `docs/packaging.md`, not checked by Louhi.
+- 2026-12-23 (this session's): **a commit Dagda refuses for its clock is answered
+  `not_confirmed`** until Dagda 0.9.0's typed outcome: Louhi never parses `why` to tell a refusal
+  from a late commit, and `not_confirmed` (read before writing again) is never wrong.
 - 2026-12-11 (this session's): **a write past its deadline is never said to be unwritten.** A
   write goes to Dagda first and waits for the mirror only once committed, so at the deadline it
   is in the records or may yet land: the API says `not_confirmed`, read before writing again,

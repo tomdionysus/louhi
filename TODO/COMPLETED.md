@@ -4,6 +4,24 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Dagda 0.8.6, and the service after time-sync (2026-12-23)
+
+The gate, on node-a, on Dannan 0.14.2 and Dagda 0.8.6, from a fresh build tree: release with
+g++, 492 of 494 passed and 2 skipped (both want storage quotas), built against 0.8.6 unpacked in
+a prefix; with clang and `-fsigned-char`, 492 passed and the same 2 skipped, against the system
+package once the coordinating session had installed 0.8.6 on the build Pis; tidy and check
+clean.
+
+- The pin moves to Dagda 0.8.6 (`CMakeLists.txt`, which CI's package step follows, and
+  `debian/control`), as the coordinating session planned before the one two-node run.
+- The unit starts `After=time-sync.target`, without `Wants=`; the README and
+  `docs/packaging.md` say every node needs a time daemon and its wait service.
+- 0.8.6 refuses a commit whose space is stamped past the wall's bound (`RegisterStampAhead`).
+  Feared to reach the API as a 500; read instead in Dagda's source, its asynchronous commit
+  returns every exception in its evidence, so the API answers 503 `not_confirmed`. No code and no
+  test; the README corrected. Dagda 0.9.0 adds the typed outcome that lets Louhi say
+  `not_written` (Decisions).
+
 ## A repeated run is whole, and an unconfirmed one keeps its place (2026-12-11)
 
 The gate, on node-e, on Dannan 0.14.2 and Dagda 0.8.2: with clang and

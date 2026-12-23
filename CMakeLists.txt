@@ -50,7 +50,7 @@ set(LOUHI_DANNAN_VERSION "0.14.2" CACHE STRING "Dannan's version, the least patc
 # whole version, so a binary always loads the release it was built with. Off
 # builds Louhi without the Dagda store, its records then kept in memory only.
 option(LOUHI_BUILD_DAGDA "Build the store on Dagda's head spaces" ON)
-set(LOUHI_DAGDA_VERSION "0.8.2" CACHE STRING "Dagda's version, the least patch of its minor")
+set(LOUHI_DAGDA_VERSION "0.8.6" CACHE STRING "Dagda's version, the least patch of its minor")
 # Lugh's client, for the Lugh plugin (sign-in to the API). Off builds Louhi
 # without it, and louhi-node then serves no API: there is no anonymous mode
 # (the maintainer, 2026-11-15).

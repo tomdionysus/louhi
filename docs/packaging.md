@@ -24,7 +24,7 @@ CMake install rules decide where every file goes.
 
 - Dannan's and Dagda's shared libraries, through `${shlibs:Depends}`; not
   bundled. Building needs `libdannan-dev` 0.14.2 or a later patch of 0.14,
-  `libdagda-dev` 0.8.2 or a later patch of 0.8 (the package then depends on the
+  `libdagda-dev` 0.8.6 or a later patch of 0.8 (the package then depends on the
   one Dagda release it was built with, whose SONAME is the whole version)
   and `dannan-boost1.92-dev`, the Boost the stack is built with.
 - Lugh's client, from `lugh-dev` 0.8, is a static library, linked into both
@@ -44,6 +44,14 @@ CMake install rules decide where every file goes.
   trusted, the tasks are not.
 - The configuration is a conffile, so an upgrade keeps local changes and asks
   before replacing a changed file.
+- The service starts after `time-sync.target`, and does not pull it in: a node
+  whose clock is not yet synchronised still starts. The target means
+  something only where a time daemon's wait service is enabled
+  (`chrony-wait.service` with chrony, `systemd-time-wait-sync.service` with
+  systemd-timesyncd); without one it is reached at once. Every node needs a
+  time daemon synchronised to the same sources before its store starts: Dagda
+  refuses writes to a space whose stamps are ahead of the clock, and a node
+  whose clock is far off its peers' (Dagda's guide, "The problem is Time").
 - The service is installed disabled and not started, since the packaged
   configuration is an example. An upgrade restarts it if it is enabled or
   running. Stopping it leaves the tasks running; started again, the node

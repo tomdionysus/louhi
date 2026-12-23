@@ -88,6 +88,13 @@ Steps, in order:
    Dagda and Lugh move with their tags), `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
    the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 
+**Coming from Dagda** (its session, 2026-12-23; being designed, nothing to do yet): in a split longer
+than `dead_after` both sides acknowledge register commits, and the heal keeps the later write and
+drops the other unsaid. The maintainer has ruled that no acknowledged write may be dropped, so Dagda
+will keep both as siblings for the owner to settle. It reaches Louhi: any node's API writes projects,
+quotas, definitions and tasks with unconditional puts, and Louhi reads one value a key. The stop key
+is safe, being only ever a stop. Dagda was asked how `list`, `list_at` and `changed` will show siblings.
+
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
 settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s
 (`proxy_delay`), so a task's first connection is slow; Docker's own FORWARD policy may drop

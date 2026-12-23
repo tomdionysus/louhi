@@ -17,9 +17,7 @@ kept for one release; nothing server-side before that kit (the maintainer, 2026-
 **State (2026-12-23):** everything is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned with hosted CI green, the two-node run done, the dependency audit done (nothing
 to update), the maintainer's ruling on a cluster of one applied. Nothing is in progress; nothing
-waits on the maintainer or the coordinating session. Open question: none. One loose end: the
-two-node driver's `fake_node.py` (`build/pair/`, untracked) still answers ready alone and wants
-the new spec before it is used again.
+waits on the maintainer or the coordinating session. Open question: none.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
@@ -165,7 +163,7 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    project's DNS (the maintainer, 2026-11-23).
 5. **Placement, services, address allocation** on `agree::Registers` with
    Dagda's durable `AcceptorStore` (`dagda::agree::DurableStore`, Dagda
-   0.11.0). Nothing that places across nodes, allocates addresses or keeps
+   0.9.0). Nothing that places across nodes, allocates addresses or keeps
    a service's count is built before it.
    A node that lost its state is recovered with `Agreement::recover()` from
    Dannan 0.15.0 only: in 0.14.x it can miss a register or let a forgotten
@@ -197,12 +195,11 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 | Owner | What | Release | Confirmed |
 |---|---|---|---|
-| Dagda | the collector's fix (Resume here) | 0.8.5 | in work |
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
-| Dagda | durable `AcceptorStore` | 0.11.0 | planned, no date |
+| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`, no tag (2026-12-23) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
-| Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.16.0 | on its list (the coordinating session, 2026-12-11) |
-| Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | in progress |
+| Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |
+| Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | B3 principal events | none | no |

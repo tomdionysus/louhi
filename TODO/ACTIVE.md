@@ -32,8 +32,8 @@ release `louhi-node` from a probe tree (a copy of `develop` marked `PROBE-TREE`,
 `probe_patch.py`) on a claimed Pi, copy it to the other, then `pair.py` with
 `build/pair/run-0.8.6.json` (from `run-0.8.5.json`: hosts, `/root/louhi-work/pair086/...`,
 name `0.8.6`). Corvus-mars has no Louhi work folder yet.
-In progress: the probe `louhi-node` is built on node-c (`/root/louhi-work/pair086`), node A's
-core on node-c is held, node B's (node-a or node-b) is queued; `run-0.8.6.json` has node B as
+In progress: the probe `louhi-node` is built on node-c (`/root/louhi-work/pair086`), one core
+is queued (the board keeps one wait per session), and the second Pi's is taken when it comes; `run-0.8.6.json` has node B as
 a placeholder until then.
 
 Then, at low priority (Tom's order through the coordinating session, 2026-12-23: "update

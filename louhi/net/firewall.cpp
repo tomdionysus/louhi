@@ -136,13 +136,20 @@ std::string render(const InterfacePolicy& policy) {
   out += "add table " + table + "\n";
   out += "delete table " + table + "\n";
   out += "table " + table + " {\n";
-  out += "  chain forward {\n";
-  out += "    type filter hook forward priority filter; policy accept;\n";
-  // Into the task: what the host sends out of its interface.
-  direction(out, "oifname", policy.interface, "saddr", policy.ingress);
-  // Out of it: what the host receives on its interface.
-  direction(out, "iifname", policy.interface, "daddr", policy.egress);
-  out += "  }\n";
+  // The task's packets to and from others are forwarded; those to and from its
+  // own node are input and output, and pass no forward chain.
+  const auto chain = [&](const std::string& hook, bool into, bool out_of) {
+    out += "  chain " + hook + " {\n";
+    out += "    type filter hook " + hook + " priority filter; policy accept;\n";
+    // Into the task: what the host sends out of its interface.
+    if (into) direction(out, "oifname", policy.interface, "saddr", policy.ingress);
+    // Out of it: what the host receives on its interface.
+    if (out_of) direction(out, "iifname", policy.interface, "daddr", policy.egress);
+    out += "  }\n";
+  };
+  chain("forward", true, true);
+  chain("output", true, false);
+  chain("input", false, true);
   out += "}\n";
   return out;
 }

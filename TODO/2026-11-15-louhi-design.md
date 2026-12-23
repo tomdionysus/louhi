@@ -325,6 +325,8 @@ Nothing here gives out an address or places anything.
   so it is tested as text and replaced whole. On the task's host-side
   interface: established and related traffic accepted, invalid dropped,
   the allowed rules accepted, the rest dropped, each direction alone.
+  The same rules hold between the task and its own node, whose packets are
+  input and output, not forwarded (2026-12-23).
   A group peer with no members matches nothing. Interface names are
   checked (at most 15 letters, digits and '-'), so no record can put text
   into the rules. Connection-tracking zones are per VPC and belong to the

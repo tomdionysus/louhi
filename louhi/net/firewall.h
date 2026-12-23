@@ -54,7 +54,8 @@ std::string table_name(const std::string& interface);
 // An nftables script that replaces the interface's table whole, atomically
 // when applied as one: established and related accepted, invalid dropped, the
 // rules accepted, the rest dropped, into the task (by the interface as output)
-// and out of it (as input). The policy is resolve()'s.
+// and out of it (as input), whether the other end is another machine, another
+// task or the task's own node. The policy is resolve()'s.
 std::string render(const InterfacePolicy& policy);
 
 // Applies and removes a task's table on this node. The driver that runs

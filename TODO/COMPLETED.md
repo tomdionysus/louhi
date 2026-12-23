@@ -4,6 +4,24 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The network drivers on a real kernel, and the node's own traffic filtered (2026-12-23)
+
+Found by reading before the trial: `render()` hooked forwarded packets only, so a task and its own
+node reached each other whatever its groups said, against the design. The rules now stand on the
+input and output hooks too (`louhi/net/firewall.cpp`). Text tests first and red
+(`NetFirewall.TheTasksOwnNodeIsHeldToTheSameRules`, `NetFirewall.NoGroupsAllowNothing`), then the
+mend. The gate, on node-c with one core: release with g++ 494 passed and 2 skipped (storage quotas,
+and the kernel test, which skips in a host's own network); clang with `-fsigned-char` the same;
+check and tidy clean.
+
+`louhi/test/net_kernel_test.cpp` is new: two tasks attached to one node, reachability with no
+rules, then with them, then the tables and pairs gone. It ran twice on node-c under
+`unshare --net`, each run approved by the maintainer: with the mend it passed (7.9 s); on the old
+rules it failed at lines 255 and 257 and nowhere else, task to node and node to task both
+connecting where no rule allows it. The host's nft ruleset, addresses, routes and forwarding
+settings were the same before and after each. The kernel had loaded `nft_ct` for the test's rules;
+it was unloaded. The build tree was removed.
+
 ## The dependency audit (2026-12-23)
 
 Tom's order through the coordinating session: third-party dependencies to their latest releases.

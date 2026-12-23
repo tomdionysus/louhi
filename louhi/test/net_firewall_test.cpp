@@ -12,6 +12,8 @@
 // - each direction alone, on the task's host-side interface: established
 //   and related accepted, invalid dropped, the rules accepted, the rest
 //   dropped; ingress matches the source, egress the destination;
+// - the same between the task and its own node, whose packets are not
+//   forwarded: what no rule allows is dropped there too;
 // - tcp and udp with their ports, icmp, and any protocol;
 // - the table is the task's own, replaced whole, and an interface name that
 //   is not one is refused, so no record writes into the rules.
@@ -49,6 +51,13 @@ SecurityGroup group(std::string name, std::vector<SecurityRule> ingress, std::ve
   g.ingress = std::move(ingress);
   g.egress = std::move(egress);
   return g;
+}
+
+// The lines of one chain of `text`, up to its closing brace.
+std::string chain(const std::string& text, const std::string& name) {
+  const size_t at = text.find("  chain " + name + " {\n");
+  if (at == std::string::npos) return "";
+  return text.substr(at, text.find("\n  }\n", at) + 1 - at);
 }
 
 // Whether `text` holds `line` as one whole line, ignoring its indent.
@@ -102,6 +111,24 @@ TEST(NetFirewall, EachDirectionAcceptsItsRulesAndDropsTheRest) {
   EXPECT_LT(text.find("oifname \"veth-t1\" ip saddr { 10.0.0.0/16 }"), text.find("oifname \"veth-t1\" drop"));
 }
 
+TEST(NetFirewall, TheTasksOwnNodeIsHeldToTheSameRules) {
+  const auto policy =
+      resolve("veth-t1", {group("web", {rule(RuleProtocol::tcp, 80, 80, "10.0.0.0/16")}, {rule(RuleProtocol::udp, 53, 53, "10.0.0.2/32")})}, {});
+  const std::string text = render(policy);
+  // From the node into the task: the node's own packets are output.
+  const std::string output = chain(text, "output");
+  EXPECT_TRUE(has_line(output, "type filter hook output priority filter; policy accept;")) << text;
+  EXPECT_TRUE(has_line(output, "oifname \"veth-t1\" ct state established,related accept")) << text;
+  EXPECT_TRUE(has_line(output, "oifname \"veth-t1\" ip saddr { 10.0.0.0/16 } tcp dport 80 accept")) << text;
+  EXPECT_TRUE(has_line(output, "oifname \"veth-t1\" drop")) << text;
+  // From the task to the node: input.
+  const std::string input = chain(text, "input");
+  EXPECT_TRUE(has_line(input, "type filter hook input priority filter; policy accept;")) << text;
+  EXPECT_TRUE(has_line(input, "iifname \"veth-t1\" ct state established,related accept")) << text;
+  EXPECT_TRUE(has_line(input, "iifname \"veth-t1\" ip daddr { 10.0.0.2/32 } udp dport 53 accept")) << text;
+  EXPECT_TRUE(has_line(input, "iifname \"veth-t1\" drop")) << text;
+}
+
 TEST(NetFirewall, AnyProtocolMatchesOnlyThePeer) {
   const auto text = render(resolve("veth-t1", {group("all", {rule(RuleProtocol::any, 0, 0, "10.0.0.0/16")})}, {}));
   EXPECT_TRUE(has_line(text, "oifname \"veth-t1\" ip saddr { 10.0.0.0/16 } accept")) << text;
@@ -113,7 +140,7 @@ TEST(NetFirewall, NoGroupsAllowNothing) {
   EXPECT_TRUE(has_line(text, "iifname \"veth-t1\" drop")) << text;
   size_t accepting = 0;
   for (size_t at = text.find(" accept\n"); at != std::string::npos; at = text.find(" accept\n", at + 1)) ++accepting;
-  EXPECT_EQ(accepting, 2u) << "nothing accepted but what was established, each way: " << text;
+  EXPECT_EQ(accepting, 4u) << "nothing accepted but what was established, each way, forwarded and with the node: " << text;
 }
 
 TEST(NetFirewall, TheTableIsReplacedWhole) {

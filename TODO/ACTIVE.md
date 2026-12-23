@@ -19,9 +19,32 @@ kept for one release; nothing server-side before that kit (the maintainer, 2026-
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**In progress (2026-12-23):**
-1. **The Dagda 0.9.0 move on a feature branch** (the rule below): Dagda's `develop` in a private
-   prefix, then the `settled` answers in `store/dagda_space.cpp:149-152`, tests first.
+**In progress (2026-12-23): the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
+Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet. Found by reading:
+- It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
+  Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
+  Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
+  `cbe0fbf78` (which still calls itself 0.8.6), and Lugh's `feature/crypto-update` `f1ea149` with
+  `LUGH_BUILD_NODE=OFF`. Lir stays off (`LOUHI_BUILD_LIR`): no release of it is on 0.15.0.
+- Copies to read, not in git: `build/dannan-0150`, `build/dagda-develop`, `build/lugh-crypto`.
+  The whole root is in Dannan's `README.md` and in Dagda's `README.md:95-110`.
+
+Steps, in order:
+1. The prefix, by a script in `build/stack-090/`, on two claimed cores.
+2. `DagdaSpace::commit` (`store/dagda_space.cpp:148`): the answer as a pure function of
+   `dagda::RegisterEvidence`, so a test forces each of the five values and an unknown one.
+   Tests first, seen red.
+3. The port to Dannan 0.15.0: the root (`tools/louhi_node.cpp`, `tools/louhi_ctl.cpp`) makes the
+   Suite, the clocks, the files and the environment and hands them on; `run_node_program` takes the
+   Suite; `--retire`'s `Node` takes `Ports`; `dagda::Node` takes a `WrapSuite`, and `NodeOptions`
+   its `wall`, `files` and `store_files`; `Head.hash` is 48 bytes; Lugh's `HttpsClient` and
+   `RelyingParty` take a clock and an environment; the tests' `steady_time_source()` and
+   `system_wall_clock()` go. The domain id must stay as it is, SHA-256 of "louhi/domain/v1".
+4. The storage key: at 0.9.0 it stays on the cluster key's version 1 derivation, as Lugh's does,
+   so existing records stay readable; it moves at Dagda 0.10.0 (Next, item 3). To check in Dagda's
+   code: `storage_key_label_v1` against Louhi's own label, "louhi/storage/v1".
+5. The pins, `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
+   the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
 settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s
@@ -341,6 +364,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   its `develop` in a private prefix, on a feature branch; merge only after its tag; nothing is
   packaged, released or deployed on an untagged pin; an integration fault goes to that session
   and the coordinating session at once. It runs behind Louhi's own critical work.
+- 2026-12-23 (this session's): **the Dagda 0.9.0 branch is on Dannan 0.15.0, not on Dannan's
+  `develop`**: Dagda `develop` and Lugh's branch are both on 0.15.0, and one process has one
+  Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.
+- 2026-12-23 (this session's): **the custody steps name the `dannan-tools` minor the package is
+  built on**: the newest tool writes a custody an older node refuses.
 - 2026-12-11 (this session's): the API's HTTPS prefers the post-quantum hybrid and still
   serves a caller without it, by a curve: requiring the hybrid would turn away callers whose
   TLS library is older than it. Requiring it is one line, if the maintainer wants that.

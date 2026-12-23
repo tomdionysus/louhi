@@ -19,9 +19,20 @@ kept for one release; nothing server-side before that kit (the maintainer, 2026-
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**In progress (2026-12-23): the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
-Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet; Louhi waits in the board's queue
-for two cores. Found by reading:
+**The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin mounts the built module in
+its console. What is left of it:
+1. A CI job (`tsc`, tests, build): tried in a container before the workflow is changed.
+2. With Dannan 0.16.0's kit (Next, item 10): Louhi serves the manifest and module and answers
+   CORS, and the standalone page signs in. `whoami`, `cluster` and `dannan/*` come then too: each
+   section then names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as
+   granted and `louhi:admin` includes every other (Tir Admin, 2026-12-23). Until then no section
+   is hidden.
+`sh build/dashboard-pi.sh <address>` runs it all on a Pi with one claimed core (node-a has the
+browser); that script is not in git.
+
+**In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
+Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet; Louhi waits in
+the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -46,9 +57,12 @@ Steps, in order:
    - `tools/louhi_ctl.cpp`: its own clocks and environment, handed to `HttpsClient` and `Client`.
    - `api/http.cpp:172-215`, `api/client.cpp`, `auth/lugh.cpp:29-41`: the listener, the connector,
      `ServerOptions` and `RelyingParty` take the clock, the environment and the TLS tuning (the
-     Suite's lists are required). Still to read: `listen/listener.h`, `listen/connector.h`,
-     `http/server.h` in `build/dannan-0150/dannan`, `relying_party.h` and `https.h` in
-     `build/lugh-crypto/lugh/include/lugh/client`.
+     Suite's lists are required). Read: `StreamListener(io, config, time)` and
+     `StreamConnector(io, config, time)` have no default clock; `ListenerConfig.tls` (`TlsPolicy`)
+     and `ClientTls` have `tuning`; `ClientTrust(bundle, directory)` or `ClientTrust(environment)`;
+     `ServerOptions::time` is required and already set; `HttpsClient(io, time, environment, tuning,
+     ca_path, certificate)`; `RelyingParty(io, settings, time, wall, environment)` with
+     `settings.tls`; `TokenSource::make` is unchanged.
    - The tests' uses of `steady_time_source()` and `system_wall_clock()` (`agent_docker_test`,
      `api_http_test`, `runtime_docker_driver_test`).
 3. The commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
@@ -81,18 +95,6 @@ is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dann
 one-way (read an older "0.9.0" for v20, or "0.11.0", as 0.10.0); `http::Client`'s `localhost`
 and literal addresses come in Dannan 0.17.0; until Dagda 0.10.0 an object named from a Dannan
 agreement register must also be named from a Dagda register or head space (Louhi names none).
-Dagda 0.9.0 also adds a typed outcome to `MutationEvidence` (taken up from Louhi's note,
-2026-12-23): a late flag, the deadline having answered first and the commit possibly landing
-yet, against a refusal, nothing written. At the 0.9.0 repin `DagdaSpace::commit` answers a
-refusal 503 `not_written` and only a late commit `not_confirmed`, with a test that forces each,
-and the README's clock paragraph says so.
-The form (Dagda's `develop` `cbe0fbf78`, CI green, no tag yet; read in its guide's table, the
-first word from Dagda having named three of five): `evidence.mutation.settled`, a
-`MutationSettled`, with no parsing of `why`. At the repin: `finished` is done; `refused` is
-refused for a conflict, as now, else 503 `not_written` (nothing was written); `short_of_majority`
-(stands here only), `stopped` (nothing said of what was written), `may_land` and any value not
-known are 503 `not_confirmed`, as all are today. A test forces each of the five and one unknown.
-Dagda's case `Context.EveryCommitSaysHowItSettled`; its `docs/guide/registers.md`.
 
 After those, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go
 first):
@@ -124,7 +126,7 @@ first):
 nowhere:
 - The records live in Dagda by default (`--store-memory` for tests and trials); key
   custody is required, and the Dagda node has no DATA backend.
-- The stack is linked from its apt `-dev` packages: Dannan 0.14.2, Dagda 0.8.2 or a later
+- The stack is linked from its apt `-dev` packages: Dannan 0.14.2, Dagda 0.8.6 or a later
   0.8, Lugh 0.8.0, Lir 0.2.1, Boost 1.92.0, each version a cache variable. Nothing is
   fetched but by `tools/ci.sh asan`, `tsan` and `fuzz`
   (`LOUHI_INSTRUMENTED_DEPENDENCIES`).
@@ -176,16 +178,9 @@ cores, a board note, the container removed after).
 **The IoC check** is Louhi's own until Dannan's testing library has its mechanism (put to
 Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 
-**Owed after the update:** the moves onto Dannan's
-own pieces that now exist (below); P0 with Dannan 0.15.0.
-
 ## Next, in order
 
-1. **Item 3 finished:** done, the two-node run on Dagda 0.8.6 (2026-12-23, `COMPLETED.md`; the
-   driver in `build/pair/`, untracked, its logs in `logs-0.8.6`).
-   **Separately, before the next tag,** custody is made by the steps in
-   `docs/packaging.md` exactly as written, from the built package on a clean machine;
-   they were written from Dannan's tool and have not been run.
+1. **The Dagda 0.9.0 move**, and the Tir Admin plugin's CI job ("Resume here").
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
    tests first):
    - `http::Server` for `api/http.cpp`: done (`COMPLETED.md`).
@@ -243,8 +238,9 @@ own pieces that now exist (below); P0 with Dannan 0.15.0.
    coordinating session: "Every API needs to do CORS"). Every route needs a scope of
    Louhi's already, which had to come first. Left: CORS from Dannan's HTTP core (0.16.0),
    never written here: the origins configured, none by default.
-10. **The dashboard** (`2026-11-20-dashboard.md`), from the start a Tir Admin plugin
-   that also runs standalone, on `tir-admin-ui` and Dannan's HTTP core. After 9.
+10. **The dashboard, served by Louhi** (`2026-11-20-dashboard.md`): the manifest, the module, the
+   standalone page's files and its sign-in, on Dannan 0.16.0's kit, after 9. The screens
+   themselves are item 1 and do not wait.
 11. **The IoC check onto Dannan's mechanism**, at the repin that has it
    (0.16.0 is asked for), with the one IoC finding left (below).
 
@@ -381,6 +377,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   its `develop` in a private prefix, on a feature branch; merge only after its tag; nothing is
   packaged, released or deployed on an untagged pin; an integration fault goes to that session
   and the coordinating session at once. It runs behind Louhi's own critical work.
+- 2026-12-23: **the plugin goes ahead of the Dagda 0.9.0 move**: the maintainer raised it (by way
+  of the coordinating session), and the move is by rule behind critical work.
+- 2026-12-23 (this session's): **the plugin's screens are written against today's `/v1`**, with
+  the differences held in one client class: nothing server-side is built before Dannan 0.16.0's
+  kit (the maintainer, 2026-12-13), and the screens need not wait for it.
 - 2026-12-23 (this session's): **the Dagda 0.9.0 branch is on Dannan 0.15.0, not on Dannan's
   `develop`**: Dagda `develop` and Lugh's branch are both on 0.15.0, and one process has one
   Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.

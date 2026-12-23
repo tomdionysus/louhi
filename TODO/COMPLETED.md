@@ -4,6 +4,16 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The Tir Admin plugin's screens (2026-12-23)
+
+`dashboard/`: the Cluster, Projects, project, family and task screens, the standalone page and the
+console's plugin (contract 1) on `tir-admin-ui` 0.1.7, over today's `/v1`. On node-a, one core,
+Node 24, one run (`build/dashboard-pi.sh`): `tsc` clean; the 13 browser tests red on stub screens,
+then 30 of 30 with the real ones (13 in Chromium; 17 in Node, which hold the stand-in to
+`docs/openapi.json`); the plugin builds as one module of 461 kB (123 kB compressed) with its
+manifest. Not shown against a real Louhi, which does not serve it or answer CORS yet. No C++
+changed, so no gate.
+
 ## The package installs, and its custody steps proven (2026-12-23)
 
 The steps of `docs/packaging.md`, "To bring a node up after installing", run as written (with

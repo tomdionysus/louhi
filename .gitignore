@@ -14,3 +14,5 @@ debian/tmp/
 debian/*.substvars
 debian/*.debhelper.log
 debian/*.debhelper
+/dashboard/node_modules/
+/dashboard/build/

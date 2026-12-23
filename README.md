@@ -253,7 +253,22 @@ is no anonymous sign-in, so a listener without an issuer is refused. For HTTPS, 
 `api.https` with `api.tls_chain` and `api.tls_key`; HTTP and HTTPS may both be served. The
 chain must be ECDSA or Ed25519 throughout: one with an RSA certificate in it is refused. Keys
 are agreed by the post-quantum hybrid X25519MLKEM768 with every caller that has it, and by
-X25519, P-256 or P-384 with one that has not.
+X25519 or P-256 with one that has not.
+
+Classical TLS is accepted, and each use is warned of in the log: a caller without the hybrid,
+the listener's own ECDSA or Ed25519 certificate, and the same two of an issuer the node calls.
+Each can be refused:
+
+```yaml
+tls:
+  relaxations:
+    api:
+      groups: {refuse: true}        # a caller without the hybrid
+      certificate: {refuse: true}   # a classical certificate on the listener, which then does not start
+    outbound:
+      groups: {refuse: true}        # an issuer without the hybrid
+      peer: {refuse: true}          # an issuer's classical certificate
+```
 
 A token is accepted from any issuer listed in `lugh.issuer`, when `louhi` is among its
 audiences.

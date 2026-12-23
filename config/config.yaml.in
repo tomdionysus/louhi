@@ -20,3 +20,13 @@ api:
   http: 0.0.0.0:7480
 lugh:
   issuer: [https://lugh.example]
+# Classical TLS is accepted with a warning at each use; refuse a case here
+# (README, "The API's listeners and Lugh issuers").
+# tls:
+#   relaxations:
+#     api:
+#       groups: {refuse: true}
+#       certificate: {refuse: true}
+#     outbound:
+#       groups: {refuse: true}
+#       peer: {refuse: true}

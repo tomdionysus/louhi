@@ -90,14 +90,23 @@
 #include <vector>
 
 #include "dannan/config/config.h"
+#include "dannan/config/environment.h"
+#include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/standard.h"
+#include "dannan/crypto/relaxation.h"
+#include "dannan/identity/cluster_key.h"
 #include "dannan/json/json.h"
 #include "dannan/node.h"
+#include "dannan/ports.h"
+#include "dannan/status/log.h"
+#include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
 #include "louhi/agent/agent.h"
 #include "louhi/agent/store_bindings.h"
 #include "louhi/api/api.h"
 #include "louhi/api/auth.h"
 #include "louhi/api/http.h"
+#include "louhi/api/tls.h"
 #include "louhi/events/events.h"
 #include "louhi/model/keys.h"
 #include "louhi/model/names.h"
@@ -108,7 +117,9 @@
 #include "louhi/store/memory_store.h"
 #ifdef LOUHI_WITH_DAGDA
 #include "dagda/context.h"
+#include "dagda/domain/wrap.h"
 #include "dagda/node.h"
+#include "dagda/store/local_store_files.h"
 #include "louhi/store/dagda_space.h"
 #include "louhi/store/dagda_store.h"
 #endif
@@ -126,11 +137,32 @@ namespace {
 using namespace std::chrono_literals;
 namespace asio = boost::asio;
 
+// What main makes once and everything here is handed: the process's own adapters
+// of Dannan's ports. main keeps them past every thread that uses them.
+struct Host {
+  const dannan::contract::TimeSource& steady;
+  const dannan::contract::WallClock& wall;
+  const dannan::config::Environment& environment;
+  dannan::storage::FileSystem& files;
+  const dannan::crypto::Suite& suite;
+};
+
+// The classical TLS the node admits, each case by name and by what it lets
+// through: a caller of the API, and an issuer the node calls.
+struct Admitted {
+  const char* name;
+  const char* allows;
+};
+constexpr Admitted api_groups{"api.groups", "key exchange with an API caller without the post-quantum hybrid"};
+constexpr Admitted api_certificate{"api.certificate", "a classical certificate on the API's listener"};
+constexpr Admitted outbound_groups{"outbound.groups", "key exchange with an issuer without the post-quantum hybrid"};
+constexpr Admitted outbound_peer{"outbound.peer", "an issuer's classical certificate"};
+
 // Louhi's own settings, as read. The cluster's, the log's and the node's are
 // Dannan's, read by its node program.
 struct Options {
   std::filesystem::path state;
-  dannan::identity::ClusterKey key;
+  std::filesystem::path key;
   std::vector<dannan::identity::NodeId> retire;
   std::string docker_socket = "/var/run/docker.sock";
   bool allow_unenforced_memory = false;
@@ -149,6 +181,10 @@ struct Options {
   std::optional<dannan::net::Endpoint> api_https;
   std::string api_tls_chain;
   std::string api_tls_key;
+  dannan::crypto::Relaxation api_groups;
+  dannan::crypto::Relaxation api_certificate;
+  dannan::crypto::Relaxation outbound_groups;
+  dannan::crypto::Relaxation outbound_peer;
   std::vector<std::string> lugh_issuers;
   std::string lugh_ca;
   bool lir = false;
@@ -210,6 +246,8 @@ void add_settings(dannan::config::Reader& out) {
   add("lir.client_key", Kind::value, "--lir-client-key", "the client's signing key, PKCS#8 DER (private_key_jwt)");
   add("lir.client_kid", Kind::value, "--lir-client-kid", "the signing key's kid, as registered in Lugh");
   add("lir.client_secret", Kind::value, "--lir-client-secret", "the client's secret (client_secret_basic); keep it in secrets.yaml");
+  for (const auto& admitted : {api_groups, api_certificate, outbound_groups, outbound_peer})
+    dannan::supervise::add_relaxation_setting(out, "LOUHI", admitted.name, admitted.allows);
 }
 
 // Throws for a setting that cannot be used. `node` is what Dannan read, to
@@ -224,7 +262,7 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
   // Louhi's own rule: a state and a cluster key, always.
   if (!settings.find("cluster.state") || !settings.find("cluster.key")) throw std::runtime_error("--cluster-key and --cluster-state are required");
   out.state = node.state_path;
-  out.key = node.key;
+  out.key = settings.path_of("cluster.key").value_or("");
   node.version = std::string("louhi-node ") + louhi::kVersion;
   // A sample a heartbeat, unless the operator said otherwise.
   if (!settings.find("cluster.telemetry_ms")) node.telemetry_interval = node.heartbeat;
@@ -277,6 +315,11 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
   if (const auto https = settings.text("api.https")) out.api_https = endpoint(*https);
   out.api_tls_chain = settings.path_of("api.tls_chain").value_or("");
   out.api_tls_key = settings.path_of("api.tls_key").value_or("");
+  const auto relaxation = [&](const Admitted& admitted) { return dannan::supervise::relaxation_setting(settings, admitted.name, admitted.allows); };
+  out.api_groups = relaxation(api_groups);
+  out.api_certificate = relaxation(api_certificate);
+  out.outbound_groups = relaxation(outbound_groups);
+  out.outbound_peer = relaxation(outbound_peer);
   out.lugh_issuers = settings.list("lugh.issuer");
   out.lugh_ca = settings.path_of("lugh.ca").value_or("");
   out.lir = settings.toggle("lir.enabled").value_or(false);
@@ -306,10 +349,11 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
 // --retire: opens the node's state without starting it, retires each node,
 // and stops. 0 when every retire ran; 1 if the state could not be opened
 // (the node is running) or a node could not be retired (this node itself).
-int retire(const Options& options, const dannan::NodeConfig& config) {
+int retire(const Options& options, const Host& host, const dannan::NodeConfig& config) {
   try {
+    dannan::status::ConsoleSink log(host.wall, dannan::status::LogLevel::warn);
     asio::io_context io;
-    dannan::Node node(io, config);
+    dannan::Node node(io, dannan::Ports{host.steady, host.wall, host.environment, host.files, log, host.suite}, config);
     for (const auto& id : options.retire) {
       const bool retired = node.context().nodes().retire(id);
       std::cout << "{\"event\":\"retire\",\"id\":\"" + dannan::identity::to_string(id) + "\",\"retired\":" + (retired ? "true" : "false") + "}" << std::endl;
@@ -374,9 +418,10 @@ class Io {
 // the threads of `io` have ended, since their handlers name what is here.
 class Hosted {
  public:
-  Hosted(dannan::supervise::Program& program, const Options& options, Io& io, Dagda* dagda)
+  Hosted(dannan::supervise::Program& program, const Options& options, const Host& host, Io& io, Dagda* dagda)
       : _program(program),
         _options(options),
+        _host(host),
         _context(program.context()),
         _self(_context.identity().id()),
         _logger(_context.logger("louhi.node")),
@@ -384,11 +429,11 @@ class Hosted {
         _store(open_records(dagda)),
         _desired(_store, _self, _context.logger("louhi.desired")),
         _reports(_store, _io.executor(), _context.logger("louhi.reports")),
-        _driver(std::make_shared<louhi::runtime::docker::LocalHttp>(_io.executor(), options.docker_socket), dannan::contract::steady_time_source(),
+        _driver(std::make_shared<louhi::runtime::docker::LocalHttp>(_io.executor(), options.docker_socket), _host.steady,
                 louhi::runtime::Registries(options.registries, options.registry_credentials),
                 {options.host_directories, options.output_directory, &_host_files}) {
     make_events();
-    const louhi::agent::Clock clock{&dannan::contract::steady_time_source(), &dannan::contract::system_wall_clock(), _io.after()};
+    const louhi::agent::Clock clock{&_host.steady, &_host.wall, _io.after()};
 
     louhi::agent::Policy policy;
     policy.allow_unenforced_memory = options.allow_unenforced_memory;
@@ -412,8 +457,7 @@ class Hosted {
                                                                 _context.readiness().set(check.name, check.health, check.reason, valid_for);
                                                               });
 
-    _api.emplace(_store, dannan::contract::system_wall_clock(), _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000),
-                 _events.get());
+    _api.emplace(_store, _host.wall, _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000), _events.get());
   }
   Hosted(const Hosted&) = delete;
   Hosted& operator=(const Hosted&) = delete;
@@ -536,21 +580,25 @@ class Hosted {
         token.identity.secret = std::make_shared<const dannan::identity::Secret>(
             std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(_options.lir_client_secret.data()), _options.lir_client_secret.size()));
       }
-      _token_https = std::make_unique<lugh::client::HttpsClient>(_io.context(), _options.lugh_ca);
-      _service_token = lugh::client::TokenSource::make(*_token_https, _io.executor(), std::move(token), dannan::contract::steady_time_source(),
-                                                       dannan::contract::system_wall_clock());
+      _token_https = std::make_unique<lugh::client::HttpsClient>(_io.context(), _host.steady, _host.environment, outbound(), _options.lugh_ca);
+      _service_token = lugh::client::TokenSource::make(*_token_https, _io.executor(), std::move(token), _host.steady, _host.wall);
       lir_config.password = [source = _service_token] { return source->current(); };
 #else
       throw std::runtime_error("this build has no Lugh plugin, so it cannot get a token for Lir");
 #endif
     }
-    _lir = std::make_unique<louhi::events::LirPublisher>(_io.executor(), std::move(lir_config), louhi::events::node_topic(_self),
-                                                         dannan::contract::steady_time_source(), _context.logger("louhi.lir"));
-    _events = std::make_unique<louhi::events::Events>(*_lir, _self, dannan::contract::system_wall_clock());
+    _lir = std::make_unique<louhi::events::LirPublisher>(_io.executor(), std::move(lir_config), louhi::events::node_topic(_self), _host.steady,
+                                                         _context.logger("louhi.lir"));
+    _events = std::make_unique<louhi::events::Events>(*_lir, _self, _host.wall);
     _event_reports = std::make_unique<louhi::events::EventReports>(_reports, _desired, *_events);
 #else
     throw std::runtime_error("this build has no Lir client, so it publishes no events");
 #endif
+  }
+
+  // The TLS lists an issuer is called with.
+  [[maybe_unused]] dannan::listen::TlsTuning outbound() const {
+    return louhi::api::outbound_tuning(_host.suite, _context.logger("louhi.tls"), _options.outbound_groups, _options.outbound_peer);
   }
 
   // The API, when an issuer and a listener are given.
@@ -560,10 +608,10 @@ class Hosted {
     louhi::auth::LughConfig lugh_config;
     lugh_config.issuers = _options.lugh_issuers;
     lugh_config.ca_path = _options.lugh_ca;
-    _lugh = std::make_unique<louhi::auth::LughPlugin>(_io.context(), std::move(lugh_config), dannan::contract::steady_time_source(),
-                                                      dannan::contract::system_wall_clock());
+    lugh_config.tls = outbound();
+    _lugh = std::make_unique<louhi::auth::LughPlugin>(_io.context(), std::move(lugh_config), _host.steady, _host.wall, _host.environment);
     _lugh->start();
-    _authenticator = std::make_unique<louhi::api::Authenticator>(_lugh->verifier(), dannan::contract::system_wall_clock());
+    _authenticator = std::make_unique<louhi::api::Authenticator>(_lugh->verifier(), _host.wall);
     louhi::api::HttpConfig http;
     if (_options.api_http) http.plain = louhi::api::HttpListen{_options.api_http->host, _options.api_http->port};
     if (_options.api_https) {
@@ -572,10 +620,10 @@ class Hosted {
       https.port = _options.api_https->port;
       https.certificates.chain = _options.api_tls_chain;
       https.certificates.key = _options.api_tls_key;
+      https.tuning = louhi::api::listener_tuning(_host.suite, _context.logger("louhi.tls"), _options.api_groups, _options.api_certificate);
       http.tls = std::move(https);
     }
-    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, dannan::contract::steady_time_source(), std::move(http),
-                                                       _context.logger("louhi.http"));
+    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, _host.steady, std::move(http), _context.logger("louhi.http"));
     _server->start();
     dannan::json::object line;
     line["event"] = "api";
@@ -589,6 +637,7 @@ class Hosted {
 
   dannan::supervise::Program& _program;
   const Options& _options;
+  const Host& _host;
   dannan::Context& _context;
   const louhi::model::NodeId _self;
   const dannan::status::ScopedLogger _logger;
@@ -635,6 +684,17 @@ struct Shown {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // Before the io context, so they outlive every thread that uses them.
+  const dannan::contract::SteadyTimeSource steady;
+  const dannan::contract::SystemWallClock wall;
+  const dannan::config::ProcessEnvironment environment;
+  dannan::storage::PosixFileSystem files;
+  const dannan::crypto::openssl::StandardSuite crypto;
+  const Host host{steady, wall, environment, files, crypto.suite()};
+#ifdef LOUHI_WITH_DAGDA
+  dagda::store::PosixLocalStoreFiles store_files;
+#endif
+
   Options options;
   dannan::supervise::ProgramSpec spec;
   spec.name = "louhi-node";
@@ -645,7 +705,7 @@ int main(int argc, char** argv) {
   spec.configure = [&](const dannan::config::Settings& settings, dannan::NodeConfig& node) { options = parse(settings, node); };
   spec.before_start = [&](const dannan::config::Settings&, dannan::NodeConfig& node) -> std::optional<int> {
     if (options.retire.empty()) return std::nullopt;
-    return retire(options, node);
+    return retire(options, host, node);
   };
 
   Io io;
@@ -660,16 +720,26 @@ int main(int argc, char** argv) {
     dagda::NodeOptions dagda_options;
     dagda_options.state = options.state / "dagda";
     dagda_options.domain = louhi::store::louhi_domain();
-    dagda_options.key = louhi::store::louhi_storage_key(options.key);
+    dagda_options.wall = &host.wall;
+    dagda_options.files = &host.files;
+    dagda_options.store_files = &store_files;
+    // The records are sealed under a key derived as Dannan 0.14 did, so those
+    // already written still open; it moves with Dagda 0.10.0.
+    const dannan::crypto::openssl::EvpHash sha256(dannan::crypto::algorithm::sha256);
+    const auto key = dannan::identity::load_cluster_key(host.files, options.key, sha256,
+                                                        std::make_shared<const dannan::crypto::openssl::EvpHkdf>(dannan::crypto::algorithm::sha256),
+                                                        dannan::identity::cluster_key_v1);
+    node.context().logger("louhi.store").warn("the records in " + dagda_options.state.string() + " are sealed under a version 1 cluster key derivation");
+    const dagda::domain::WrapSuite wrap{host.suite.exchange, host.suite.kdf, host.suite.frames, host.suite.entropy, host.suite.verifier, host.suite.hash};
     // Louhi writes no objects yet, so no DATA backend: a node with none
     // serves register spaces (Dagda 0.5.0, proven 2026-11-24).
-    dagda_node = std::make_unique<dagda::Node>(node.context(), std::move(dagda_options), dagda::Node::OpenLater{});
+    dagda_node = std::make_unique<dagda::Node>(node.context(), wrap, louhi::store::louhi_storage_key(key), std::move(dagda_options), dagda::Node::OpenLater{});
     dagda = dagda_node.get();
   };
 #endif
 
   std::unique_ptr<Hosted> hosted;
-  return dannan::supervise::run_node_program(argc, argv, std::move(spec), [&](dannan::supervise::Program& program) {
+  return dannan::supervise::run_node_program(argc, argv, host.suite, std::move(spec), [&](dannan::supervise::Program& program) {
     const auto shown = std::make_shared<Shown>();
     // First, so that a start that fails part way is undone too. Dagda's node
     // goes after what uses it and before Dannan's, which it names.
@@ -706,7 +776,7 @@ int main(int argc, char** argv) {
     if (dagda_node) dagda_node->open_store();
 #endif
     io.start(4);
-    hosted = std::make_unique<Hosted>(program, options, io, dagda);
+    hosted = std::make_unique<Hosted>(program, options, host, io, dagda);
     {
       std::lock_guard lock(shown->mutex);
       shown->hosted = hosted.get();

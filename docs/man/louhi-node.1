@@ -134,6 +134,14 @@ The API's listeners, with
 and
 .B \-\-api-tls-key
 for HTTPS.
+Classical TLS, a caller's or an issuer's, is accepted and warned of at each use; the settings
+.B tls.relaxations.api.groups.refuse
+and
+.BR api.certificate ,
+.B outbound.groups
+and
+.B outbound.peer
+likewise, refuse it.
 .TP
 .BI \-\-lugh-issuer " URL"
 A trusted Lugh issuer; may be repeated.

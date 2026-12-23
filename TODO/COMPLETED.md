@@ -10,6 +10,7 @@ wiped that day.
 the hosted job `dashboard`; the header check covers `.ts` and `.tsx`. The job's commands were tried
 once on node-b in a temporary `debian:trixie` container, one core, Node 24.24.0 from nodejs.org in
 place of `setup-node`: 30 of 30 tests, both builds. Container and files removed.
+The hosted run on `develop` (`aa81565`) passed all seven jobs, this one among them.
 
 ## The Tir Admin plugin's screens (2026-12-23)
 

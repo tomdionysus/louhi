@@ -136,8 +136,9 @@ Endpoint parse_endpoint(std::string_view url) {
   return out;
 }
 
-Client::Client(asio::io_context& io, Endpoint endpoint, const dannan::contract::TimeSource& time, std::shared_ptr<const dannan::listen::ClientTrust> trust)
-    : _io(io), _endpoint(std::move(endpoint)), _time(time), _trust(std::move(trust)), _connector(io, connector_config()) {
+Client::Client(asio::io_context& io, Endpoint endpoint, const dannan::contract::TimeSource& time, std::shared_ptr<const dannan::listen::ClientTrust> trust,
+               dannan::listen::TlsTuning tuning)
+    : _io(io), _endpoint(std::move(endpoint)), _time(time), _trust(std::move(trust)), _tuning(std::move(tuning)), _connector(io, connector_config(), &time) {
   if (_endpoint.tls && !_trust) throw std::invalid_argument("an https endpoint needs the roots its certificate chains to");
 }
 
@@ -156,6 +157,7 @@ void Client::request(std::string method, std::string target, std::string body, s
   if (_endpoint.tls) {
     tls.emplace();
     tls->trust = _trust;
+    tls->tuning = _tuning;
     tls->alpn = {"http/1.1"};
   }
   _connector.connect(_io.get_executor(), _endpoint.host, _endpoint.port, std::move(tls), deadline,

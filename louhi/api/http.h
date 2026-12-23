@@ -41,6 +41,10 @@ struct HttpListen {
 
 struct HttpsListen : HttpListen {
   dannan::listen::CertificatePaths certificates;
+  // The TLS lists offered: the root's choice, its Suite's and whatever
+  // classical it admits under a Relaxation. Without groups or signature
+  // algorithms nothing is served.
+  dannan::listen::TlsTuning tuning;
 };
 
 struct HttpConfig {

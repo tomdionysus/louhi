@@ -31,14 +31,16 @@ lugh::client::RelyingParty::Settings settings(LughConfig config) {
   out.issuers = std::move(config.issuers);
   out.audience = "louhi";
   out.ca_path = std::move(config.ca_path);
+  out.tls = std::move(config.tls);
   out.keys = config.keys;
   return out;
 }
 
 }  // namespace
 
-LughPlugin::LughPlugin(boost::asio::io_context& io, LughConfig config, const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall)
-    : _party(io, settings(std::move(config)), time, wall), _adapter(_party.verifier()) {}
+LughPlugin::LughPlugin(boost::asio::io_context& io, LughConfig config, const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall,
+                       const dannan::config::Environment& environment)
+    : _party(io, settings(std::move(config)), time, wall, environment), _adapter(_party.verifier()) {}
 
 LughPlugin::~LughPlugin() { stop(); }
 

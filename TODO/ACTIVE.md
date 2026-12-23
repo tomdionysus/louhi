@@ -31,9 +31,9 @@ with its CI job done:
 browser); that script is not in git.
 
 **In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
-Dagda 0.9.0 is tagged; nothing packaged on it). The store adapter and the commit answer's tests are
-written, uncompiled; Louhi waits in
-the board's queue for two cores. Found by reading:
+Dagda 0.9.0 is tagged; nothing packaged on it). Written, none of it
+compiled: the store adapter, the commit answer's tests, the API's listener and client, and the Lugh
+plugin with its test. Next is the rest of step 2. Louhi waits in the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -64,16 +64,19 @@ Steps, in order:
      asks; `dagda::Node(context, WrapSuite{exchange, kdf, frames, entropy, verifier, hash}, key,
      options, OpenLater{})` with `wall`, `files` and `store_files` (`PosixLocalStoreFiles`).
    - `tools/louhi_ctl.cpp`: its own clocks and environment, handed to `HttpsClient` and `Client`.
-   - `api/http.cpp:172-215`, `api/client.cpp`, `auth/lugh.cpp:29-41`: the listener, the connector,
-     `ServerOptions` and `RelyingParty` take the clock, the environment and the TLS tuning (the
-     Suite's lists are required). Read: `StreamListener(io, config, time)` and
-     `StreamConnector(io, config, time)` have no default clock; `ListenerConfig.tls` (`TlsPolicy`)
-     and `ClientTls` have `tuning`; `ClientTrust(bundle, directory)` or `ClientTrust(environment)`;
-     `ServerOptions::time` is required and already set; `HttpsClient(io, time, environment, tuning,
-     ca_path, certificate)`; `RelyingParty(io, settings, time, wall, environment)` with
-     `settings.tls`; `TokenSource::make` is unchanged.
-   - The tests' uses of `steady_time_source()` and `system_wall_clock()` (`agent_docker_test`,
-     `api_http_test`, `runtime_docker_driver_test`).
+   - **Written:** `api/http`, `api/client`, `auth/lugh`. Each takes its TLS lists as a value from
+     the root: `HttpsListen.tuning`, the last argument of `api::Client`, `LughConfig.tls`;
+     `LughPlugin` also takes the environment.
+   - The lists, in both roots (Decisions, "TLS lists"): as Lugh's `tools/lugh_node.cpp:190-219`
+     builds them. The node: `supervise::add_relaxation_setting` for the API's `groups` and
+     `certificate` and the issuer's `groups` and `peer`. `louhi-ctl`: `groups` and `peer`, WARNing
+     to stderr through a `ConsoleSink`; `ClientTrust(environment)` when no `--ca` is given.
+   - The tests: `status::null_sink()` has gone (`std::make_shared<status::NullSink>()`), in
+     `api_http`, `api`, `node_reporter`, `store_dagda_space`, `store_dagda`, `store`,
+     `agent_store_bindings`, `events` and `agent`; `steady_time_source()` and
+     `system_wall_clock()` in `agent_docker`, `api_http` and `runtime_docker_driver`;
+     `ioc_check_test.cpp:42` names the old calls it forbids. `api_http`'s HTTPS tests need Dannan's
+     `test/fixtures/tls_tuning.h` (`classical_tuning()`), their PKI being ES256.
 3. **Tests written, the old answer still behind the function, so that they run red once.** The
    commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
    pure function on `mutation.settled` alone (`dagda::MutationSettled`, `context.h:170-179`; the
@@ -402,6 +405,12 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.
 - 2026-12-23 (this session's): **the custody steps name the `dannan-tools` minor the package is
   built on**: the newest tool writes a custody an older node refuses.
+- 2026-12-23 (this session's), TLS lists: on Dannan 0.15.0 the roots choose them and the API, its
+  client and the Lugh plugin take them as a value. They are the Suite's, and after them the curves
+  and ECDSA, each under a named Relaxation, so every classical use is WARNed and an operator can
+  refuse it. Why: it keeps the 2026-12-11 decision below (a caller without the hybrid is served)
+  within the stack's rule that anything classical is named, logged and refusable, and it is what
+  Lugh's node does.
 - 2026-12-11 (this session's): the API's HTTPS prefers the post-quantum hybrid and still
   serves a caller without it, by a curve: requiring the hybrid would turn away callers whose
   TLS library is older than it. Requiring it is one line, if the maintainer wants that.

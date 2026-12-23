@@ -18,8 +18,10 @@
 #include <stdexcept>
 #include <string>
 
+#include "dannan/test/fixtures/environment.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "louhi/api/auth.h"
 #include "louhi/auth/lugh.h"
 #include "lugh/client/testing.h"
@@ -108,27 +110,29 @@ struct LughPluginTest : ::testing::Test {
   boost::asio::io_context io;
   dannan::test::SteppedTime time;
   dannan::test::SteppedWall wall{now_unix * 1000};
+  dannan::test::GivenEnvironment environment;
 
   auth::LughConfig config() {
     auth::LughConfig c;
     c.issuers = {issuer};
+    c.tls = dannan::test::suite_tuning();
     return c;
   }
 };
 
 }  // namespace
 
-TEST_F(LughPluginTest, NoIssuersIsRefused) { EXPECT_THROW(auth::LughPlugin(io, auth::LughConfig{}, time, wall), std::invalid_argument); }
+TEST_F(LughPluginTest, NoIssuersIsRefused) { EXPECT_THROW(auth::LughPlugin(io, auth::LughConfig{}, time, wall, environment), std::invalid_argument); }
 
 TEST_F(LughPluginTest, RootsThatCannotBeReadAreRefused) {
   dannan::test::TempDir dir;
   auto c = config();
   c.ca_path = (dir.path() / "none.pem").string();
-  EXPECT_THROW(auth::LughPlugin(io, std::move(c), time, wall), std::runtime_error);
+  EXPECT_THROW(auth::LughPlugin(io, std::move(c), time, wall, environment), std::runtime_error);
 }
 
 TEST_F(LughPluginTest, AnIssuersTokensAreRefusedUntilItsKeysCome) {
-  auth::LughPlugin plugin(io, config(), time, wall);
+  auth::LughPlugin plugin(io, config(), time, wall, environment);
   plugin.start();
   const auto status = plugin.status();
   ASSERT_EQ(status.size(), 1u);

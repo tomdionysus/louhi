@@ -96,7 +96,7 @@ struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
   void take(std::shared_ptr<http::Exchange> exchange);
   http::Router routes();
   std::unique_ptr<dannan::listen::StreamListener> listen(const std::string& name, const HttpListen& where,
-                                                         std::shared_ptr<dannan::listen::Certificates> certificates);
+                                                         std::shared_ptr<dannan::listen::Certificates> certificates, dannan::listen::TlsTuning tuning);
 
   asio::io_context& io;
   Api& api;
@@ -168,16 +168,15 @@ http::Router HttpServer::State::routes() {
 }
 
 std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const std::string& name, const HttpListen& where,
-                                                                          std::shared_ptr<dannan::listen::Certificates> certificates) {
+                                                                          std::shared_ptr<dannan::listen::Certificates> certificates,
+                                                                          dannan::listen::TlsTuning tuning) {
   dannan::listen::ListenerConfig settings;
   settings.name = name;
   settings.host = where.host;
   settings.port = where.port;
   settings.certificates = std::move(certificates);
   settings.tls.alpn = {"http/1.1"};
-  // The post-quantum hybrid with every caller that has it, then the curves.
-  // Named, so OpenSSL's defaults and their finite-field groups never decide.
-  settings.tls.tuning.groups = "X25519MLKEM768/X25519:secp256r1:secp384r1";
+  settings.tls.tuning = std::move(tuning);
   settings.max_connections = config.maximum_connections;
   auto listener = std::make_unique<dannan::listen::StreamListener>(io, std::move(settings), &time);
   server->serve(*listener);
@@ -215,12 +214,12 @@ void HttpServer::start() {
   options.time = &s.time;
   s.server = std::make_unique<http::Server>(s.io.get_executor(), std::move(options), s.routes(), nullptr, s.logger);
   if (const auto& plain = s.config.plain) {
-    s.plain = s.listen("api-http", *plain, nullptr);
+    s.plain = s.listen("api-http", *plain, nullptr, {});
     s.port = s.plain->port();
     s.logger.info("HTTP listening on " + plain->host + ":" + std::to_string(s.port.load()));
   }
   if (const auto& tls = s.config.tls) {
-    s.tls = s.listen("api-https", *tls, std::move(certificates));
+    s.tls = s.listen("api-https", *tls, std::move(certificates), tls->tuning);
     s.tls_port = s.tls->port();
     s.logger.info("HTTPS listening on " + tls->host + ":" + std::to_string(s.tls_port.load()));
   }

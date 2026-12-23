@@ -12,7 +12,9 @@
 #include <string>
 #include <vector>
 
+#include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/listen/certificates.h"
 #include "louhi/api/auth.h"
 #include "lugh/client/key_source.h"
 #include "lugh/client/relying_party.h"
@@ -43,6 +45,9 @@ struct LughConfig {
   std::vector<std::string> issuers;
   // The roots the issuers' HTTPS certificates chain to; empty: the system's.
   std::string ca_path;
+  // The TLS lists the issuers are asked with: the root's choice, its Suite's
+  // and whatever classical it admits under a Relaxation.
+  dannan::listen::TlsTuning tls;
   lugh::client::HttpsKeySource::Settings keys;
 };
 
@@ -50,9 +55,11 @@ struct LughConfig {
 // api::TokenVerifier over its Verifier.
 class LughPlugin {
  public:
-  // The io context and the clocks outlive this. Throws std::invalid_argument
+  // The io context and the clocks outlive this; `environment` is read here,
+  // for where the system's roots are. Throws std::invalid_argument
   // for no issuers, std::runtime_error for roots that cannot be read.
-  LughPlugin(boost::asio::io_context& io, LughConfig config, const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall);
+  LughPlugin(boost::asio::io_context& io, LughConfig config, const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall,
+             const dannan::config::Environment& environment);
   ~LughPlugin();
   LughPlugin(const LughPlugin&) = delete;
   LughPlugin& operator=(const LughPlugin&) = delete;

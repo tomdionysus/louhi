@@ -53,11 +53,12 @@ class Client final : public Requester {
   // The largest answer read.
   static constexpr size_t max_answer = 16u << 20;
 
-  // `trust` is required for an https endpoint. A request's one deadline covers
+  // `trust` and `tuning`, the TLS lists the root chose, are required for an
+  // https endpoint and unused for any other. A request's one deadline covers
   // its connecting and its answer, measured by `time`. The io context and
   // `time` outlive this and every completion.
   Client(boost::asio::io_context& io, Endpoint endpoint, const dannan::contract::TimeSource& time,
-         std::shared_ptr<const dannan::listen::ClientTrust> trust = nullptr);
+         std::shared_ptr<const dannan::listen::ClientTrust> trust = nullptr, dannan::listen::TlsTuning tuning = {});
   ~Client() override;
   Client(const Client&) = delete;
   Client& operator=(const Client&) = delete;
@@ -70,6 +71,7 @@ class Client final : public Requester {
   const Endpoint _endpoint;
   const dannan::contract::TimeSource& _time;
   std::shared_ptr<const dannan::listen::ClientTrust> _trust;
+  const dannan::listen::TlsTuning _tuning;
   dannan::listen::StreamConnector _connector;
 };
 

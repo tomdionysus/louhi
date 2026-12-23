@@ -281,6 +281,14 @@ anonymous clients.
 A Lugh scope `lir:sub:louhi/projects/<project>/#` is one project's events. They are
 notifications; the API's records are the truth.
 
+### How many nodes
+
+A node is ready once it holds the records as a majority of the cluster's members agree them.
+A node on its own, as the only member, is ready at once. In a cluster of two, one node down
+leaves the other not ready until it returns: it still takes writes and runs the tasks it
+knows, but reports itself not ready and removes no container it does not recognise. Run
+three nodes, so that one can be down and the others stay ready.
+
 ### Retiring a node
 
 Dannan never drops a member for being absent, so a node that has left for good counts
@@ -473,8 +481,6 @@ What it does not do yet:
 - **Placement across nodes.** A task runs on the node that took the request, and quota is
   admitted on that node's view, until Dannan's agreement registers have a durable store
   (Dagda's acceptor store).
-- **Records across nodes, proven.** The nodes share their records through Dagda, which is
-  tested against fakes; a run on two nodes is still owed.
 - **Task networking.** The groundwork (network records, security groups as nftables, a
   task's interface on its node) is built and tested but not wired into `louhi-node`; tasks
   have no Docker networking.

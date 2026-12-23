@@ -20,13 +20,12 @@ asynchronous commit returns it in `mutation.why`, so the API answers it 503 `not
 (Dagda's `context.cpp:555-569`). Dagda 0.8.6 is on every build Pi's system.
 
 **Done: the two-node run on Dagda 0.8.6** (2026-12-23, once; `COMPLETED.md`; logs in
-`build/pair/logs-0.8.6`, kept for the coordinating session). Every acknowledged write held on
-both nodes; one check failed: a node restarted with its one peer down stays not ready, since
-Dagda 0.8.6 counts an agreed peer that is down as unheard (its fix ce988eca2). **Waiting on the
-coordinating session** (reported 2026-12-23), recommended: no code change; the store's comment
-(`louhi/store/dagda_store.h:39`) and the decision "a lone node is whole once loaded" (Decisions,
-Records) say a cluster of one, and the driver's check expects not ready alone, whole once the
-peer returns. Nothing is edited before its answer.
+`build/pair/logs-0.8.6`). Its one failed check, a node with its one peer down staying not
+ready, is the spec now: the maintainer ruled (2026-12-23) that a cluster of one alone is caught
+up at once (Decisions, Records). The store's comment, the README ("How many nodes") and the
+driver's check follow; no rerun, the run's log showing the sequence. Closed by the coordinating
+session, as is the dependency update. The driver (`build/pair/`, untracked): `side.py` gains `ready`,
+`start` a window; `fake_node.py` still answers ready alone and wants the same before it is used again.
 
 **Done: the dependency update** (Tom's order through the coordinating session, 2026-12-23;
 reported the same day). Nothing to change: `actions/checkout@v7` (v7.0.1), `codecov/codecov-action@v7`
@@ -391,7 +390,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Louhi's own, no scheduler, no stand-in.
 - **Records (2026-11-20, 2026-11-24):** in Dagda, domain "louhi", by
   default; a task's stop in its own key, absorbing; other fields
-  last-writer-wins on the hybrid clock; a lone node is whole once loaded;
+  last-writer-wins on the hybrid clock; a cluster of one is whole once
+  loaded, and "a node alone is caught up at once" means a cluster of one only: a node whose
+  agreed peer is down is not whole until a majority is back (the maintainer, 2026-12-23, on
+  Dagda 0.8.6's fix ce988eca2; operators run three nodes);
   `--store-memory` for tests and trials; key custody required. A node is
   whole once its mirror holds the head Dagda's caught-up answer covered
   (2026-12-10): on the answer alone the agent could take a peer's task for

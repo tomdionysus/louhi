@@ -25,8 +25,13 @@ error. The one failure: B started with A stopped stayed not ready for the 60 s (
 on 0.8.2 and 0.8.5). It loaded its 5591 records alone at 19:29:25Z, but Dagda's caught-up
 answer was "1 peers not heard", so it was not whole until 19:30:23Z, a second after A came back;
 it acknowledged writes meanwhile. Cause: Dagda 0.8.6's fix ce988eca2, the holders counted from
-the agreed roster, a member down counting as unheard. Reported to the coordinating session with
-a recommendation (`ACTIVE.md`, Resume here). The Pis were left as found.
+the agreed roster, a member down counting as unheard. Reported to the coordinating session, and the
+maintainer ruled the same day: "a node alone is caught up at once" means a cluster of one only;
+a node whose agreed peer is down is not whole until a majority is back. So the failure is the
+spec: the decision (Records), the store's comment (`louhi/store/dagda_store.h:37-42`), the
+README's new "How many nodes" (run three) and the driver's check follow it, with no rerun, the
+log showing the sequence. The README's "Records across nodes, proven" caveat is gone. The Pis
+were left as found.
 
 ## Dagda 0.8.6, and the service after time-sync (2026-12-23)
 

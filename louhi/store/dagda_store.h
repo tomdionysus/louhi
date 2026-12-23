@@ -36,8 +36,9 @@
 //
 // Whole (discipline 3): ready() is false until this node is caught up with its
 // peers in the space (RegisterSpace::caught_up) and the mirror holds the head
-// that answer covered; a node alone is caught up at once (the maintainer,
-// 2026-11-23). Once whole it stays so. A failed load or caught-up answer is
+// that answer covered. A cluster of one is caught up at once (the maintainer,
+// 2026-11-23); a node whose agreed peers are down is not whole until a
+// majority is back (the maintainer, 2026-12-23). Once whole it stays so. A failed load or caught-up answer is
 // asked again after a backoff. A failed change read loads the records anew at
 // once: the space lets go of its older heads, and nothing can be read from one
 // again. Each is said in the log.

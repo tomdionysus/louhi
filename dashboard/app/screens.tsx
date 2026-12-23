@@ -270,7 +270,7 @@ function Logs({ project, task, containers }: { project: string; task: string; co
 	return (
 		<>
 			<h3>Logs</h3>
-			<div className="actions">
+			<div className="form-actions">
 				{containers.map(container => (
 					<button type="button" className="btn" key={container} disabled={busy} onClick={() => void read(container)}>
 						Read the log of {container}

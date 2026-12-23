@@ -6,7 +6,8 @@
 #
 # tools/ci.sh's steps on Debian 13 and arm64, as the nodes have it: the header
 # and format check; the release build and its tests; the same with the events
-# publisher; clang with its thread-safety analysis; use-after-move; coverage.
+# publisher; clang with its thread-safety analysis; use-after-move; coverage; and
+# the dashboard on Node 24, its tests in Node and Chromium.
 # The stack is linked from its published packages, which are arm64 only. The
 # sanitizers, the fuzz targets, and anything that starts containers or changes
 # a host's network, stay on the build servers.
@@ -71,3 +72,25 @@ jobs:
           disable_search: true
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+
+  dashboard:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    container:
+      image: debian:trixie
+    steps:
+      - name: Install git
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Chromium's libraries
+        working-directory: dashboard
+        run: npx --yes playwright@$(node -p 'require("./package.json").devDependencies.playwright') install-deps chromium
+
+      - name: dashboard
+        run: tools/ci.sh dashboard

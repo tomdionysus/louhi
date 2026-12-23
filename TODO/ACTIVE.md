@@ -19,10 +19,10 @@ kept for one release; nothing server-side before that kit (the maintainer, 2026-
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin mounts the built module in
-its console. What is left of it:
-1. A CI job (`tsc`, tests, build): tried in a container before the workflow is changed.
-2. With Dannan 0.16.0's kit (Next, item 10): Louhi serves the manifest and module and answers
+**The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin has mounted the
+built module in its console, and will again once Louhi serves it. What is left of it,
+with its CI job done:
+1. With Dannan 0.16.0's kit (Next, item 10): Louhi serves the manifest and module and answers
    CORS, and the standalone page signs in. `whoami`, `cluster` and `dannan/*` come then too: each
    section then names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as
    granted and `louhi:admin` includes every other (Tir Admin, 2026-12-23). Until then no section
@@ -180,7 +180,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 
 ## Next, in order
 
-1. **The Dagda 0.9.0 move**, and the Tir Admin plugin's CI job ("Resume here").
+1. **The Dagda 0.9.0 move** ("Resume here").
 2. **Onto Dannan's pieces that replace Louhi's own** (each its own step,
    tests first):
    - `http::Server` for `api/http.cpp`: done (`COMPLETED.md`).
@@ -379,6 +379,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   and the coordinating session at once. It runs behind Louhi's own critical work.
 - 2026-12-23: **the plugin goes ahead of the Dagda 0.9.0 move**: the maintainer raised it (by way
   of the coordinating session), and the move is by rule behind critical work.
+- 2026-12-23: **the username and password sign-on is Dannan's, not Louhi's**: built once, in its
+  admin kit, in 0.16.0; Louhi writes none and takes it with the kit (the maintainer, by way of
+  the coordinating session). Until then the page takes Lugh or a configured token; it does neither
+  yet, and no node serves it before that kit, so nothing is built for the time between.
 - 2026-12-23 (this session's): **the plugin's screens are written against today's `/v1`**, with
   the differences held in one client class: nothing server-side is built before Dannan 0.16.0's
   kit (the maintainer, 2026-12-13), and the screens need not wait for it.

@@ -10,7 +10,7 @@ You will allow both a username/password and Lugh for authentication for this."
 
 Where each part lives (the stack's rule, through the coordinating
 session): the static files and the SPA fallback are Dannan's HTTP core (the maintainer's
-Q1); the password check is Dannan's credential helper (its item 11); Lugh
+Q1); the password sign-on is Dannan's admin kit's (0.16.0); Lugh
 sign-in is lugh_client's relying-party class; the React shell and its styling,
 taken from Lugh's admin, live once where the group settles (open). Louhi's own
 part is its screens, its API and its OpenAPI document, below.
@@ -49,7 +49,10 @@ Two ways, either one enough, both off unless configured:
   audience "louhi", scopes as today (`louhi:admin`, `louhi:<project>:read`...).
   The dashboard uses the authorisation-code flow with PKCE through Lugh, the
   token kept in memory by the page.
-- **A username and password**: operator accounts in `secrets.yaml`
+- **A username and password. Not written here**: it is built once, in Dannan's admin kit, in
+  0.16.0, and Louhi takes it from there (the maintainer, by way of the coordinating session,
+  2026-12-23). The rest of this item is what Louhi had designed, kept to compare with the kit's:
+  operator accounts in `secrets.yaml`
   (`dashboard.users: [{name, password_hash, scopes}]`), the hash Dannan's
   credential helper's PHC string, made by `louhi-node --hash-password`. A
   sign-in (`POST /v1/session`) answers a short-lived signed session token
@@ -103,8 +106,7 @@ its own screen.
    the members, Lir's connection and the runtime's limits wait for an
    interface the Api is given. Still to do: `/v1/nodes/{node}`, task
    events, unpark (no dependency).
-3. Password sign-in and session tokens, on Dannan's credential helper and
-   keyed limits (in no Dannan release yet: queued for Dannan 0.12.0).
+3. Password sign-in, taken with Dannan 0.16.0's admin kit; none of it is written here.
 4. Done (2026-12-23), ahead of 3 and the rest of 2: the screens, on `tir-admin-ui`,
    with both entries, written against `/v1` as it stands,
    and tested against a stand-in of it (`dashboard/`).

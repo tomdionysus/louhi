@@ -19,12 +19,16 @@
 #   tools/ci.sh events     the release step with the events publisher on Lir's
 #                          client (LOUHI_BUILD_LIR, off in the other builds:
 #                          no release carries events yet)
+#   tools/ci.sh dashboard  the dashboard on Node 24: tsc, vitest in Node and
+#                          Chromium, and the build of the page and the plugin
 #
 # Builds go under build-ci/ (LOUHI_CI_OUT to move it), one job per CPU
 # (LOUHI_CI_JOBS to set it: 2 on the shared Pis). Needs g++ cmake ninja-build
 # libdannan-dev libdagda-dev lugh-dev libssl-dev libyaml-cpp-dev libgtest-dev,
 # liblir-dev for events and tidy, and for its step clang, clang-tidy,
-# clang-format or lcov. Packages unpacked rather than installed are found by
+# clang-format or lcov. The dashboard step needs none of those, but Node 24 and
+# Chromium's libraries (playwright install-deps chromium, as root); Chromium is
+# fetched by Playwright if its version is not there. Packages unpacked rather than installed are found by
 # CMAKE_PREFIX_PATH in the environment.
 #
 # asan, tsan and fuzz instrument the whole process, so they build Dannan,
@@ -96,7 +100,7 @@ case "$step" in
   check)
     cd "$top"
     missing=0
-    tracked '*.h' '*.cpp' '*.h.in'
+    tracked '*.h' '*.cpp' '*.h.in' '*.ts' '*.tsx'
     for f in $files; do
       if ! head -3 "$f" | grep -qx '// Louhi - The Distributed Compute Layer'; then
         echo "no header block: $f"
@@ -179,8 +183,22 @@ case "$step" in
       "$out/fuzz/${target}_fuzz" -max_total_time="${LOUHI_FUZZ_SECONDS:-60}" -print_final_stats=1 "$out/fuzz/corpus/$target"
     done
     ;;
+  dashboard)
+    # The Node that package.json's @types/node follows: another is refused, not tried.
+    node_major=$(node -p 'process.versions.node.split(".")[0]')
+    if [ "$node_major" != 24 ]; then
+      echo "the dashboard is built on Node 24, not $node_major" >&2
+      exit 1
+    fi
+    cd "$top/dashboard"
+    npm ci --no-fund
+    npx tsc
+    npx playwright install chromium
+    npm test
+    npm run build
+    ;;
   *)
-    echo "usage: tools/ci.sh check|release|events|clang|asan|tsan|coverage|tidy|fuzz" >&2
+    echo "usage: tools/ci.sh check|release|events|clang|asan|tsan|coverage|tidy|fuzz|dashboard" >&2
     exit 2
     ;;
 esac

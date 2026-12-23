@@ -4,6 +4,13 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The dashboard's CI job (2026-12-23)
+
+`tools/ci.sh dashboard` (Node 24, `npm ci`, `tsc`, the tests in Node and Chromium, the build) and
+the hosted job `dashboard`; the header check covers `.ts` and `.tsx`. The job's commands were tried
+once on node-b in a temporary `debian:trixie` container, one core, Node 24.24.0 from nodejs.org in
+place of `setup-node`: 30 of 30 tests, both builds. Container and files removed.
+
 ## The Tir Admin plugin's screens (2026-12-23)
 
 `dashboard/`: the Cluster, Projects, project, family and task screens, the standalone page and the
@@ -13,6 +20,13 @@ then 30 of 30 with the real ones (13 in Chromium; 17 in Node, which hold the sta
 `docs/openapi.json`); the plugin builds as one module of 461 kB (123 kB compressed) with its
 manifest. Not shown against a real Louhi, which does not serve it or answer CORS yet. No C++
 changed, so no gate.
+
+Mounted the same day by Tir Admin in its built console (headless Chromium, 1280 px), against the
+stand-in on an origin of its own, with Tir Admin's own CORS and manifest route: every screen, a log, a confirmed
+stop, a reload, an unknown address, Back, and leaving and returning; no console error or content
+policy refusal. Not tried: a refused or expired token, one without `louhi:admin`, Firefox, WebKit.
+Found: the log buttons touched (`.actions` spaces only in a page header; now `form-actions`, not
+looked at since), and a badge that breaks over two lines, which Tir Admin takes to the library.
 
 ## The package installs, and its custody steps proven (2026-12-23)
 

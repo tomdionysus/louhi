@@ -32,15 +32,6 @@ yet, against a refusal, nothing written. At the 0.9.0 repin `DagdaSpace::commit`
 refusal 503 `not_written` and only a late commit `not_confirmed`, with a test that forces each,
 and the README's clock paragraph says so.
 
-The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
-cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
-1. Dannan 0.16.0 and Dagda 0.9.0 on it, as each lands (Next, item 3): the one repin.
-2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
-   branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`,
-   readiness and health, `agree::Registers`, the API on `http::Server` (which needs
-   Dannan 0.14.2, the least accepted since).
-   `louhi-ctl` does not move (item 2).
-
 The next steps, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh
 go first):
 1. Dannan 0.16.0 and Dagda 0.9.0 on it, as each lands (Next, item 3): the one repin, with the
@@ -123,37 +114,13 @@ cores, a board note, the container removed after).
 **The IoC check** is Louhi's own until Dannan's testing library has its mechanism (put to
 Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 
-**Owed after the update:** the two-node run of the Dagda store; the moves onto Dannan's
+**Owed after the update:** the moves onto Dannan's
 own pieces that now exist (below); P0 with Dannan 0.15.0.
 
 ## Next, in order
 
-1. **Item 3 finished:** the Dagda store run on two louhi-nodes with custody, their own
-   cluster, on two Pis, **on Dagda 0.8.5 and not before** (the coordinating session,
-   2026-12-11: a run on 0.8.2 would be repeated); it starts when that session says 0.8.5 is
-   staged, and Louhi claims its own cores. Written and waiting, untracked
-   (`run-0.8.5.json`, node-c and node-b; the build is a tree of its own with `probe_patch.py`
-   applied, never committed): `build/pair/pair.py` (the driver, on the Mac over ssh) and `side.py` (one node's side).
-   No container, no package installed, no change to a Pi: throwaway directories, a cluster
-   key of its own, a trial token issuer on loopback, Dagda unpacked beside the system's.
-   What must hold is that every acknowledged write is on both nodes and the two agree:
-   after both write; after a node is killed while it writes and its peer wrote on alone;
-   after a clean stop; after both are killed; and when both wrote the same records apart.
-   Tried against `fake_node.py`: a sound one passes, one that forgets three acknowledged
-   writes at a restart fails every check after it. Its first try against `louhi-node` found the fault
-   above (Resume here); the logs are in `build/pair/trial-0.8.2/`.
-   It ends processes, not machines, so it says nothing of a power cut.
-   **Three things added to it** (the coordinating session, 2026-12-11), two Pis if both are free:
-   - written before the run, a load of more than one page on a real space with a cut between two
-     pages (past 256 history records the cut comes by itself): the load starts again at the new
-     head and ends; and when every attempt is cut, a bound and a clear error, not a loop;
-   - the last write before both nodes go idle is there without another write. Until then the
-     second mend of "The mirror follows Dagda's head" has unit tests only;
-   - the loads timed apart from the writes.
-   The driver logs a time for each load that fails and each write it misses. When a write is
-   missing after the wait, it also reads that node's Dagda at the head the notice named, before
-   anything else is written, which shows whether the mirror or Dagda's view was behind. The
-   node logs are kept until the coordinating session has read the result.
+1. **Item 3 finished:** done, the two-node run on Dagda 0.8.6 (2026-12-23, `COMPLETED.md`; the
+   driver in `build/pair/`, untracked, its logs in `logs-0.8.6`).
    **Separately, before the next tag,** custody is made by the steps in
    `docs/packaging.md` exactly as written, from the built package on a clean machine;
    they were written from Dannan's tool and have not been run.

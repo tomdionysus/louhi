@@ -28,15 +28,11 @@ coordinating session** (reported 2026-12-23), recommended: no code change; the s
 Records) say a cluster of one, and the driver's check expects not ready alone, whole once the
 peer returns. Nothing is edited before its answer.
 
-Then, at low priority (Tom's order through the coordinating session, 2026-12-23: "update
-common packages and dependencies to their latest versions"): Louhi's third-party
-dependencies to their latest releases, on a feature branch with the usual gate, audit
-before and after, CVEs fixed recorded, reported to the coordinating session. Louhi's are
-few: the Actions in `.github/workflows` (`actions/checkout@v7`,
-`codecov/codecov-action@v7`, `github/codeql-action@v4`) and the `debian:trixie` image
-(rolling, apt-current on every run); GoogleTest, Boost and OpenSSL come from Debian or the
-stack's packages, and FetchContent names only the stack, whose pins stay as planned. Hands
-off the Pis' and the Mac's system packages. No tag or release without Tom's fresh yes.
+**Done: the dependency update** (Tom's order through the coordinating session, 2026-12-23;
+reported the same day). Nothing to change: `actions/checkout@v7` (v7.0.1), `codecov/codecov-action@v7`
+(v7.2.0), `github/codeql-action@v4` (newest major) and `debian:trixie` (current stable, apt-current
+each run) are the latest; FetchContent names only the stack; nothing vendored. Dependabot alerts are
+off; code scanning holds 20 open notes, none a CVE.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both

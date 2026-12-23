@@ -4,6 +4,15 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The dependency audit (2026-12-23)
+
+Tom's order through the coordinating session: third-party dependencies to their latest releases.
+Before and after are the same, so no branch or gate: the Actions on their newest majors
+(`actions/checkout@v7` at v7.0.1, `codecov/codecov-action@v7` at v7.2.0, `github/codeql-action@v4`),
+`debian:trixie` the current stable with apt fresh each run, FetchContent naming only the stack (its
+pins as planned), nothing vendored, GoogleTest, Boost and OpenSSL from Debian. Dependabot alerts
+off; code scanning 20 open notes, none a CVE; no open pull requests. Reported.
+
 ## The two-node run on Dagda 0.8.6 (2026-12-23)
 
 Run once on node-c and node-b, one core each, from `develop` `0c7e945` with the probe patch

@@ -4,6 +4,21 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The two-node run on Dagda 0.8.6 (2026-12-23)
+
+Run once on node-c and node-b, one core each, from `develop` `0c7e945` with the probe patch
+(`build/pair/`, never committed); logs, output and config in `build/pair/logs-0.8.6`. 5601
+writes acknowledged; 33 of 34 checks held: both nodes held every acknowledged write and agreed
+after both wrote, after the 3000-record bulk and writes over it, after a node was killed
+writing while its peer wrote on, after a clean stop, after both were killed, and when both wrote
+the same records apart; 40 of 40 idle last writes arrived within 3 s; neither node logged an
+error. The one failure: B started with A stopped stayed not ready for the 60 s (0.2 to 6.1 s
+on 0.8.2 and 0.8.5). It loaded its 5591 records alone at 19:29:25Z, but Dagda's caught-up
+answer was "1 peers not heard", so it was not whole until 19:30:23Z, a second after A came back;
+it acknowledged writes meanwhile. Cause: Dagda 0.8.6's fix ce988eca2, the holders counted from
+the agreed roster, a member down counting as unheard. Reported to the coordinating session with
+a recommendation (`ACTIVE.md`, Resume here). The Pis were left as found.
+
 ## Dagda 0.8.6, and the service after time-sync (2026-12-23)
 
 The gate, on node-a, on Dannan 0.14.2 and Dagda 0.8.6, from a fresh build tree: release with

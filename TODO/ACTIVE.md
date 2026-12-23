@@ -14,27 +14,19 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**Landed: Dagda 0.8.6** (`develop` `b4e471a` on both remotes; hosted run 51411225854 being
-watched into `build/ci-watch.log`; `COMPLETED.md`), the unit after `time-sync.target`. A clock refusal
-needs no code: Dagda's asynchronous commit returns it in `mutation.why`, so the API answers it
-503 `not_confirmed` (Dagda's `context.cpp:555-569`). Dagda 0.8.6 is now on every build Pi's
-system (the coordinating session), so no prefix is needed.
+**Landed: Dagda 0.8.6** (`develop` `b4e471a` on both remotes, hosted run 51411225854 green;
+`COMPLETED.md`), the unit after `time-sync.target`. A clock refusal needs no code: Dagda's
+asynchronous commit returns it in `mutation.why`, so the API answers it 503 `not_confirmed`
+(Dagda's `context.cpp:555-569`). Dagda 0.8.6 is on every build Pi's system.
 
-**Next: the one two-node run on Dagda 0.8.6**, on two free Pis (any), a board note first, logs
-kept for the coordinating session (`build/pair/`: `pair.py` with a config made from
-`run-0.8.5.json`, a probe tree with `probe_patch.py`, never committed). It adds the paged-load
-cut, a second mend on two nodes, loads timed apart, and the times of failed loads and missed
-writes. Run once.
-Ready, worked out 2026-12-23: Dagda 0.8.6 and Dannan 0.14.2 are now the Pis' system
-packages, so a node's `lib` is left out and `custody` is the system's `dannan-custody` if
-installed (look first; else unpack dannan-tools 0.14.2 under Louhi's work folder). Build one
-release `louhi-node` from a probe tree (a copy of `develop` marked `PROBE-TREE`, patched by
-`probe_patch.py`) on a claimed Pi, copy it to the other, then `pair.py` with
-`build/pair/run-0.8.6.json` (from `run-0.8.5.json`: hosts, `/root/louhi-work/pair086/...`,
-name `0.8.6`). Corvus-mars has no Louhi work folder yet.
-In progress: the probe `louhi-node` is built on node-c (`/root/louhi-work/pair086`), one core
-is queued (the board keeps one wait per session), and the second Pi's is taken when it comes; `run-0.8.6.json` has node B as
-a placeholder until then.
+**Done: the two-node run on Dagda 0.8.6** (2026-12-23, once; `COMPLETED.md`; logs in
+`build/pair/logs-0.8.6`, kept for the coordinating session). Every acknowledged write held on
+both nodes; one check failed: a node restarted with its one peer down stays not ready, since
+Dagda 0.8.6 counts an agreed peer that is down as unheard (its fix ce988eca2). **Waiting on the
+coordinating session** (reported 2026-12-23), recommended: no code change; the store's comment
+(`louhi/store/dagda_store.h:39`) and the decision "a lone node is whole once loaded" (Decisions,
+Records) say a cluster of one, and the driver's check expects not ready alone, whole once the
+peer returns. Nothing is edited before its answer.
 
 Then, at low priority (Tom's order through the coordinating session, 2026-12-23: "update
 common packages and dependencies to their latest versions"): Louhi's third-party

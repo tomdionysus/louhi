@@ -31,7 +31,8 @@ with its CI job done:
 browser); that script is not in git.
 
 **In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
-Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet; Louhi waits in
+Dagda 0.9.0 is tagged; nothing packaged on it). The store adapter and the commit answer's tests are
+written, uncompiled; Louhi waits in
 the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
@@ -53,8 +54,8 @@ Steps, in order:
    tried moved: check with `ldd` that Dannan and Dagda both come from the copy.
 2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
    old commit answer kept behind the new function):
-   - `store/dagda_space`: `Head.hash` 48 bytes (`Digest48`; `store/register_space.h:32`);
-     `louhi_storage_key` is `cluster.derive("louhi/storage/v1", 32)` on a version 1 `ClusterKey`.
+   - **Written:** `store/dagda_space`. `Head.hash` stays 32 bytes: at `cbe0fbf78` a head's hash is
+     still `Hash256` (`dagda/heads/record.h:33`). `louhi_storage_key` is `cluster.derive("louhi/storage/v1", 32)` on a version 1 `ClusterKey`.
      `louhi_domain` stays: `identity::sha256` is still there, so the domain id does not move.
    - `tools/louhi_node.cpp`: the root makes `StandardSuite`, `SteadyTimeSource`, `SystemWallClock`,
      `ProcessEnvironment` and `PosixFileSystem` and hands them to `Hosted`; `run_node_program` takes
@@ -73,7 +74,8 @@ Steps, in order:
      `settings.tls`; `TokenSource::make` is unchanged.
    - The tests' uses of `steady_time_source()` and `system_wall_clock()` (`agent_docker_test`,
      `api_http_test`, `runtime_docker_driver_test`).
-3. The commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
+3. **Tests written, the old answer still behind the function, so that they run red once.** The
+   commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
    pure function on `mutation.settled` alone (`dagda::MutationSettled`, `context.h:170-179`; the
    evidence is at `context.h:191` and `:321`). `finished` is done; `refused` is `Kind::refused` (503
    `not_written`), naming the key when there is a `conflict`; `may_land`, `short_of_majority`,

@@ -12,6 +12,8 @@
 // - the load then fails, saying why, and never answers with a part;
 // - the store loads again at the new head and ends with every record;
 // - a write made while every load is cut is answered by its deadline, once.
+// A commit's answer is by how Dagda says it settled, and by nothing else: only
+// `refused` tells a caller that nothing was written.
 // Each cut is made when the first page has been read and the second not yet
 // asked for: the pages' completions run only when the test runs them.
 
@@ -261,4 +263,51 @@ TEST_F(DagdaSpaceTest, AWriteIsAnsweredByItsDeadlineWhenEveryLoadIsCut) {
   ASSERT_TRUE(run(0, [&] { return store->ready(); }));
   EXPECT_EQ(store->get("task/web/ours"), bytes_of("ours")) << "it was written, as the answer said";
   EXPECT_EQ(answered, 1);
+}
+
+// Dagda's evidence for a commit that settled so, its flags agreeing as Dagda's do.
+static dagda::RegisterEvidence settled(dagda::MutationSettled how) {
+  dagda::RegisterEvidence evidence;
+  evidence.mutation.settled = how;
+  evidence.mutation.finished = how == dagda::MutationSettled::finished;
+  evidence.mutation.stopped = how == dagda::MutationSettled::stopped;
+  evidence.mutation.short_of_majority = how == dagda::MutationSettled::short_of_majority;
+  if (!evidence.mutation.finished) evidence.mutation.why = "Dagda's reason";
+  return evidence;
+}
+
+TEST(CommitAnswerTest, FinishedIsDone) { EXPECT_TRUE(store::commit_answer(settled(dagda::MutationSettled::finished)).ok()); }
+
+TEST(CommitAnswerTest, RefusedWithNoKeyInConflictIsRefusedAndSaysWhy) {
+  const auto answer = store::commit_answer(settled(dagda::MutationSettled::refused));
+  ASSERT_FALSE(answer.ok());
+  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::refused);
+  EXPECT_NE(answer.error().message.find("Dagda's reason"), std::string::npos) << answer.error().message;
+}
+
+TEST(CommitAnswerTest, RefusedOverAKeyNamesIt) {
+  auto evidence = settled(dagda::MutationSettled::refused);
+  evidence.conflict = "task/web/1";
+  const auto answer = store::commit_answer(evidence);
+  ASSERT_FALSE(answer.ok());
+  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::refused);
+  EXPECT_NE(answer.error().message.find("task/web/1"), std::string::npos) << answer.error().message;
+}
+
+TEST(CommitAnswerTest, OneThatMayLandStandsShortOrWasStoppedIsNeverCalledRefused) {
+  for (const auto how : {dagda::MutationSettled::may_land, dagda::MutationSettled::short_of_majority, dagda::MutationSettled::stopped}) {
+    auto evidence = settled(how);
+    // A key named beside it does not make it refused: `settled` alone decides.
+    evidence.conflict = "task/web/1";
+    const auto answer = store::commit_answer(evidence);
+    ASSERT_FALSE(answer.ok()) << static_cast<int>(how);
+    EXPECT_EQ(answer.error().kind, runtime::Error::Kind::timed_out) << static_cast<int>(how);
+    EXPECT_NE(answer.error().message.find("Dagda's reason"), std::string::npos) << answer.error().message;
+  }
+}
+
+TEST(CommitAnswerTest, AValueThisBuildDoesNotKnowIsNeverCalledRefused) {
+  const auto answer = store::commit_answer(settled(static_cast<dagda::MutationSettled>(200)));
+  ASSERT_FALSE(answer.ok());
+  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::timed_out);
 }

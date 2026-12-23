@@ -28,8 +28,15 @@ inline constexpr std::string_view records_space = "louhi/records";
 // SHA-256("louhi/domain/v1"), as Dagda fixes v1's; named "louhi"; this node a
 // member. Waits on nothing.
 dagda::domain::Domain louhi_domain();
-// The domain's key: HKDF of the cluster key under "louhi/storage/v1".
+// The domain's key: 32 bytes of `cluster` under "louhi/storage/v1". `cluster` is
+// the key file loaded as version 1 (SHA-256 and HKDF-SHA256), so records
+// written before Dannan 0.15.0 still open.
 std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan::identity::ClusterKey& cluster);
+
+// What a commit's evidence is to Louhi's caller, by `mutation.settled` alone:
+// done; refused, nothing having been written; or timed out, for one that may
+// yet land or stands short of its majority. Waits on nothing.
+runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence);
 
 class DagdaSpace final : public RegisterSpace {
  public:

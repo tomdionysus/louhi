@@ -61,7 +61,14 @@ dagda::domain::Domain louhi_domain() {
 }
 
 std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan::identity::ClusterKey& cluster) {
-  return std::make_shared<const dagda::domain::StorageKey>(dannan::identity::hkdf_sha256_secret(cluster.master, {}, bytes_of("louhi/storage/v1")));
+  return std::make_shared<const dagda::domain::StorageKey>(cluster.derive("louhi/storage/v1", 32));
+}
+
+runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
+  if (evidence.mutation.finished) return Done{};
+  if (evidence.conflict) return Error{Error::Kind::refused, "writing " + *evidence.conflict + ": " + evidence.mutation.why};
+  // Not finished: it may yet land, as Dagda says of a mutation past its deadline.
+  return Error{Error::Kind::timed_out, "writing the records: " + evidence.mutation.why};
 }
 
 std::unique_ptr<DagdaSpace> DagdaSpace::open(dagda::Context& context, Deadline deadline) {
@@ -146,10 +153,7 @@ void DagdaSpace::commit(std::vector<Op> ops, Deadline deadline, Executor executo
     return complete<Done>(executor, std::move(done), Error{Error::Kind::refused, refused.what()});
   }
   _context.registers().commit(_space, std::move(writes), deadline, executor, [done = std::move(done)](dagda::RegisterEvidence evidence) {
-    if (evidence.mutation.finished) return done(Done{});
-    if (evidence.conflict) return done(Error{Error::Kind::refused, "writing " + *evidence.conflict + ": " + evidence.mutation.why});
-    // Not finished: it may yet land, as Dagda says of a mutation past its deadline.
-    done(Error{Error::Kind::timed_out, "writing the records: " + evidence.mutation.why});
+    done(commit_answer(evidence));
   });
 }
 

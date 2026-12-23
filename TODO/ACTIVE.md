@@ -14,7 +14,8 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**Landed: Dagda 0.8.6** (`COMPLETED.md`), the unit after `time-sync.target`. A clock refusal
+**Landed: Dagda 0.8.6** (`develop` `b4e471a` on both remotes; hosted run 51411225854 being
+watched into `build/ci-watch.log`; `COMPLETED.md`), the unit after `time-sync.target`. A clock refusal
 needs no code: Dagda's asynchronous commit returns it in `mutation.why`, so the API answers it
 503 `not_confirmed` (Dagda's `context.cpp:555-569`). Dagda 0.8.6 is now on every build Pi's
 system (the coordinating session), so no prefix is needed.
@@ -24,6 +25,13 @@ kept for the coordinating session (`build/pair/`: `pair.py` with a config made f
 `run-0.8.5.json`, a probe tree with `probe_patch.py`, never committed). It adds the paged-load
 cut, a second mend on two nodes, loads timed apart, and the times of failed loads and missed
 writes. Run once.
+Ready, worked out 2026-12-23: Dagda 0.8.6 and Dannan 0.14.2 are now the Pis' system
+packages, so a node's `lib` is left out and `custody` is the system's `dannan-custody` if
+installed (look first; else unpack dannan-tools 0.14.2 under Louhi's work folder). Build one
+release `louhi-node` from a probe tree (a copy of `develop` marked `PROBE-TREE`, patched by
+`probe_patch.py`) on a claimed Pi, copy it to the other, then `pair.py` with
+`build/pair/run-0.8.6.json` (from `run-0.8.5.json`: hosts, `/root/louhi-work/pair086/...`,
+name `0.8.6`). Corvus-mars has no Louhi work folder yet.
 
 Then, at low priority (Tom's order through the coordinating session, 2026-12-23: "update
 common packages and dependencies to their latest versions"): Louhi's third-party

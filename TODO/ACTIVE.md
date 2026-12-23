@@ -88,12 +88,13 @@ Steps, in order:
    Dagda and Lugh move with their tags), `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
    the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 
-**Coming from Dagda** (its session, 2026-12-23; being designed, nothing to do yet): in a split longer
-than `dead_after` both sides acknowledge register commits, and the heal keeps the later write and
-drops the other unsaid. The maintainer has ruled that no acknowledged write may be dropped, so Dagda
-will keep both as siblings for the owner to settle. It reaches Louhi: any node's API writes projects,
-quotas, definitions and tasks with unconditional puts, and Louhi reads one value a key. The stop key
-is safe, being only ever a stop. Dagda was asked how `list`, `list_at` and `changed` will show siblings.
+**Dagda 0.9.0 is held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"; no date).
+Two register writes that had not seen each other will both be kept, and a plain write to such a key
+refused until it is settled. Louhi has to settle projects, quotas, definitions, stops and its own
+statuses: `2026-12-24-settling-records.md`, draft 1, with four questions for the maintainer. It is
+built after the port compiles and Dagda's API for it is on its `develop`, and before the merge. Found
+on the way, and true today: two sides of a split can both make revision N of a family, and a task may
+then be started again from the other side's contents.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
 settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s

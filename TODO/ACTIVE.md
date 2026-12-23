@@ -14,24 +14,12 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**Landed: Dagda 0.8.6** (`develop` `b4e471a` on both remotes, hosted run 51411225854 green;
-`COMPLETED.md`), the unit after `time-sync.target`. A clock refusal needs no code: Dagda's
-asynchronous commit returns it in `mutation.why`, so the API answers it 503 `not_confirmed`
-(Dagda's `context.cpp:555-569`). Dagda 0.8.6 is on every build Pi's system.
-
-**Done: the two-node run on Dagda 0.8.6** (2026-12-23, once; `COMPLETED.md`; logs in
-`build/pair/logs-0.8.6`). Its one failed check, a node with its one peer down staying not
-ready, is the spec now: the maintainer ruled (2026-12-23) that a cluster of one alone is caught
-up at once (Decisions, Records). The store's comment, the README ("How many nodes") and the
-driver's check follow; no rerun, the run's log showing the sequence. Closed by the coordinating
-session, as is the dependency update. The driver (`build/pair/`, untracked): `side.py` gains `ready`,
-`start` a window; `fake_node.py` still answers ready alone and wants the same before it is used again.
-
-**Done: the dependency update** (Tom's order through the coordinating session, 2026-12-23;
-reported the same day). Nothing to change: `actions/checkout@v7` (v7.0.1), `codecov/codecov-action@v7`
-(v7.2.0), `github/codeql-action@v4` (newest major) and `debian:trixie` (current stable, apt-current
-each run) are the latest; FetchContent names only the stack; nothing vendored. Dependabot alerts are
-off; code scanning holds 20 open notes, none a CVE.
+**State (2026-12-23):** everything is on `develop` and both remotes (`COMPLETED.md`): Dagda
+0.8.6 repinned with hosted CI green, the two-node run done, the dependency audit done (nothing
+to update), the maintainer's ruling on a cluster of one applied. Nothing is in progress; nothing
+waits on the maintainer or the coordinating session. Open question: none. One loose end: the
+two-node driver's `fake_node.py` (`build/pair/`, untracked) still answers ready alone and wants
+the new spec before it is used again.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
@@ -53,14 +41,13 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
    Dannan 0.14.2, the least accepted since).
    `louhi-ctl` does not move (item 2).
 
-**Just landed:** a write is answered by its deadline (`COMPLETED.md`), after the mirror that
-follows Dagda's head. Left of both: the two-node run (Next, item 1), one run, at the coordinating
-session's word, on 0.8.6 if it agrees; `build/pair/` is ready for it but for the trees on
-the two Pis.
-
-A repeated RunTask is now whole, and a run not confirmed keeps its place (`COMPLETED.md`).
-
-Everything is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer.
+The next steps, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh
+go first):
+1. Dannan 0.16.0 and Dagda 0.9.0 on it, as each lands (Next, item 3): the one repin, with the
+   admin slot `/api/v1`, CORS and the `not_written` answer.
+2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own branch
+   and step. Done (`COMPLETED.md`): the command runner, `run_node_program`, readiness and
+   health, `agree::Registers`, the API on `http::Server`. `louhi-ctl` does not move.
 
 **`louhi-node`'s rules on `run_node_program`** (the design is in `tools/louhi_node.cpp`):
 - Dagda's node is made in `prepare` with `OpenLater` and opened in `host`, never in

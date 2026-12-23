@@ -318,7 +318,8 @@ device code and refresh token grants, and with `offline_access` among its scopes
 Louhi's own: login always asks for it, since Lugh gives a refresh token only for it, and is
 refused where the client does not list it.
 
-Login writes the issuer, client id, endpoints and scopes (and `--ca`, when given) to
+Login writes the issuer, client id, endpoints and scopes (and `--ca`, when given, and any
+TLS refusal in force) to
 `~/.config/louhi/config.yaml`, replacing it, and the tokens to
 `~/.config/louhi/credentials.yaml`, readable only by you. The access token is refreshed
 when less than a minute of it is left. `louhi-ctl logout` removes the tokens.
@@ -341,6 +342,19 @@ The configuration's keys are `issuer`, `client_id`, `client_secret_file`, `endpo
 file). It is read from `--config PATH`, `$LOUHI_CONFIG`, or `~/.config/louhi/config.yaml`;
 then `$LOUHI_ENDPOINT` (a list, separated by commas or spaces) and `$LOUHI_CREDENTIALS`;
 then the flags `--endpoint`, `--ca` and `--credentials`, which any command takes.
+
+An issuer or endpoint without the post-quantum hybrid, or with a classical (ECDSA or
+Ed25519) certificate, is accepted, and each is warned of on stderr whenever it is used. To
+refuse one, set it in the configuration:
+
+```yaml
+tls:
+  relaxations:
+    outbound:
+      groups: {refuse: true}   # key exchange without the hybrid
+      peer: {refuse: true}     # a classical certificate
+```
+
 Credentials kept by an older `louhi-ctl` in `~/.config/louhi/credentials.json` are moved to
 the YAML files at the first call.
 

@@ -33,8 +33,8 @@ browser); that script is not in git.
 **In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
 Dagda 0.9.0 is tagged; nothing packaged on it). Written, none of it
 compiled: the store adapter, the commit answer's tests, the API's listener and client, the Lugh
-plugin, and every test's move to 0.15.0. Next in step 2 are the two roots, `tools/louhi_ctl.cpp`
-and `tools/louhi_node.cpp`. Louhi waits in the board's queue for two cores. Found by reading:
+plugin, and every test's move to 0.15.0. `louhi-ctl`'s root is written too; next in
+step 2 is the node's, `tools/louhi_node.cpp`. Louhi waits in the board's queue for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -64,14 +64,15 @@ Steps, in order:
      (`cluster_key_v1`, `EvpHash` and `EvpHkdf` on SHA-256), logging WARN once, as Dannan's header
      asks; `dagda::Node(context, WrapSuite{exchange, kdf, frames, entropy, verifier, hash}, key,
      options, OpenLater{})` with `wall`, `files` and `store_files` (`PosixLocalStoreFiles`).
-   - `tools/louhi_ctl.cpp`: its own clocks and environment, handed to `HttpsClient` and `Client`.
+   - **Written:** `tools/louhi_ctl.cpp`, with `api/tls.h` (`listener_tuning`, `outbound_tuning`: the
+     lists both roots offer) and `ctl::Trust`, the ca and the two refusals; `login` keeps a refusal.
    - **Written:** `api/http`, `api/client`, `auth/lugh`. Each takes its TLS lists as a value from
      the root: `HttpsListen.tuning`, the last argument of `api::Client`, `LughConfig.tls`;
      `LughPlugin` also takes the environment.
-   - The lists, in both roots (Decisions, "TLS lists"): as Lugh's `tools/lugh_node.cpp:190-219`
-     builds them. The node: `supervise::add_relaxation_setting` for the API's `groups` and
-     `certificate` and the issuer's `groups` and `peer`. `louhi-ctl`: `groups` and `peer`, WARNing
-     to stderr through a `ConsoleSink`; `ClientTrust(environment)` when no `--ca` is given.
+   - The node's lists, in its root: `supervise::add_relaxation_setting` for the API's (`api.groups`,
+     `api.certificate`) into `api::listener_tuning`, and the issuer's (`outbound.groups`,
+     `outbound.peer`, `louhi-ctl`'s names) into `api::outbound_tuning`; then the settings in
+     `docs/` and the packaged configuration.
    - **Written:** the tests' sinks (`status::NullSink`), clocks and TLS lists (`classical_tuning()`,
      the HTTPS tests' PKI being ES256). Check on the first run: `api_http`'s
      `ConnectingSpendsTheSameDeadlineAsTheAnswer`, the client's connector now keeping its deadline

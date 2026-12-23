@@ -16,6 +16,7 @@
 
 #include "dannan/encoding/percent.h"
 #include "dannan/identity/secure_memory.h"
+#include "dannan/supervise/node_program.h"
 #include "louhi/version.h"
 #include "lugh/client/oauth_client.h"
 #include "lugh/client/relying_party.h"
@@ -44,6 +45,12 @@ constexpr const char* usage_text =
 // put back after.
 const std::string stdin_stand_in("\0-", 2);
 
+// The Relaxations of a call louhi-ctl makes, under the names Lugh's node uses.
+constexpr const char* groups_relaxation = "outbound.groups";
+constexpr const char* groups_allows = "key exchange without the post-quantum hybrid";
+constexpr const char* peer_relaxation = "outbound.peer";
+constexpr const char* peer_allows = "a server's classical certificate";
+
 // Every setting: its key in the file, its flag and its variable.
 dannan::config::Reader reader() {
   dannan::config::Reader out;
@@ -69,6 +76,8 @@ dannan::config::Reader reader() {
       {"command.tail", Kind::value, "--tail", "", "how many of the last log lines"},
       {"command.after", Kind::value, "--after", "", "log lines after this time, Unix nanoseconds (a reply's next)"},
   };
+  dannan::supervise::add_relaxation_setting(out, "LOUHI", groups_relaxation, groups_allows);
+  dannan::supervise::add_relaxation_setting(out, "LOUHI", peer_relaxation, peer_allows);
   return out;
 }
 
@@ -146,6 +155,15 @@ std::string source_of(const Args& args, const std::string& key) {
   return value ? value->source : key;
 }
 
+Trust trust_of(const Args& args) {
+  try {
+    return {args.flag("ca").value_or(""), dannan::supervise::relaxation_setting(args.settings, groups_relaxation, groups_allows),
+            dannan::supervise::relaxation_setting(args.settings, peer_relaxation, peer_allows)};
+  } catch (const dannan::config::ConfigError& why) {
+    throw Usage(why.what());
+  }
+}
+
 std::string emitted(const YAML::Emitter& out) {
   if (!out.good()) throw std::runtime_error("writing YAML: " + out.GetLastError());
   return std::string(out.c_str()) + "\n";
@@ -160,6 +178,8 @@ struct Saved {
   std::optional<std::string> ca;
   std::optional<std::string> credentials;
   std::optional<std::string> client_secret_file;
+  bool refuse_groups = false;
+  bool refuse_peer = false;
 };
 
 std::string config_text(const Saved& saved) {
@@ -172,6 +192,14 @@ std::string config_text(const Saved& saved) {
   if (saved.ca) out << YAML::Key << "ca" << YAML::Value << *saved.ca;
   if (saved.credentials) out << YAML::Key << "credentials" << YAML::Value << *saved.credentials;
   if (saved.client_secret_file) out << YAML::Key << "client_secret_file" << YAML::Value << *saved.client_secret_file;
+  if (saved.refuse_groups || saved.refuse_peer) {
+    YAML::Node outbound;
+    if (saved.refuse_groups) outbound["groups"]["refuse"] = true;
+    if (saved.refuse_peer) outbound["peer"]["refuse"] = true;
+    YAML::Node tls;
+    tls["relaxations"]["outbound"] = outbound;
+    out << YAML::Key << "tls" << YAML::Value << tls;
+  }
   out << YAML::EndMap;
   return emitted(out);
 }
@@ -288,6 +316,10 @@ int login(const Args& args, const Environment& env) {
     }
   }
   saved.ca = args.flag("ca");
+  // Kept, so that signing in never undoes a refusal.
+  const Trust trust = trust_of(args);
+  saved.refuse_groups = trust.groups.refuse;
+  saved.refuse_peer = trust.peer.refuse;
   // The file's own credentials path stays in it; one given otherwise is for
   // this run only, as it always was.
   if (const auto* credentials = args.settings.find("credentials"); credentials && credentials->source == args.settings.path)
@@ -298,7 +330,7 @@ int login(const Args& args, const Environment& env) {
   // Read before anything is sent: a secret that cannot be used asks nothing.
   const auto secret = saved.client_secret_file ? client_secret(env, *saved.client_secret_file) : nullptr;
 
-  const auto https = env.issuer(saved.ca.value_or(""));
+  const auto https = env.issuer(trust);
   const auto endpoints = discover(env, *https, saved.issuer);
   const lugh::client::Verifier verifier({saved.issuer}, *env.wall);
   Credentials c;
@@ -373,7 +405,7 @@ std::string access_token(const Args& args, const Environment& env, CredentialFil
   if (c.refresh_token.empty() && !secret_file) throw std::runtime_error("the sign-in has run out: run louhi-ctl login");
   // A service principal has no refresh token: it asks again with its secret.
   const auto secret = c.refresh_token.empty() ? client_secret(env, *secret_file) : nullptr;
-  const auto https = env.issuer(args.flag("ca").value_or(""));
+  const auto https = env.issuer(trust_of(args));
   const auto endpoints = discover(env, *https, c.issuer);
   const lugh::client::Verifier verifier({c.issuer}, *env.wall);
   if (secret) {
@@ -393,6 +425,7 @@ std::string access_token(const Args& args, const Environment& env, CredentialFil
 
 int call_api(const Args& args, const Environment& env) {
   const Call call = command(args, env.read);
+  const Trust trust = trust_of(args);
   // The endpoints, every one checked before any is called.
   std::vector<std::pair<std::string, api::Endpoint>> endpoints;
   for (const auto& url : args.all("endpoints")) endpoints.emplace_back(url, checked_endpoint(source_of(args, "endpoints"), url));
@@ -419,7 +452,7 @@ int call_api(const Args& args, const Environment& env) {
   const bool read = call.method == "GET";
   std::string failures;
   for (const auto& [url, endpoint] : endpoints) {
-    const auto requester = env.api(endpoint, args.flag("ca").value_or(""));
+    const auto requester = env.api(endpoint, trust);
     const auto r = ask<runtime::Result<api::Response>>(
         [&](auto done) { requester->request(call.method, call.target, call.body, token, step, env.executor, std::move(done)); }, patience);
     if (r.ok()) {

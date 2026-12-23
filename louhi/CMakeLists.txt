@@ -23,6 +23,7 @@ add_library(louhi STATIC
   api/json.cpp
   api/openapi.cpp
   api/routes.cpp
+  api/tls.cpp
   events/events.cpp
   model/codec.cpp
   model/image.cpp

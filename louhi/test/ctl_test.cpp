@@ -251,6 +251,8 @@ struct CtlTest : ::testing::Test {
   std::ostringstream err;
   std::vector<std::string> issuer_roots;
   std::vector<std::pair<api::Endpoint, std::string>> api_endpoints;
+  // What each was trusted by, the issuer's and the API's, in order.
+  std::vector<ctl::Trust> trusts;
 
   ~CtlTest() override {
     work.reset();
@@ -262,12 +264,14 @@ struct CtlTest : ::testing::Test {
     out.str("");
     err.str("");
     ctl::Environment env;
-    env.issuer = [this](const std::string& ca) -> std::shared_ptr<lugh::client::Https> {
-      issuer_roots.push_back(ca);
+    env.issuer = [this](const ctl::Trust& trust) -> std::shared_ptr<lugh::client::Https> {
+      issuer_roots.push_back(trust.ca);
+      trusts.push_back(trust);
       return https;
     };
-    env.api = [this](const api::Endpoint& endpoint, const std::string& ca) -> std::shared_ptr<api::Requester> {
-      api_endpoints.emplace_back(endpoint, ca);
+    env.api = [this](const api::Endpoint& endpoint, const ctl::Trust& trust) -> std::shared_ptr<api::Requester> {
+      api_endpoints.emplace_back(endpoint, trust.ca);
+      trusts.push_back(trust);
       return server;
     };
     env.file = [this](const std::filesystem::path& path) -> std::unique_ptr<ctl::CredentialFile> {
@@ -839,6 +843,39 @@ TEST_F(CtlTest, LoginKeepsEveryEndpointGivenAndTheCa) {
   EXPECT_EQ(saved["scopes"].as<std::vector<std::string>>(), std::vector<std::string>{});
   EXPECT_EQ(saved["ca"].as<std::string>(), "roots.pem");
   EXPECT_EQ(issuer_roots, words({"roots.pem"}));
+}
+
+// A server without the post-quantum algorithms is served unless the settings
+// refuse it, each half by its own name.
+TEST_F(CtlTest, ClassicalTlsIsTakenUnlessTheSettingsRefuseIt) {
+  signed_in();
+  EXPECT_EQ(run({"list-projects"}), 0) << err.str();
+  write_file(home_config, endpoints_yaml({"https://louhi.example"}) + "tls: {relaxations: {outbound: {groups: {refuse: true}}}}\n");
+  EXPECT_EQ(run({"list-projects"}), 0) << err.str();
+  ASSERT_EQ(trusts.size(), 2u);
+  EXPECT_FALSE(trusts[0].groups.refuse);
+  EXPECT_FALSE(trusts[0].peer.refuse);
+  EXPECT_TRUE(trusts[1].groups.refuse);
+  EXPECT_FALSE(trusts[1].peer.refuse);
+  EXPECT_NE(trusts[1].groups.name, trusts[1].peer.name) << "each WARN says which it was";
+
+  write_file(home_config, endpoints_yaml({"https://louhi.example"}) + "tls: {relaxations: {outbound: {peer: {refuse: perhaps}}}}\n");
+  EXPECT_EQ(run({"list-projects"}), 2) << "a refusal that cannot be read is never taken as consent";
+  EXPECT_EQ(trusts.size(), 2u);
+}
+
+// Login replaces the configuration whole, so a refusal it dropped would let
+// classical TLS back in unsaid.
+TEST_F(CtlTest, LoginKeepsATlsRefusal) {
+  issuer_signs_in();
+  write_file(home_config, "tls: {relaxations: {outbound: {peer: {refuse: true}}}}\n");
+  EXPECT_EQ(run({"login", "--issuer", issuer, "--client-id", "louhi-ctl", "--endpoint", "https://louhi.example"}), 0) << err.str();
+  ASSERT_EQ(trusts.size(), 1u);
+  EXPECT_TRUE(trusts[0].peer.refuse) << "the sign-in itself is held to it";
+  const YAML::Node saved = saved_config();
+  ASSERT_TRUE(saved["tls"]);
+  EXPECT_TRUE(saved["tls"]["relaxations"]["outbound"]["peer"]["refuse"].as<bool>());
+  EXPECT_FALSE(saved["tls"]["relaxations"]["outbound"]["groups"]);
 }
 
 // The configuration in force is replaced whole with what signed in: its own

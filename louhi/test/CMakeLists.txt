@@ -17,6 +17,7 @@ add_executable(louhi_tests
   api_json_test.cpp
   api_openapi_test.cpp
   api_test.cpp
+  api_tls_test.cpp
   events_test.cpp
   model_codec_test.cpp
   model_image_test.cpp

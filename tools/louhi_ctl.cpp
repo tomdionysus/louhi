@@ -39,15 +39,17 @@
 //
 // Settings are read by the stack's one reader (dannan/config/config.h): the
 // configuration file, then the environment, then the flags. Its keys are
-// issuer, client_id, endpoints (a list), scopes (a list), ca and credentials;
-// login writes the first four, and ca when given, replacing the file whole.
+// issuer, client_id, endpoints (a list), scopes (a list), ca, credentials and
+// tls.relaxations.outbound.{groups,peer}.refuse, which refuse a server without
+// the post-quantum hybrid and one with a classical certificate, each otherwise
+// taken with a WARN on stderr. login writes the first four, ca when given and
+// any refusal, replacing the file whole.
 //
 // Everything but binding it to the world is louhi/ctl/ctl.h, where it is
 // tested.
 
 #include <boost/asio/executor_work_guard.hpp>
 #include <boost/asio/io_context.hpp>
-#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -56,9 +58,13 @@
 #include <thread>
 #include <vector>
 
+#include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/standard.h"
 #include "dannan/listen/connector.h"
+#include "dannan/status/log.h"
 #include "louhi/api/client.h"
+#include "louhi/api/tls.h"
 #include "louhi/ctl/credential_file.h"
 #include "louhi/ctl/ctl.h"
 #include "lugh/client/https.h"
@@ -89,23 +95,27 @@ std::string read_file(const std::string& path) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // Before the io context, so they outlive every call it carries.
+  const dannan::contract::SteadyTimeSource steady;
+  const dannan::contract::SystemWallClock wall;
+  const dannan::config::ProcessEnvironment environment;
+  const dannan::crypto::openssl::StandardSuite crypto;
+  const dannan::status::ScopedLogger tls(std::make_shared<dannan::status::ConsoleSink>(wall, dannan::status::LogLevel::warn), "tls");
+  const auto tuning = [&](const louhi::ctl::Trust& trust) { return louhi::api::outbound_tuning(crypto.suite(), tls, trust.groups, trust.peer); };
+
   Io io;
   louhi::ctl::Environment env;
-  env.issuer = [&io](const std::string& ca) { return std::make_shared<lugh::client::HttpsClient>(io.io, ca); };
-  env.api = [&io](const louhi::api::Endpoint& endpoint, const std::string& ca) {
-    std::shared_ptr<const dannan::listen::ClientTrust> trust;
-    if (endpoint.tls) trust = std::make_shared<dannan::listen::ClientTrust>(ca);
-    return std::make_shared<louhi::api::Client>(io.io, endpoint, dannan::contract::steady_time_source(), trust);
+  env.issuer = [&](const louhi::ctl::Trust& trust) { return std::make_shared<lugh::client::HttpsClient>(io.io, steady, environment, tuning(trust), trust.ca); };
+  env.api = [&](const louhi::api::Endpoint& endpoint, const louhi::ctl::Trust& trust) {
+    if (!endpoint.tls) return std::make_shared<louhi::api::Client>(io.io, endpoint, steady);
+    const auto roots = trust.ca.empty() ? std::make_shared<dannan::listen::ClientTrust>(environment) : std::make_shared<dannan::listen::ClientTrust>(trust.ca);
+    return std::make_shared<louhi::api::Client>(io.io, endpoint, steady, roots, tuning(trust));
   };
   env.file = [](const std::filesystem::path& path) { return std::make_unique<louhi::ctl::DiskCredentialFile>(path); };
   env.read = read_file;
-  env.getenv = [](const std::string& name) -> std::optional<std::string> {
-    const char* value = std::getenv(name.c_str());
-    if (value == nullptr) return std::nullopt;
-    return std::string(value);
-  };
-  env.wall = &dannan::contract::system_wall_clock();
-  env.steady = &dannan::contract::steady_time_source();
+  env.getenv = [&environment](const std::string& name) { return environment.get(name); };
+  env.wall = &wall;
+  env.steady = &steady;
   env.executor = io.io.get_executor();
   env.out = &std::cout;
   env.err = &std::cerr;

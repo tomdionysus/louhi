@@ -23,6 +23,7 @@
 
 #include "dannan/config/config.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/crypto/relaxation.h"
 #include "louhi/api/client.h"
 #include "lugh/client/https.h"
 
@@ -51,8 +52,9 @@ using Getenv = std::function<std::optional<std::string>(const std::string&)>;
 // the configuration file (--config PATH, else $LOUHI_CONFIG, else
 // $HOME/.config/louhi/config.yaml when it exists), then the environment,
 // then the flags. Keys: issuer, client_id, client_secret_file, endpoints and
-// scopes (lists), ca, credentials, and command.* for the flags one command
-// takes.
+// scopes (lists), ca, credentials, tls.relaxations.outbound.groups.refuse and
+// tls.relaxations.outbound.peer.refuse, and command.* for the flags one
+// command takes.
 struct Args {
   dannan::config::Settings settings;
   // The command and its operands, in order.
@@ -122,14 +124,23 @@ struct Call {
 // given the wrong operands, or with a number that is not one.
 Call command(const Args& args, const std::function<std::string(const std::string&)>& read);
 
+// What an issuer or an https endpoint is trusted by.
+struct Trust {
+  // The roots it chains to, PEM; empty: the system's.
+  std::string ca;
+  // Key exchange without the post-quantum hybrid, and a classical certificate:
+  // each taken with a WARN unless the settings refuse it.
+  dannan::crypto::Relaxation groups;
+  dannan::crypto::Relaxation peer;
+};
+
 // What louhi-ctl reaches, each made from the command line, so tests hand in
 // fakes.
 struct Environment {
-  // HTTPS to the issuer, chaining to the roots in `ca` (empty: the
-  // system's).
-  std::function<std::shared_ptr<lugh::client::Https>(const std::string& ca)> issuer;
-  // The API at `endpoint`, an https one chaining to `ca`.
-  std::function<std::shared_ptr<api::Requester>(const api::Endpoint& endpoint, const std::string& ca)> api;
+  // HTTPS to the issuer.
+  std::function<std::shared_ptr<lugh::client::Https>(const Trust& trust)> issuer;
+  // The API at `endpoint`; `trust` is an https one's.
+  std::function<std::shared_ptr<api::Requester>(const api::Endpoint& endpoint, const Trust& trust)> api;
   // The configuration login writes, and the credentials.
   std::function<std::unique_ptr<CredentialFile>(const std::filesystem::path&)> file;
   // A file a command names; "-" is stdin.
@@ -153,7 +164,7 @@ struct Environment {
 // sign-in, until its code expires).
 //
 // Login writes the issuer, client id, endpoints and scopes it was given (and
-// the ca, when one was) to the configuration file in force, replacing it
+// the ca and any TLS refusal, when one was) to the configuration file in force, replacing it
 // whole, and the tokens to the credentials file. Credentials kept by an older
 // louhi-ctl, credentials.json beside the default credentials.yaml, are moved
 // to the YAML files at the first call, so no one signs in again.

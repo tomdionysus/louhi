@@ -84,7 +84,8 @@ Steps, in order:
 4. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
    "macha/storage/v1", for Macha's domain, and is not enforced; Louhi keeps "louhi/storage/v1".
-5. The pins, `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
+5. The pins (Dannan 0.15.0 and OpenSSL 3.5 are in `CMakeLists.txt` already, the build needing them;
+   Dagda and Lugh move with their tags), `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
    the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to

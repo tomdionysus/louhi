@@ -33,7 +33,8 @@ option(LOUHI_INSTRUMENTED_DEPENDENCIES "Build the stack's libraries from source,
 # Where an install puts things; before any target names its install paths.
 include(GNUInstallDirs)
 
-find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto SSL)
+# 3.5 is the first with ML-KEM and ML-DSA, which Dannan's Suite needs.
+find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto SSL)
 find_package(Threads REQUIRED)
 # louhi-ctl's configuration and credentials files are YAML (the maintainer, 2026-11-20).
 find_package(yaml-cpp 0.7 CONFIG REQUIRED)
@@ -44,7 +45,7 @@ find_package(yaml-cpp 0.7 CONFIG REQUIRED)
 #
 # Dannan, the network layer, found by minor: it keeps its ABI across a minor's
 # patches.
-set(LOUHI_DANNAN_VERSION "0.14.2" CACHE STRING "Dannan's version, the least patch of its minor")
+set(LOUHI_DANNAN_VERSION "0.15.0" CACHE STRING "Dannan's version, the least patch of its minor")
 # Dagda, the storage layer, where Louhi's records live (design, "Records"),
 # found by minor. No release of it promises another's ABI, but its SONAME is the
 # whole version, so a binary always loads the release it was built with. Off

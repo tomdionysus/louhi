@@ -20,7 +20,8 @@ package mended and its custody steps proven in a container, the dependency audit
 update), the maintainer's ruling on a cluster of one applied.
 
 **In progress (2026-12-23): the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
-Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet. Found by reading:
+Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet; Louhi waits in the board's queue
+for two cores. Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -31,18 +32,34 @@ Dagda 0.9.0 is tagged; nothing packaged on it). No code is written yet. Found by
 
 Steps, in order:
 1. The prefix, by a script in `build/stack-090/`, on two claimed cores.
-2. `DagdaSpace::commit` (`store/dagda_space.cpp:148`): the answer as a pure function of
-   `dagda::RegisterEvidence`, so a test forces each of the five values and an unknown one.
-   Tests first, seen red.
-3. The port to Dannan 0.15.0: the root (`tools/louhi_node.cpp`, `tools/louhi_ctl.cpp`) makes the
-   Suite, the clocks, the files and the environment and hands them on; `run_node_program` takes the
-   Suite; `--retire`'s `Node` takes `Ports`; `dagda::Node` takes a `WrapSuite`, and `NodeOptions`
-   its `wall`, `files` and `store_files`; `Head.hash` is 48 bytes; Lugh's `HttpsClient` and
-   `RelyingParty` take a clock and an environment; the tests' `steady_time_source()` and
-   `system_wall_clock()` go. The domain id must stay as it is, SHA-256 of "louhi/domain/v1".
-4. The storage key: at 0.9.0 it stays on the cluster key's version 1 derivation, as Lugh's does,
-   so existing records stay readable; it moves at Dagda 0.10.0 (Next, item 3). To check in Dagda's
-   code: `storage_key_label_v1` against Louhi's own label, "louhi/storage/v1".
+2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
+   old commit answer kept behind the new function):
+   - `store/dagda_space`: `Head.hash` 48 bytes (`Digest48`; `store/register_space.h:32`);
+     `louhi_storage_key` is `cluster.derive("louhi/storage/v1", 32)` on a version 1 `ClusterKey`.
+     `louhi_domain` stays: `identity::sha256` is still there, so the domain id does not move.
+   - `tools/louhi_node.cpp`: the root makes `StandardSuite`, `SteadyTimeSource`, `SystemWallClock`,
+     `ProcessEnvironment` and `PosixFileSystem` and hands them to `Hosted`; `run_node_program` takes
+     the Suite; `retire` makes `Ports`; `parse` loads the version 1 key from the `cluster.key` path
+     (`cluster_key_v1`, `EvpHash` and `EvpHkdf` on SHA-256), logging WARN once, as Dannan's header
+     asks; `dagda::Node(context, WrapSuite{exchange, kdf, frames, entropy, verifier, hash}, key,
+     options, OpenLater{})` with `wall`, `files` and `store_files` (`PosixLocalStoreFiles`).
+   - `tools/louhi_ctl.cpp`: its own clocks and environment, handed to `HttpsClient` and `Client`.
+   - `api/http.cpp:172-215`, `api/client.cpp`, `auth/lugh.cpp:29-41`: the listener, the connector,
+     `ServerOptions` and `RelyingParty` take the clock, the environment and the TLS tuning (the
+     Suite's lists are required). Still to read: `listen/listener.h`, `listen/connector.h`,
+     `http/server.h` in `build/dannan-0150/dannan`, `relying_party.h` and `https.h` in
+     `build/lugh-crypto/lugh/include/lugh/client`.
+   - The tests' uses of `steady_time_source()` and `system_wall_clock()` (`agent_docker_test`,
+     `api_http_test`, `runtime_docker_driver_test`).
+3. The commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
+   pure function on `mutation.settled` alone. `finished` is done; `refused` is `Kind::refused` (503
+   `not_written`), naming the key when there is a `conflict`; `may_land`, `short_of_majority`,
+   `stopped` and any value unknown are `Kind::timed_out` (503 `not_confirmed`). `why` is carried,
+   never read. A test for each of the six in `store_dagda_space_test.cpp`: red once on the old
+   answer, then green.
+4. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
+   moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
+   "macha/storage/v1", for Macha's domain, and is not enforced; Louhi keeps "louhi/storage/v1".
 5. The pins, `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
    the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 

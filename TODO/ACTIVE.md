@@ -45,8 +45,9 @@ step 2 is the node's, `tools/louhi_node.cpp`. Louhi waits in the board's queue f
 
 Steps, in order:
 1. The prefix: `build/stack-090/prefix.sh <address> cbe0fbf78 <lugh commit>` (written, not run; not
-   in git), on two claimed cores. Aonbharr's session is building the same Dagda commit on Dannan
-   0.15.0 and lets Louhi copy it; the script does so where it is, and otherwise builds Dagda itself.
+   in git), on two claimed cores. Aonbharr's session was to build the same Dagda commit on
+   Dannan 0.15.0 and lets Louhi copy it (its queued job now names `bbad838c9`, an ancestor of
+   `cbe0fbf78`: ask it which before copying); the script does so where it is, and otherwise builds Dagda itself.
    The Lugh commit is `63dd57a` (its session, 2026-12-23: right for the client on 0.15.0, but never
    compiled anywhere, so a compile error goes to that session). It wants Boost 1.92.0 exactly and
    OpenSSL 3.5; `client_relying_party_test.cpp` and `client_https_test.cpp` on its branch show the
@@ -58,12 +59,24 @@ Steps, in order:
    - **Written:** `store/dagda_space`. `Head.hash` stays 32 bytes: at `cbe0fbf78` a head's hash is
      still `Hash256` (`dagda/heads/record.h:33`). `louhi_storage_key` is `cluster.derive("louhi/storage/v1", 32)` on a version 1 `ClusterKey`.
      `louhi_domain` stays: `identity::sha256` is still there, so the domain id does not move.
-   - `tools/louhi_node.cpp`: the root makes `StandardSuite`, `SteadyTimeSource`, `SystemWallClock`,
-     `ProcessEnvironment` and `PosixFileSystem` and hands them to `Hosted`; `run_node_program` takes
-     the Suite; `retire` makes `Ports`; `parse` loads the version 1 key from the `cluster.key` path
-     (`cluster_key_v1`, `EvpHash` and `EvpHkdf` on SHA-256), logging WARN once, as Dannan's header
-     asks; `dagda::Node(context, WrapSuite{exchange, kdf, frames, entropy, verifier, hash}, key,
-     options, OpenLater{})` with `wall`, `files` and `store_files` (`PosixLocalStoreFiles`).
+   - **Next:** `tools/louhi_node.cpp`, its declarations all read:
+     - `main` makes, before `Io` so they outlive its threads, `SteadyTimeSource`, `SystemWallClock`,
+       `ProcessEnvironment`, `storage::PosixFileSystem`, `StandardSuite` and Dagda's
+       `store::PosixLocalStoreFiles` (its constructor still to be read), and hands `Hosted` the
+       clocks, the environment and the Suite in one small struct in place of its ten uses of
+       `steady_time_source()` and `system_wall_clock()`, which are gone.
+     - `run_node_program(argc, argv, crypto.suite(), spec, host)`.
+     - `retire`: `dannan::Node(io, Ports{steady, wall, environment, files, log, suite}, config)`,
+       with a `ConsoleSink(wall, warn)`.
+     - `Options.key` becomes the path of `cluster.key`; `spec.prepare` loads it there
+       (`load_cluster_key(files, path, EvpHash(sha256), std::make_shared<const EvpHkdf>(sha256),
+       cluster_key_v1)`), so it can WARN once on the node's own logger, naming the records.
+     - `domain::WrapSuite{suite.exchange, suite.kdf, suite.frames, suite.entropy, suite.verifier,
+       suite.hash}`, then `dagda::Node(context, wrap, louhi_storage_key(v1), options, OpenLater{})`
+       with `options.wall`, `.files` and `.store_files` set, all three required; the storage key is
+       no longer an option.
+     - Both `lugh::client::HttpsClient(io, steady, environment, tuning, ca)`, as in `louhi_ctl.cpp`,
+       and `LughConfig.tls`, `LughPlugin(..., environment)`, `HttpsListen.tuning`.
    - **Written:** `tools/louhi_ctl.cpp`, with `api/tls.h` (`listener_tuning`, `outbound_tuning`: the
      lists both roots offer) and `ctl::Trust`, the ca and the two refusals; `login` keeps a refusal.
    - **Written:** `api/http`, `api/client`, `auth/lugh`. Each takes its TLS lists as a value from
@@ -405,6 +418,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.
 - 2026-12-23 (this session's): **the custody steps name the `dannan-tools` minor the package is
   built on**: the newest tool writes a custody an older node refuses.
+- 2026-12-23 (this session's), `louhi-ctl`'s TLS: it takes two of the same refusals, under Lugh's
+  names (`outbound.groups`, `outbound.peer`), and `login` keeps them, because it replaces the
+  configuration whole and would otherwise undo a refusal unsaid. Both roots build their lists
+  through `api/tls.h`, so they cannot differ.
 - 2026-12-23 (this session's), TLS lists: on Dannan 0.15.0 the roots choose them and the API, its
   client and the Lugh plugin take them as a value. They are the Suite's, and after them the curves
   and ECDSA, each under a named Relaxation, so every classical use is WARNed and an operator can

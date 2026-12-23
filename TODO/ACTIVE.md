@@ -42,7 +42,10 @@ the board's queue for two cores. Found by reading:
   The whole root is in Dannan's `README.md` and in Dagda's `README.md:95-110`.
 
 Steps, in order:
-1. The prefix, by a script in `build/stack-090/`, on two claimed cores.
+1. The prefix: `build/stack-090/prefix.sh <address> cbe0fbf78 <lugh commit>` (written, not run; not
+   in git), on two claimed cores. Aonbharr's session is building the same Dagda commit on Dannan
+   0.15.0 and lets Louhi copy it; the script does so where it is, and otherwise builds Dagda itself.
+   Lugh's session has been asked whether `63dd57a`, the branch's head now, is the commit to build.
 2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
    old commit answer kept behind the new function):
    - `store/dagda_space`: `Head.hash` 48 bytes (`Digest48`; `store/register_space.h:32`);

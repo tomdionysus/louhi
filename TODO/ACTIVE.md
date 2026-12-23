@@ -1,20 +1,30 @@
 # Louhi - Active Work
 
-Last updated: 2026-12-11. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-23. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
 
-**Stopped on the maintainer's order** (2026-12-11, relayed by the coordinating session: all agents
-but one). Nothing new starts, and nothing is pushed, tagged, merged, staged or deployed, until the
-maintainer says so or that session passes on their word. Nothing was cut off: `ad4f0c1` had landed
-on GitHub and its hosted run had passed on every job; no branch, worktree, claim or job was open.
-Next step then: push `develop` to both remotes, the forge when its hold allows (it has `5989b33`),
-and go on with the order below.
+**Resumed** (the maintainer, 2026-12-23; the stop of 2026-12-11 had been lifted for all on
+2026-12-13). `develop` is `f8913ef` on GitHub and the forge; the forge hold is lifted, so both
+remotes take every push again.
+
+Since the stop (the coordinating session's plan): Dagda 0.8.5 and 0.8.6 are on apt; Dannan
+0.15.0 is staged, not on apt; **the stack repins once, onto Dannan 0.16.0** (SONAME is
+major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on it. The admin
+API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
+kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
+
+Asked of the coordinating session (2026-12-23), and waiting: whether the single two-node run
+goes on Dagda 0.8.6 rather than 0.8.5 (recommended), after repinning `develop` and CI to 0.8.6
+from a fresh build tree. Answered to it the same day: the clock question (Louhi stores and
+compares no hybrid stamp); one finding kept for the repin: a `ClockOutOfBounds` thrown out of
+Dagda's commit would be answered 500 (`api.cpp:245`), not 503; a typed 503 and its test come
+with the move to the Dannan that throws it.
 
 The focus is the cryptography work: the latest Dannan and Dagda Louhi can take. On
 cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order:
-1. Dannan 0.15.0 and Dagda's post-quantum releases as each lands (Next, item 3).
+1. Dannan 0.16.0 and Dagda 0.9.0 on it, as each lands (Next, item 3): the one repin.
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own
    branch and step. Done (`COMPLETED.md`): the command runner, `run_node_program`,
    readiness and health, `agree::Registers`, the API on `http::Server` (which needs
@@ -22,14 +32,11 @@ cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go first. In order
    `louhi-ctl` does not move (item 2).
 
 **Just landed:** a write is answered by its deadline (`COMPLETED.md`), after the mirror that
-follows Dagda's head. Left of both: the two-node run on Dagda 0.8.5 (Next, item 1), one run, once
-the coordinating session says 0.8.5 is staged; `build/pair/` is ready for it but for the trees on
+follows Dagda's head. Left of both: the two-node run (Next, item 1), one run, at the coordinating
+session's word, on 0.8.6 if it agrees; `build/pair/` is ready for it but for the trees on
 the two Pis.
 
 A repeated RunTask is now whole, and a run not confirmed keeps its place (`COMPLETED.md`).
-
-**Forge is on hold:** nothing is pushed to git.tomcully.com but when the coordinating session
-names a time (2026-12-11; `5989b33` went so); GitHub is free. Afterwards push `develop` there.
 
 Everything is on `develop` (`COMPLETED.md`). Nothing waits on the maintainer.
 

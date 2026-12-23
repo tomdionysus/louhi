@@ -16,8 +16,23 @@ kept for one release; nothing server-side before that kit (the maintainer, 2026-
 
 **State (2026-12-23):** everything is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned with hosted CI green, the two-node run done, the dependency audit done (nothing
-to update), the maintainer's ruling on a cluster of one applied. Nothing is in progress; nothing
-waits on the maintainer or the coordinating session. Open question: none.
+to update), the maintainer's ruling on a cluster of one applied.
+
+**In progress (2026-12-23), three steps:**
+1. **The network drivers on a real kernel**, branch `feature/net-kernel` (the maintainer: "Yes,
+   on one Pi", one trial, everything removed after). Read before the trial: `render()` hooks
+   forwarded packets only, so a task and its own node reach each other whatever its groups say,
+   against the design. The text tests that want the input and output hooks too come first and
+   red, then the mend in `net/firewall.cpp`, then the suite, then `net_kernel_test.cpp` once
+   under `unshare --net` on node-c (it skips in a host's own network). The coordinating
+   session's conditions: never the host's namespace, a board note first, and the host's nft
+   ruleset, addresses and routes shown the same before and after; a step that can be proved
+   only in the host's namespace goes back to the maintainer.
+2. **The custody steps of `docs/packaging.md`**, once, exactly as written, in a temporary
+   `debian:trixie` container on a Pi with the built package and a throwaway key (the
+   maintainer: "Yes, in a container"); steps that need systemd or a TPM are reported.
+3. **The Dagda 0.9.0 move on a feature branch** (the rule below): Dagda's `develop` in a private
+   prefix, then the `settled` answers in `store/dagda_space.cpp:149-152`, tests first.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
@@ -37,10 +52,10 @@ refused for a conflict, as now, else 503 `not_written` (nothing was written); `s
 known are 503 `not_confirmed`, as all are today. A test forces each of the five and one unknown.
 Dagda's case `Context.EveryCommitSaysHowItSettled`; its `docs/guide/registers.md`.
 
-The next steps, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh
-go first):
-1. Dannan 0.16.0 and Dagda 0.9.0 on it, as each lands (Next, item 3): the one repin, with the
-   admin slot `/api/v1`, CORS and the `not_written` answer.
+After those, in order (on cores, the release gates of Dannan, Dagda, Ilmarinen and Lugh go
+first):
+1. Dannan 0.16.0 and Dagda 0.9.0 once tagged (Next, item 3): the one repin, with the admin slot
+   `/api/v1`, CORS and the `not_written` answer.
 2. While waiting, Dannan's pieces in place of Louhi's own (Next, item 2), each its own branch
    and step. Done (`COMPLETED.md`): the command runner, `run_node_program`, readiness and
    health, `agree::Registers`, the API on `http::Server`. `louhi-ctl` does not move.
@@ -316,6 +331,12 @@ elsewhere.
   without a claim, no lock.
 
 ## Decisions
+
+- **Building ahead of a release** (the maintainer, "Ok, do this please", by way of the
+  coordinating session, 2026-12-23): while an upstream release is awaited, build and test against
+  its `develop` in a private prefix, on a feature branch; merge only after its tag; nothing is
+  packaged, released or deployed on an untagged pin; an integration fault goes to that session
+  and the coordinating session at once. It runs behind Louhi's own critical work.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 

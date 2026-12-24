@@ -20,6 +20,16 @@ skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everyth
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
+**In hand (2026-12-24): the settling rule alone**, `louhi/model/settle.{h,cpp}`, tests first
+(`louhi/test/model_settle_test.cpp`), on this branch. Pure logic over `model/records.h`, so it needs
+nothing of Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by
+itself, or none when a person must choose (`2026-12-24-settling-records.md`, "What each record needs"
+and Decided 1). Projects alike but for `created_unix_ms` keep the earliest; quotas alike but for
+`updated_unix_ms` the latest; stops always the earliest, a tie broken the same way on every node. The
+answer must not depend on the order the versions come in. Not begun beyond reading. The rest of
+settling (store port, API) and the audit's A and B wait for Dagda's keep-both on its `develop`, which
+at 17:00Z on 2026-12-24 it was not.
+
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
 special; no permanent role special. No node is special in the set-up and there are no roles. **No code

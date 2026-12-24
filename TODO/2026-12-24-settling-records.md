@@ -1,6 +1,6 @@
 # Settling records two nodes wrote at once (design, draft 1)
 
-Status: draft 1, 2026-12-24, before any code. Written from Dagda's draft 1 of keep-both
+Status: draft 1 with the maintainer's answers, 2026-12-24, before any code. Written from Dagda's draft 1 of keep-both
 (its `TODO/2026-12-23-keep-both-design.md` at `9a556af4e`) and Louhi's code at `0e93a6d`, both by
 reading. Dagda's draft 2 can move the calls named here, so nothing is built until its API stands.
 
@@ -41,7 +41,7 @@ The agent reads a task's definition by its revision (`agent/store_bindings.cpp`,
 again after the heal from the other side's revision 4: another image under the same name. This is so
 today, when one of the two is dropped, and keeping both does not mend it alone.
 
-Recommended:
+Decided:
 1. A task names the SHA-256 of its definition's bytes beside the revision (the task record's next
    version; a task without one is read as today).
 2. The agent takes the version of the revision, value or kept aside, whose digest matches. When none
@@ -72,14 +72,12 @@ Point 1 changes a record's format, so it is its own step with its own tests.
 - `louhi-ctl` shows both versions and settles by naming one.
 - A write's answer says how many nodes hold it, and of how many.
 - The routes come on Dannan 0.16.0's kit with the rest of `/api/v1`; nothing server-side is added
-  before that kit (the maintainer, 2026-12-13). **So between Dagda 0.9.0 and that kit a person has
-  no route to settle with.** Recommended: the 409 and the settling PUT go into `/v1` as the one
-  exception, since without them a conflicted quota or project cannot be written at all.
+  before that kit (the maintainer, 2026-12-13, and again 2026-12-24). Without them a conflicted quota
+  or project cannot be written at all, so **Louhi does not release on Dagda 0.9.0 before the kit**.
 
 ## While a quota is unsettled
 
-Recommended: admission uses the lower of the two for each limit, so nothing is admitted that either
-writer would have refused.
+Admission uses the later one, the value Dagda reads, as it does today.
 
 ## An existing records space
 
@@ -93,17 +91,26 @@ on Dagda's draft 2.
    both, a PUT with the token settles it on every node.
 2. Two sides stop one task: it is stopped, and the key settles itself to the earliest.
 3. Two quotas alike but for the time settle themselves; two that differ do not, and admission takes
-   the lower of each limit.
+   the later.
 4. A node that lost its disk reports over its old status, for the node and for a task.
 5. Both sides register revision 4: each side's task starts again from its own; a new task from 4 is
    refused; after settling, both contents are there under two revisions.
 6. A settling token gone stale is refused with the new set.
 7. A conflict that changes no value still prompts the store's watchers.
 
-## For the maintainer, before the code (none blocks today's work)
+## Decided (the maintainer, 2026-12-24)
 
-1. The task's digest and the moved revision, as recommended under "Task definitions".
-2. The 409 and the settling PUT in `/v1`, ahead of the kit.
-3. The lower limit while a quota is unsettled.
-4. Louhi settling by itself where the versions mean the same: the stop, and records alike but for
-   their times. The ruling says "Only when the owner settles", and this reads Louhi as the owner.
+1. Louhi settles by itself only where the versions mean the same: two stops of one task, and records
+   alike but for their times. Projects and quotas that differ wait for a person.
+2. A task names its definition's digest, and settling moves the other contents to the next revision.
+3. No exception in `/v1`: settling comes on Dannan 0.16.0's kit, and Louhi does not release on
+   Dagda 0.9.0 before it has it.
+4. While a quota is unsettled, admission uses the later one, the value Dagda reads. The lower of
+   each limit was recommended and not taken.
+
+## Dagda's answers (its session, 2026-12-24; for its draft 2)
+
+A refusal will carry every version of the key, tombstones included; one commit may settle one key and
+put another; `list`, `list_at` and `changed` carry what is kept aside; a settle names each version by
+an opaque token, so versions written by one node can be settled too. Who makes the `reform` commit is
+open. Dagda says when draft 2 is pushed and when the API is on its `develop`.

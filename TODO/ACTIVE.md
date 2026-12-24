@@ -91,8 +91,9 @@ Steps, in order:
 **Dagda 0.9.0 is held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"; no date).
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
 refused until it is settled. Louhi has to settle projects, quotas, definitions, stops and its own
-statuses: `2026-12-24-settling-records.md`, draft 1, with four questions for the maintainer. It is
-built after the port compiles and Dagda's API for it is on its `develop`, and before the merge. Found
+statuses: `2026-12-24-settling-records.md`, its four questions answered. It is
+built after the port compiles and Dagda's API for it is on its `develop`, and before the merge; its
+routes wait for Dannan 0.16.0's kit, and **Louhi does not release on Dagda 0.9.0 before them**. Found
 on the way, and true today: two sides of a split can both make revision N of a family, and a task may
 then be started again from the other side's contents.
 
@@ -388,6 +389,11 @@ elsewhere.
 
 ## Decisions
 
+- **Records two nodes wrote at once** (the maintainer, 2026-12-24; `2026-12-24-settling-records.md`):
+  Louhi settles by itself only versions that mean the same (two stops of a task, records alike but for
+  their times), and a person settles the rest. A task names its definition's digest, so it never starts
+  from another side's contents. While a quota is unsettled the later one is used. Settling is served on
+  Dannan 0.16.0's kit only, never in `/v1`, and no release on Dagda 0.9.0 comes before it.
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
 - **Building ahead of a release** (the maintainer, "Ok, do this please", by way of the

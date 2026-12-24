@@ -22,8 +22,26 @@ update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
 0.15.0. The rule, the majority (gap A) and all four slices are committed (`COMPLETED.md`). Next:
-the branch's gate once, with clang and tidy (neither has run on this code) and, as the coordinating
-session asks, a running cluster of several nodes: where is to be settled with it. The four
+0. A node not yet caught up names the members away (`CaughtUp::unheard`, a count in the log until now).
+   The test, `MajorityTest.ANodeNotCaughtUpNamesTheMembersAway`, is written and not yet run; the code
+   is `build/s4c.py`, applied only once the test is red. `build/gate090.sh <address>` runs it all on two
+   claimed cores, stopping at the first surprise: red, code, green, check, then item 1. A session is
+   queued for the cores (`build/gate090-wait.log`). Then commit, with the record.
+1. The branch's gate once: clang, then tidy with Lir off (no Lir release is on Dannan 0.15.0, so the
+   events publisher's sources stay owed).
+2. A running cluster, as agreed with the coordinating session (2026-12-24): three `louhi-node`
+   processes on loopback on one claimed Pi, under `/root/louhi-work`, removed afterwards. It makes two
+   writes of one key unseen by each other and sees them settled; kills one node with SIGKILL mid-run,
+   the log and the error naming it; starts it again and sees settling resume.
+3. At the 0.9.0 repin: `form_not_read` names members that have not said they read the form, not one that is
+   simply away. Check which field of Dagda's converged-read evidence (not yet written) names an away
+   member, and test that case, red first.
+
+A write short of its majority carries only counts in Dagda's evidence (`held`, `needed`, `members`), so
+its error cannot name who is away until Dagda gives it: asked of Dagda by the coordinating session,
+2026-12-24. Until then the run reports exactly what the error says.
+
+The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
 the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on
 Dagda's 0.9.0 tag.
@@ -36,10 +54,7 @@ Dagda's 0.9.0 tag.
   answer does not depend on the order the versions come in.
 - Gap A's tests are `MajorityTest.*` in `louhi/test/store_dagda_space_test.cpp`; one shows what B rests
   on, a retire on a running node. The README is written for A. B's route waits for the kit.
-- Keep-both is on Dagda's `develop` at `31dd64440` (2026-12-24, 18:55Z), so A and B are built against
-  that commit from the start. The rest of settling's store side (`2026-12-24-settling-records.md`)
-  is written slice by slice, above; its routes wait for the kit. A space founded from here on keeps
-  both by default, and its founding is refused while a member has not said it reads that form.
+- A space founded from here on keeps both by default. Settling's routes wait for the kit.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node

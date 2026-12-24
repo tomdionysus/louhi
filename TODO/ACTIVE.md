@@ -30,7 +30,10 @@ answer must not depend on the order the versions come in. The header,
 the tests and a stub that settles nothing are in the working tree, not committed; next, on one core
 of whichever Pi comes free, built cold (a queue wait is out): the red run (`Settle.*`), the rule itself, then the suite once. The rest of
 settling (store port, API) and the audit's A and B wait for Dagda's keep-both on its `develop`, which
-at 17:00Z on 2026-12-24 it was not.
+at 18:05Z on 2026-12-24 it was not. What A alone needs is there (`51f4bee7b`, every majority counts the
+agreed members; `held`, `needed` and `members` on every commit): the coordinator is asked whether A
+may start before keep-both, and until it answers neither starts. The rule is drafted in
+`build/settle/settle.cpp`, to replace the stub after the red run.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node

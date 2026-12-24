@@ -23,7 +23,12 @@ update), the maintainer's ruling on a cluster of one applied.
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
 0.15.0. The rule, the majority (gap A) and slices 1 to 3 are committed (`COMPLETED.md`). Next, each red first
 (`2026-12-24-settling-records.md`, "The port and the store"):
-1. Slice 4: the log and the answer name the members not heard.
+1. Slice 4: the log and the answer name the members not heard. Its shape: the names come from Dagda's
+   `form_not_read`, never from its reason text (the coordinating session agrees). `DagdaSpace` is made by
+   its constructor, which opens the space, takes a logger and warns with the names, in place of the
+   static `open` (the IoC finding below, closed with it); `commit_answer` names them, `refused`. Tests in
+   `store_dagda_space_test.cpp`: the answer alone, and three nodes of which one has not said that it
+   reads the form, until it does. Order: red, code, green, the rest of the suite once, `check`.
 Then the branch's gate once, clang and tidy with it (neither has run on this code). The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
 the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on

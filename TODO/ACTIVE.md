@@ -23,13 +23,19 @@ update), the maintainer's ruling on a cluster of one applied.
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
 special; no permanent role special. No node is special in the set-up and there are no roles. **No code
-changes for these until the coordinator has sequenced them.** The gaps:
+changes for these until the coordinator has sequenced them.** It takes the order A, B, D with E,
+then C to the maintainer, with whether an upgrade may stop the whole cluster. The gaps:
 - A. An acknowledged write can be lost with its node: `louhi/store/dagda_space.cpp:78` does not set
   `RegisterOptions::majority` (new in Dagda 0.9.0). Suggested with the 0.9.0 move.
 - B. `--retire` runs with the node stopped, on each node in turn (`tools/louhi_node.cpp:42-51, 352`).
   Wants a retire on the running node; waits on Dannan 0.16.0's kit.
-- C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`), so nodes add no
-  record capacity. Waits on Dannan's placement with transfer (0.17.0) and Dagda on it. Last.
+- C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`). A full copy is a
+  valid design for small data every node reads (the maintainer, 2026-12-24, by way of the
+  coordinator: "there are valid cases for full replication"), which projects, quotas, definitions and
+  node statuses are. Task records and their statuses are not: they grow with use, and nothing in
+  Louhi removes a record, so each finished task stays on every node, in memory too. Wants either a
+  bound on how long finished tasks are kept, or those records spread over subsets (Dannan 0.17.0 and
+  Dagda on it). How long to keep them is the maintainer's to decide. Not started.
 - D. A task runs on the node asked (`louhi/api/api.cpp:597`); a dead node's tasks are not placed
   again and hold their quota until stopped; logs come from that node only. Next, item 5.
 - E. Client tokens are in the asked node's memory (`louhi/api/api.cpp:560, 605`): a retry through

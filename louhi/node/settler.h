@@ -73,6 +73,7 @@ class Settler : public std::enable_shared_from_this<Settler> {
   Look due(const std::string& key, const std::vector<store::Version>& versions) DANNAN_REQUIRES(_mutex);
   template <class T>
   void settle_alike(const std::string& prefix, T (*decode)(std::span<const uint8_t>)) DANNAN_REQUIRES(_mutex);
+  void look_at_definitions() DANNAN_REQUIRES(_mutex);
   void look_at_tasks() DANNAN_REQUIRES(_mutex);
   void look_at_own_statuses() DANNAN_REQUIRES(_mutex);
   // Looks again after the interval, by one timer at a time.

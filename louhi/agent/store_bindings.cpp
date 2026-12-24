@@ -23,20 +23,10 @@ std::vector<Assignment> StoreDesired::assignments() const {
   const auto skipped = [this](const std::string& key, const std::string& why) { _logger.warn("skipping record " + key + ": " + why); };
   for (auto& [key, task] : store::read_tasks(_store, "", skipped)) {
     if (task.node != _self) continue;
-    const auto definition_bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
-    const std::string revision = "revision " + task.family + ":" + std::to_string(task.revision);
+    auto read = store::read_definition(_store, task);
     Assignment assignment;
-    if (!definition_bytes) {
-      assignment.withheld = revision + " is not in the store";
-    } else if (task.definition_digest && *task.definition_digest != model::definition_digest(*definition_bytes)) {
-      assignment.withheld = revision + " in the store is not the one this task was made from";
-    } else {
-      try {
-        assignment.definition = model::decode_task_definition(*definition_bytes);
-      } catch (const model::DecodeError& bad) {
-        assignment.withheld = revision + " does not decode: " + bad.what();
-      }
-    }
+    if (read.definition) assignment.definition = std::move(*read.definition);
+    assignment.withheld = std::move(read.why);
     // A task that names a digest is still placed here without its definition:
     // left out, what runs of it would be removed as an orphan.
     if (!assignment.withheld.empty() && !task.definition_digest) {

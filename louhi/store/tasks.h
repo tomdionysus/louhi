@@ -35,6 +35,19 @@ std::optional<model::Task> read_task(const Store& store, const std::string& proj
 // its stop applied; a record that does not decode is skipped and told.
 std::vector<std::pair<std::string, model::Task>> read_tasks(const Store& store, std::string_view project, const Skipped& skipped);
 
+// A task's definition, or why there is none.
+struct DefinitionRead {
+  std::optional<model::TaskDefinition> definition;
+  // Empty where there is a definition.
+  std::string why;
+};
+
+// The definition `task` was made from, as it stood at the task's revision. A
+// task that names its definition's digest gets that one and no other: from the
+// versions of its revision, or, where settling them moved it, from another
+// revision of the family. A task that names none is read by its revision alone.
+DefinitionRead read_definition(const Store& store, const model::Task& task);
+
 // What a stop writes: the stop's key and bytes for `task`.
 std::pair<std::string, Bytes> stop_record(const model::TaskStop& stop);
 

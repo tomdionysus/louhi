@@ -10,6 +10,7 @@
 // - versions alike but for their times are settled on being seen, at the start
 //   or arriving after it, and a task's stops always;
 // - versions that differ are left for a person and said once;
+// - a definition's versions are always left for a person;
 // - a task record in conflict is a fault, logged and left;
 // - this node's own task status is not chosen here: the agent is asked for it,
 //   and another node's is left to that node;
@@ -208,6 +209,20 @@ TEST_F(NodeSettler, AVersionThatIsARemovalOrDoesNotDecodeIsLeftForAPerson) {
   EXPECT_EQ(store.settles, 0u);
   EXPECT_EQ(log->count(LogLevel::warn, "project/web"), 1u);
   EXPECT_EQ(log->count(LogLevel::warn, "quota/web"), 1u);
+}
+
+TEST_F(NodeSettler, ADefinitionsVersionsAreLeftForAPersonAndSaidOnce) {
+  start();
+  auto one = test::task_definition();
+  auto later = one;
+  later.registered_unix_ms += 1;  // Tasks of each name its own digest.
+  conflict<model::TaskDefinition>({one, later});
+  run();
+  conflict<model::Project>({project("shop", 30), project("shop", 10)});  // Another prompt.
+  run();
+  advance(seconds(60));
+  EXPECT_EQ(store.versions(model::key(one)).size(), 2u);
+  EXPECT_EQ(log->count(LogLevel::warn, model::key(one)), 1u);
 }
 
 TEST_F(NodeSettler, ATaskRecordInConflictIsAFaultAndLeft) {

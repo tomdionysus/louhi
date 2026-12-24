@@ -8,6 +8,7 @@
 #include "louhi/store/tasks.h"
 
 #include <map>
+#include <set>
 
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
@@ -28,6 +29,17 @@ model::TaskStop stop_of(const Bytes& bytes, const model::TaskId& task, const std
     stop.reason = "stopped (its stop record does not decode)";
     return stop;
   }
+}
+
+// Every value `key` holds, those kept aside included.
+std::vector<Bytes> values_of(const Store& store, const std::string& key) {
+  std::vector<Bytes> out;
+  const auto versions = store.versions(key);
+  for (const auto& version : versions)
+    if (version.value) out.push_back(*version.value);
+  if (!versions.empty()) return out;
+  if (auto bytes = store.get(key)) out.push_back(std::move(*bytes));
+  return out;
 }
 
 }  // namespace
@@ -67,6 +79,47 @@ std::vector<std::pair<std::string, model::Task>> read_tasks(const Store& store, 
     out.emplace_back(key, model::with_stop(std::move(task), stop));
   }
   return out;
+}
+
+DefinitionRead read_definition(const Store& store, const model::Task& task) {
+  const std::string revision = "revision " + task.family + ":" + std::to_string(task.revision);
+  const auto read = [&revision](const Bytes& bytes) -> DefinitionRead {
+    try {
+      return {model::decode_task_definition(bytes), ""};
+    } catch (const model::DecodeError& bad) {
+      return {std::nullopt, revision + " does not decode: " + bad.what()};
+    }
+  };
+  const DefinitionRead absent{std::nullopt, revision + " is not in the store"};
+  const std::string own_key = model::task_definition_key(task.project, task.family, task.revision);
+  if (!task.definition_digest) {
+    const auto bytes = store.get(own_key);
+    return bytes ? read(*bytes) : absent;
+  }
+
+  const auto held = values_of(store, own_key);
+  for (const auto& bytes : held)
+    if (model::definition_digest(bytes) == *task.definition_digest) return read(bytes);
+
+  const std::string family = model::task_definitions_prefix(task.project, task.family);
+  std::set<std::string> others;
+  for (const auto& entry : store.list(family)) others.insert(entry.first);
+  // A key whose first version is a removal is not listed.
+  for (auto& key : store.unsettled(family)) others.insert(std::move(key));
+  others.erase(own_key);
+  for (const auto& key : others) {
+    for (const auto& bytes : values_of(store, key)) {
+      try {
+        auto definition = model::decode_task_definition(bytes);
+        definition.revision = task.revision;
+        if (model::definition_digest(model::encode(definition)) == *task.definition_digest) return {std::move(definition), ""};
+      } catch (const model::DecodeError&) {
+        // Another revision's damage is not this task's.
+      }
+    }
+  }
+  if (held.empty()) return absent;
+  return {std::nullopt, revision + " in the store is not the one this task was made from"};
 }
 
 std::pair<std::string, Bytes> stop_record(const model::TaskStop& stop) { return {model::key(stop), model::encode(stop)}; }

@@ -4,6 +4,22 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A task keeps the definition it was made from: settling's slice 3 (2026-12-24)
+
+On `feature/dagda-090` (`2026-12-24-settling-records.md`, "Slice 3's shape").
+`store::read_definition` is the one lookup of a task's definition: the version of its revision whose
+digest the task names, or that definition under the number settling moved it to, read as it stood; a
+task naming no digest reads by its revision alone. The agent, admission's counts, a repeated run and
+the logs use it. A new run from an unsettled revision is refused (409, `conflict`), a task whose
+definition is not found is counted as a task and logged, its CPU and memory unknown, and the settler
+logs a definition's versions once and leaves them. A definition registered again unchanged within the
+same millisecond has the same digest but for its number, so the lookup takes it for the moved one:
+harmless, the content being equal. One core, Dagda `31dd64440`, Dannan 0.15.0, the steps on three Pis
+as cores came free: 90 named tests, 10 red on the stub; with the code in 89 passed, and the last, whose
+own set-up was wrong (that same registration), passed once mended; then the rest of the suite once.
+Together 569 tests: 566 passed, 3 skipped (project quotas twice, the network drivers' kernel test).
+Check clean. Not run: clang and tidy, owed at the branch's gate, and a running cluster of several nodes.
+
 ## The node settles what it may: settling's slice 2 (2026-12-24)
 
 On `feature/dagda-090`, which merges after Dagda 0.9.0's tag (`2026-12-24-settling-records.md`,

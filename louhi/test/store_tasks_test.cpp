@@ -110,6 +110,70 @@ TEST_F(StoreTasksTest, NoRecordIsNoTaskEvenWithAStop) {
   EXPECT_TRUE(store::read_tasks(store, "web", {}).empty());
 }
 
+// A task's definition (TODO/2026-12-24-settling-records.md, "Slice 3's shape"):
+// two sides of a split can each register one revision number, both are kept,
+// and settling gives one of them another number.
+struct DefinitionOfATask : StoreTasksTest {
+  const model::TaskDefinition own = test::task_definition();
+  const model::TaskDefinition other = with_image("registry.example.net:5000/team/frontend:9.9.9");
+  const std::string revision_3 = model::key(own);
+
+  static model::TaskDefinition with_image(const std::string& image) {
+    auto out = test::task_definition();
+    out.containers[0].image = image;
+    return out;
+  }
+  static model::TaskDefinition moved(model::TaskDefinition definition, uint32_t revision) {
+    definition.revision = revision;
+    return definition;
+  }
+  model::Task made_from_own() {
+    auto t = task(1);
+    t.definition_digest = model::definition_digest(model::encode(own));
+    return t;
+  }
+};
+
+TEST_F(DefinitionOfATask, IsTheVersionItsDigestNames) {
+  store.conflict(revision_3, {model::encode(own), model::encode(other)});
+  EXPECT_EQ(store::read_definition(store, made_from_own()).definition, own);
+  store.conflict(revision_3, {model::encode(other), std::nullopt, model::encode(own)});
+  const auto read = store::read_definition(store, made_from_own());
+  EXPECT_EQ(read.definition, own) << "one kept aside";
+  EXPECT_EQ(read.why, "");
+}
+
+TEST_F(DefinitionOfATask, IsFoundWhereItWasMovedAndReadAsItStood) {
+  put(revision_3, model::encode(other));
+  put(model::key(moved(other, 4)), store::Bytes{0xff});
+  put(model::key(moved(own, 5)), model::encode(moved(own, 5)));
+  EXPECT_EQ(store::read_definition(store, made_from_own()).definition, own);
+}
+
+TEST_F(DefinitionOfATask, IsFoundAmongTheVersionsOfTheRevisionItWasMovedTo) {
+  put(revision_3, model::encode(other));
+  store.conflict(model::key(moved(own, 4)), {model::encode(moved(with_image("alpine:3.20"), 4)), std::nullopt, model::encode(moved(own, 4))});
+  EXPECT_EQ(store::read_definition(store, made_from_own()).definition, own);
+}
+
+TEST_F(DefinitionOfATask, IsNeverAnotherOne) {
+  EXPECT_EQ(store::read_definition(store, made_from_own()).why, "revision frontend:3 is not in the store");
+  store.conflict(revision_3, {model::encode(other), model::encode(with_image("alpine:3.20"))});
+  put(model::key(moved(other, 4)), model::encode(moved(other, 4)));
+  const auto read = store::read_definition(store, made_from_own());
+  EXPECT_FALSE(read.definition);
+  EXPECT_EQ(read.why, "revision frontend:3 in the store is not the one this task was made from");
+}
+
+TEST_F(DefinitionOfATask, IsReadByItsRevisionAloneWhereItNamesNoDigest) {
+  put(revision_3, model::encode(other));
+  put(model::key(moved(own, 4)), model::encode(moved(own, 4)));
+  EXPECT_EQ(store::read_definition(store, task(1)).definition, other);
+  put(revision_3, store::Bytes{0xff});
+  EXPECT_FALSE(store::read_definition(store, task(1)).definition);
+  EXPECT_NE(store::read_definition(store, task(1)).why.find("revision frontend:3 does not decode: "), std::string::npos);
+}
+
 TEST(TaskStops, ApplyOnlyToTheirOwnTask) {
   auto t = louhi::test::task();
   model::TaskStop other;

@@ -1014,3 +1014,107 @@ TEST_F(LogsTest, ATaskOnAnotherNodeIsAskedThere) {
   EXPECT_EQ(code(r), "elsewhere");
   EXPECT_NE(std::string(r.body.at("message").as_string()).find(dannan::identity::to_string(test::node_id(0x77))), std::string::npos);
 }
+
+// A revision two sides of a split each registered
+// (TODO/2026-12-24-settling-records.md, "Slice 3's shape"): nothing new runs
+// from it until a person has settled it, and what runs keeps its own.
+namespace {
+
+class Warnings final : public dannan::status::LogSink {
+ public:
+  std::vector<std::string> lines;
+  bool enabled(dannan::status::LogLevel level) const noexcept override { return level == dannan::status::LogLevel::warn; }
+  void write(dannan::status::LogLevel level, std::string_view, std::string_view message) override {
+    if (enabled(level)) lines.emplace_back(message);
+  }
+};
+
+struct UnsettledRevision : UnconfirmedRuns {
+  const std::string revision_1 = model::task_definition_key("web", "frontend", 1);
+
+  // Beside revision 1 as registered, another that asks for `cpu_millis` and
+  // has two containers, and is the one a plain read answers.
+  void conflict_revision_1(uint32_t cpu_millis) {
+    const auto own = *store.get(revision_1);
+    auto other = model::decode_task_definition(own);
+    other.cpu_millis = cpu_millis;
+    other.containers.push_back(other.containers[0]);
+    other.containers[1].name = "side";
+    store.conflict(revision_1, {model::encode(other), own});
+  }
+};
+
+}  // namespace
+
+TEST_F(UnsettledRevision, ANewRunFromItIsRefusedAndMakesNothing) {
+  make_project();
+  register_definition();
+  conflict_revision_1(100);
+  for (const char* body : {R"({"family":"frontend"})", R"({"family":"frontend","revision":1})"}) {
+    auto r = call(web, "POST", path, body);
+    EXPECT_EQ(r.status, 409u) << body;
+    EXPECT_EQ(code(r), "conflict") << body;
+  }
+  EXPECT_EQ(recorded(), 0u);
+  EXPECT_EQ(register_definition(), 2u);
+  EXPECT_EQ(call(web, "POST", path, R"({"family":"frontend"})").status, 200u) << "a settled revision of the family runs";
+}
+
+TEST_F(UnsettledRevision, ARepeatedRunIsAdmittedByTheDefinitionItsTasksName) {
+  make_project();
+  register_definition();
+  fail_as(runtime::Error::Kind::refused);
+  EXPECT_EQ(code(call(web, "POST", path, two)), "not_written");
+  store.fail = false;
+  conflict_revision_1(5'000);
+  auto again = call(web, "POST", path, two);
+  EXPECT_EQ(again.status, 200u) << json::serialize(again.body);
+  EXPECT_EQ(recorded(), 2u);
+}
+
+TEST_F(UnsettledRevision, ARunningTaskIsCountedByTheDefinitionItNames) {
+  make_project();
+  report_capacity(1'000, 65'536);
+  register_definition();
+  ASSERT_EQ(call(web, "POST", path, one).status, 200u);
+  conflict_revision_1(5'000);
+  EXPECT_EQ(register_definition(), 2u);
+  auto r = call(web, "POST", path, one);
+  EXPECT_EQ(r.status, 200u) << json::serialize(r.body);
+}
+
+TEST_F(UnsettledRevision, ATaskWhoseDefinitionIsNotFoundIsCountedWithoutItAndSaid) {
+  auto log = std::make_shared<Warnings>();
+  api::Api logged{store, wall, self, images, io.get_executor(), dannan::status::ScopedLogger(log, "test")};
+  make_project();
+  register_definition();
+  ASSERT_EQ(call(web, "POST", path, one).status, 200u);
+  auto other = model::decode_task_definition(*store.get(revision_1));
+  other.cpu_millis = 5'000;
+  put_raw(revision_1, model::encode(other));
+  register_definition("64");  // Not the task's own under another number.
+  std::optional<api::Response> got;
+  logged.handle(web, {"POST", path, {}, one}, [&](api::Response r) { got = std::move(r); });
+  settle();
+  ASSERT_TRUE(got);
+  EXPECT_EQ(got->status, 200u) << json::serialize(got->body);
+  ASSERT_FALSE(log->lines.empty());
+  EXPECT_NE(log->lines[0].find("revision frontend:1 in the store is not the one this task was made from"), std::string::npos) << log->lines[0];
+}
+
+TEST_F(LogsTest, TheOnlyContainerIsThatOfTheDefinitionTheTaskNames) {
+  images.write_logs(launched("app"), {{runtime::LogStream::out, 5, "hello", false}});
+  const std::string revision_1 = model::task_definition_key("web", "frontend", 1);
+  const auto own = *store.get(revision_1);
+  auto other = model::decode_task_definition(own);
+  other.containers[0].name = "elsewhere";
+  store.conflict(revision_1, {model::encode(other), own});
+  auto r = call(web, "GET", "/v1/projects/web/tasks/" + id + "/logs");
+  ASSERT_EQ(r.status, 200u) << json::serialize(r.body);
+  EXPECT_EQ(r.body.at("container"), "app");
+
+  store.conflict(revision_1, {model::encode(other)});
+  r = call(web, "GET", "/v1/projects/web/tasks/" + id + "/logs");
+  EXPECT_EQ(r.status, 404u);
+  EXPECT_NE(std::string(r.body.at("message").as_string()).find("is not the one this task was made from"), std::string::npos) << json::serialize(r.body);
+}

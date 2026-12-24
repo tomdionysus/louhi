@@ -15,22 +15,17 @@ API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's se
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
 **State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
-skipped), and with slice 2 in, on one Pi, 554 passed and 3 skipped of 557. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+skipped), and with slice 3 in, 566 passed and 3 skipped of 569. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
-0.15.0. The rule, the majority (gap A) and slices 1 and 2 are committed (`COMPLETED.md`). Next, each red first
+0.15.0. The rule, the majority (gap A) and slices 1 to 3 are committed (`COMPLETED.md`). Next, each red first
 (`2026-12-24-settling-records.md`, "The port and the store"):
-1. Slice 3: the agent takes the version whose digest its task names; a run from an unsettled revision
-   is refused. Its shape is written there ("Slice 3's shape"); no test or code yet. Order: the lookup's
-   declaration and a stub, tests (`store_tasks_test`, `agent_store_bindings_test`, `api_test`,
-   `node_settler_test`), red, code, green, the rest of the suite once, `check`; `README.md`'s RunTask
-   refusals gain 409 `conflict`. Then tell the coordinating session slices 2 and 3 are in.
-2. Slice 4: the log and the answer name the members not heard.
-Then the branch's gate once, clang and tidy with it (neither has run on this code). Node-a and node-b have
-the prefix; another Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
+1. Slice 4: the log and the answer name the members not heard.
+Then the branch's gate once, clang and tidy with it (neither has run on this code). The four
+build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
 the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on
 Dagda's 0.9.0 tag.
 

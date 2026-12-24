@@ -494,6 +494,10 @@ same set, never a second one. The token is kept in that node's memory, so a rest
 another node does not know it. A task not confirmed counts against the quota and the
 node's capacity until it is read back, or for an hour if it never lands.
 
+A revision that two nodes registered without seeing each other is kept in both its versions, and
+RunTask refuses it (409, `conflict`): run another revision, or register a new one. Tasks already
+made keep the version they were made from.
+
 RunTask admits tasks against the project's quota (409, `quota`) and against the node's
 capacity, its CPU and memory less what the tasks placed on it hold, of every project (409,
 `capacity`; 503, `capacity_unknown`, until the node has reported what it has). A refusal

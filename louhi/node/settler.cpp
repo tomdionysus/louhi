@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "louhi/model/codec.h"
 #include "louhi/model/settle.h"
@@ -47,7 +48,7 @@ void Settler::start() {
   {
     dannan::contract::Lock lock(_mutex);
     if (_stopped) return;
-    for (const auto* prefix : {"project/", "quota/", "taskstop/", "task/", "taskstatus/"})
+    for (const auto* prefix : {"project/", "quota/", "taskdef/", "taskstop/", "task/", "taskstatus/"})
       _watches.push_back(_store.watch(prefix, _executor, [self = shared_from_this()] { self->look(); }));
   }
   look();
@@ -70,6 +71,7 @@ void Settler::look() {
   settle_alike<model::Project>("project/", model::decode_project);
   settle_alike<model::Quota>("quota/", model::decode_quota);
   settle_alike<model::TaskStop>("taskstop/", model::decode_task_stop);
+  look_at_definitions();
   look_at_tasks();
   look_at_own_statuses();
 }
@@ -133,6 +135,16 @@ void Settler::settle_alike(const std::string& prefix, T (*decode)(std::span<cons
                     if (!result.ok() && result.error().kind != runtime::Error::Kind::conflicted) logger.warn("settling " + key + ": " + result.error().message);
                   });
     look_later();
+  }
+}
+
+void Settler::look_at_definitions() {
+  // Tasks may have been made from each, so none is let go here.
+  for (const auto& key : _store.unsettled("taskdef/")) {
+    const auto versions = _store.versions(key);
+    if (!versions.empty() && due(key, versions) == Look::first)
+      _logger.warn(key + " has " + std::to_string(versions.size()) +
+                   " versions, registered by nodes that had not seen each other: nothing new runs from it until a person has chosen");
   }
 }
 

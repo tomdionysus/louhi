@@ -132,6 +132,17 @@ TEST_F(StoreDesiredDigestTest, AnotherDefinitionUnderItsRevisionIsWithheld) {
   EXPECT_EQ(got[0].withheld, "revision frontend:3 in the store is not the one this task was made from");
 }
 
+TEST_F(StoreDesiredDigestTest, ATaskIsGivenTheDefinitionItNamesFromTheVersionsKept) {
+  auto other = own;
+  other.containers[0].image = "registry.example.net:5000/team/frontend:9.9.9";
+  store.conflict(model::key(own), {model::encode(other), model::encode(own)});
+  placed_naming_own();
+  const auto got = desired.assignments();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].definition, own);
+  EXPECT_EQ(got[0].withheld, "");
+}
+
 TEST_F(StoreDesiredDigestTest, ARevisionNotInTheStoreIsWithheld) {
   placed_naming_own();
   const auto got = desired.assignments();

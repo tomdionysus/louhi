@@ -424,6 +424,18 @@ store::Skipped Api::skipped() const {
   return [this](const std::string& key, const std::string& why) { _logger.warn("skipping record " + key + ": " + why); };
 }
 
+void Api::count(Usage& usage, const std::string& key, const model::Task& task) const {
+  ++usage.tasks;
+  const auto read = store::read_definition(_store, task);
+  if (!read.definition) {
+    // Counted as a task, its resources unknown: said, never silent.
+    _logger.warn(key + "'s CPU and memory are not counted: " + read.why);
+    return;
+  }
+  usage.cpu_millis += read.definition->cpu_millis;
+  usage.memory_mib += read.definition->memory_mib;
+}
+
 Api::Usage Api::usage(const std::string& project) const {
   std::map<std::string, model::Task> tasks;
   for (auto& [key, task] : store::read_tasks(_store, project, skipped())) tasks.emplace(key, std::move(task));
@@ -432,17 +444,7 @@ Api::Usage Api::usage(const std::string& project) const {
   Usage out;
   for (const auto& [key, task] : tasks) {
     if (!model::holds_resources(task, status_on_its_node(task))) continue;
-    ++out.tasks;
-    const auto bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
-    if (!bytes) continue;
-    try {
-      const auto definition = model::decode_task_definition(*bytes);
-      out.cpu_millis += definition.cpu_millis;
-      out.memory_mib += definition.memory_mib;
-    } catch (const model::DecodeError& bad) {
-      // Counted as a task, its resources unknown: said, never silent.
-      _logger.warn("task " + key + " runs a revision that does not decode, so its CPU and memory are not counted: " + bad.what());
-    }
+    count(out, key, task);
   }
   return out;
 }
@@ -456,16 +458,7 @@ Api::Usage Api::node_usage() const {
   Usage out;
   for (const auto& [key, task] : tasks) {
     if (!model::holds_resources(task, status_on_its_node(task))) continue;
-    ++out.tasks;
-    const auto bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
-    if (!bytes) continue;
-    try {
-      const auto definition = model::decode_task_definition(*bytes);
-      out.cpu_millis += definition.cpu_millis;
-      out.memory_mib += definition.memory_mib;
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("task " + key + " runs a revision that does not decode, so its CPU and memory are not counted here: " + bad.what());
-    }
+    count(out, key, task);
   }
   return out;
 }
@@ -574,13 +567,19 @@ void Api::run_task(const Grant& grant, const Path& path, const Request& request,
       }
       if (writes.empty()) return answer(done, {200, json::object{{"tasks", std::move(gather->tasks)}}});
       if (unheld > 0) {
-        const auto definition_bytes = _store.get(model::task_definition_key(path.project, writes[0].family, writes[0].revision));
-        if (!definition_bytes) return answer(done, not_found("the revision"));
-        if (auto refused = refusal(path.project, model::decode_task_definition(*definition_bytes), unheld)) return answer(done, std::move(*refused));
+        const auto read = store::read_definition(_store, writes[0]);
+        if (!read.definition) return answer(done, error_response(404, "not_found", read.why));
+        if (auto refused = refusal(path.project, *read.definition, unheld)) return answer(done, std::move(*refused));
       }
     } else {
       const uint32_t revision = body.revision.value_or(highest_revision(path.project, body.family));
-      const auto definition_bytes = revision == 0 ? std::nullopt : _store.get(model::task_definition_key(path.project, body.family, revision));
+      if (revision == 0) return answer(done, not_found("the revision"));
+      const std::string definition_key = model::task_definition_key(path.project, body.family, revision);
+      if (const auto versions = _store.versions(definition_key); !versions.empty())
+        return answer(done, error_response(409, "conflict",
+                                           "revision " + body.family + ":" + std::to_string(revision) + " has " + std::to_string(versions.size()) +
+                                               " versions, registered by nodes that had not seen each other: run another revision, or register a new one"));
+      const auto definition_bytes = _store.get(definition_key);
       if (!definition_bytes) return answer(done, not_found("the revision"));
       const auto definition = model::decode_task_definition(*definition_bytes);
       if (auto refused = refusal(path.project, definition, body.count)) return answer(done, std::move(*refused));
@@ -700,11 +699,10 @@ void Api::get_task_logs(const Path& path, const Request& request, Done done) {
     if (!model::is_name(it->second)) throw Invalid("container is not a container's name");
     container = it->second;
   } else {
-    const auto definition_bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
-    if (!definition_bytes) return answer(done, not_found("the task's revision"));
-    const auto definition = model::decode_task_definition(*definition_bytes);
-    if (definition.containers.size() != 1) throw Invalid("the task has more than one container: name one with container");
-    container = definition.containers[0].name;
+    const auto read = store::read_definition(_store, task);
+    if (!read.definition) return answer(done, error_response(404, "not_found", read.why));
+    if (read.definition->containers.size() != 1) throw Invalid("the task has more than one container: name one with container");
+    container = read.definition->containers[0].name;
   }
   runtime::LogQuery query;
   if (const auto it = request.query.find("tail"); it != request.query.end()) {

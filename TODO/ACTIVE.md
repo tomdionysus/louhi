@@ -389,13 +389,13 @@ elsewhere.
 
 ## Decisions
 
+All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
+
 - **Records two nodes wrote at once** (the maintainer, 2026-12-24; `2026-12-24-settling-records.md`):
   Louhi settles by itself only versions that mean the same (two stops of a task, records alike but for
   their times), and a person settles the rest. A task names its definition's digest, so it never starts
   from another side's contents. While a quota is unsettled the later one is used. Settling is served on
   Dannan 0.16.0's kit only, never in `/v1`, and no release on Dagda 0.9.0 comes before it.
-All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
-
 - **Building ahead of a release** (the maintainer, "Ok, do this please", by way of the
   coordinating session, 2026-12-23): while an upstream release is awaited, build and test against
   its `develop` in a private prefix, on a feature branch; merge only after its tag; nothing is

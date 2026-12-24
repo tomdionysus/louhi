@@ -45,14 +45,15 @@ prefix (step 1) and the first build; Louhi waits in the board's queue for two co
 
 Steps, in order:
 1. The prefix: `build/stack-090/prefix.sh <address> cbe0fbf78 <lugh commit>` (written, not run; not
-   in git), on two claimed cores. Aonbharr's session was to build the same Dagda commit on
-   Dannan 0.15.0 and lets Louhi copy it (confirmed `cbe0fbf78`; it says when it is on a Pi); the script does so where it is, and otherwise builds Dagda itself.
+   in git), on two claimed cores. Aonbharr's session has built the same Dagda commit
+   on Dannan 0.15.0 and put it on all four Pis (2026-12-24; nothing has run on it yet). The script
+   copies it, only ever reading it, so only Lugh's client is left to build there.
    The Lugh commit is `63dd57a` (its session, 2026-12-23: right for the client on 0.15.0, but never
    compiled anywhere, so a compile error goes to that session). It wants Boost 1.92.0 exactly and
    OpenSSL 3.5; `client_relying_party_test.cpp` and `client_https_test.cpp` on its branch show the
-   constructors' new shape. Aonbharr's prefix is `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
-   on node-a or node-b first and then on all; its session says when it is there. It has not been
-   tried moved: check with `ldd` that Dannan and Dagda both come from the copy.
+   constructors' new shape. Aonbharr's prefix is
+   `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`; its `libdagda.so.0.8.6` has a sha256 starting
+   `06dcb764cdf4c1d4`. Not tried moved: check with `ldd` that Dannan and Dagda come from the copy.
 2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
    old commit answer kept behind the new function):
    - **Written:** `store/dagda_space`. `Head.hash` stays 32 bytes: at `cbe0fbf78` a head's hash is

@@ -20,14 +20,19 @@ skipped) and is built next for the work in hand, below. Everything before is on 
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**In hand (2026-12-24): the settling rule and gap A**, both written on this branch, in the working
-tree, not committed. The red run is done, on Dagda `31dd64440` with Dannan 0.15.0 (node-b, 19:20Z,
-`build/red-a.log`): 9 tests, 7 failed as they should, 5 of `Settle.*` and both `MajorityTest.*`; the
-other two expect no answer, which the stub gave. The code is now in and **not yet built**: a queue
-wait for one core on any Pi is out (`build/wait-green.log`). When it comes:
-1. The prefix, on a Pi without it: `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` (it builds
-   on LOUHI_CI_JOBS cores, 1 by default, and only what changed since the last commit built there).
-2. The suite once, then two commits: the settling rule; the majority with its README text.
+**In hand (2026-12-24): the settling rule and gap A**, both written on this
+branch; the rule is committed, the majority is in the working tree. Red run on Dagda `31dd64440` with Dannan 0.15.0 (node-b, `build/red-a.log`): 9
+tests, 7 failed as they should. The whole suite once with the code in (node-b, 19:47Z,
+`build/green-a.log`): 529 tests, 525 passed, 3 skipped (the usual three), 1 failed, a majority test.
+The fault is the test's, found by reading Dagda: a list reads the node's decoded view, which may
+follow the head it confirmed a moment later (`dagda/context.cpp:995`), and the fixture leaves Dagda's
+upkeep off, so nothing brought a returned node level (`dagda/node.cpp:648`). It is now two tests with
+the upkeep on, as deployed, and the first asks more: the writer is stopped, and the record must be on
+the node left. **Not yet built**; a queue wait for one core on any Pi is out (`build/wait-green.log`).
+Left:
+1. The prefix, on a Pi without it (node-b has it): `build/stack-090/prefix.sh <address> 31dd64440 63dd57a`.
+2. `MajorityTest.*` once, then the majority's commit, with its README text.
+3. Settling's store side, tests first (`2026-12-24-settling-records.md`).
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or

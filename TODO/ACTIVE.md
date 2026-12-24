@@ -15,13 +15,13 @@ API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's se
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
 **State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
-skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+skipped) and is built next for the work in hand, below. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): the settling rule and gap A**, both written on this branch, in the working
-tree, not committed. The red run is done, on Dagda `31dd64440` with Dannan 0.15.0 (saturn, 19:20Z,
+tree, not committed. The red run is done, on Dagda `31dd64440` with Dannan 0.15.0 (node-b, 19:20Z,
 `build/red-a.log`): 9 tests, 7 failed as they should, 5 of `Settle.*` and both `MajorityTest.*`; the
 other two expect no answer, which the stub gave. The code is now in and **not yet built**: a queue
 wait for one core on any Pi is out (`build/wait-green.log`). When it comes:
@@ -95,7 +95,7 @@ Dagda 0.9.0 is tagged; nothing packaged on it). It compiles and its tests pass
 Steps, in order:
 1. **Built and run once, 2026-12-24** (`COMPLETED.md`): the port on Dannan 0.15.0 and Dagda
    `cbe0fbf78`. The prefix is on node-b at `/root/louhi-work/stack-090/root/usr` (`LOUHI_PI_PREFIX`),
-   the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> cbe0fbf78 63dd57a`
+   the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> 31dd64440 63dd57a`
    makes it on another Pi in under a minute. From gap A on, the Dagda commit is `31dd64440`
    (reading copy `build/dagda-31dd64440`). The Lir part of the node's root is off by default and
    waits for a Lir release on this Dannan.
@@ -112,11 +112,12 @@ Steps, in order:
 `COMPLETED.md`) and taken in here. It is points 1 and 2 of `2026-12-24-settling-records.md`, "Task
 definitions", over the stored value alone; the versions kept aside come with Dagda's keep-both.
 
-**Dagda 0.9.0 is held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"; no date).
+**Dagda 0.9.0 was held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"), which is on its
+`develop` since `31dd64440` (2026-12-24); the tag has no date yet.
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
 refused until it is settled. Louhi has to settle projects, quotas, definitions, stops and its own
-statuses: `2026-12-24-settling-records.md`, its four questions answered. It is
-built once Dagda's API for it is on its `develop`, and before the merge; its
+statuses: `2026-12-24-settling-records.md`, its four questions answered. Dagda's
+API for it is there now, so its store side is next, tests first, after the work in hand; its
 routes wait for Dannan 0.16.0's kit, and **Louhi does not release on Dagda 0.9.0 before them**. Found
 on the way: two sides of a split can both make revision N of a family; a task is now started only
 from its own.
@@ -292,7 +293,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 | Owner | What | Release | Confirmed |
 |---|---|---|---|
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
-| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag is held for keep-both, no date (2026-12-24) |
+| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag has no date (2026-12-24) |
 | Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`; the tag is still to come (2026-12-24) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |

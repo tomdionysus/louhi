@@ -314,6 +314,11 @@ Every member counts, whether or not it runs louhi-node: in a cluster shared with
 systems, the nodes running louhi-node with its records in Dagda must be more than half of the
 members, or no write is ever confirmed.
 
+The records are first written once every member running Dagda has said that it reads their
+form, and none is yet to be heard from. Until then louhi-node starts and warns with the ids of
+those that have not, and a write answers 503 `not_written` with the same ids: upgrade and start
+each, or retire it, and write again.
+
 ### Retiring a node
 
 Dannan never drops a member for being absent, so a node that has left for good counts

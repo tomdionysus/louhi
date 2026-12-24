@@ -9,11 +9,13 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "dagda/context.h"
 #include "dagda/domain/domain.h"
 #include "dannan/identity/cluster_key.h"
+#include "dannan/status/log.h"
 #include "louhi/store/register_space.h"
 
 // The register space on Dagda (store/register_space.h): Dagda's
@@ -36,8 +38,9 @@ dagda::domain::Domain louhi_domain();
 std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan::identity::ClusterKey& cluster);
 
 // What a commit's evidence is to Louhi's caller, by `mutation.settled` alone:
-// done; refused, nothing having been written, or conflicted when that was over
-// what a key holds; or timed out, for one that may yet land or stands short of
+// done; refused, nothing having been written, naming the members not heard to
+// read the space's form when that is why; conflicted when it was over what a
+// key holds; or timed out, for one that may yet land or stands short of
 // its majority. Waits on nothing.
 runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence);
 
@@ -49,8 +52,10 @@ class DagdaSpace final : public RegisterSpace {
  public:
   // Opens or joins the records space on `context`, waiting at most
   // `deadline`. Throws std::runtime_error, saying why, when it cannot: a head
-  // recording other options included.
-  static std::unique_ptr<DagdaSpace> open(dagda::Context& context, Deadline deadline);
+  // recording other options included. A space not yet founded opens while some
+  // members have not said that they read its form; `logger` warns with their
+  // names, and every commit is refused until each is heard or retired.
+  DagdaSpace(dagda::Context& context, Deadline deadline, dannan::status::ScopedLogger logger);
 
   Head current() const override;
   void load(std::optional<Head> at, Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) override;
@@ -61,9 +66,8 @@ class DagdaSpace final : public RegisterSpace {
   void unwatch(uint64_t id) override;
 
  private:
-  DagdaSpace(dagda::Context& context, dagda::heads::SpaceId space) : _context(context), _space(space) {}
-
   dagda::Context& _context;
+  const dannan::status::ScopedLogger _logger;
   const dagda::heads::SpaceId _space;
 };
 

@@ -546,7 +546,7 @@ class Hosted {
   louhi::store::Store& open_records([[maybe_unused]] Dagda* dagda) {
 #ifdef LOUHI_WITH_DAGDA
     if (dagda) {
-      _records_space = louhi::store::DagdaSpace::open(dagda->context(), std::chrono::milliseconds(30'000));
+      _records_space = std::make_unique<louhi::store::DagdaSpace>(dagda->context(), std::chrono::milliseconds(30'000), _context.logger("louhi.store"));
       louhi::store::DagdaStore::Options store_options;
       store_options.after = _io.after();
       _dagda_store = std::make_shared<louhi::store::DagdaStore>(*_records_space, _io.executor(), _context.logger("louhi.store"), store_options);

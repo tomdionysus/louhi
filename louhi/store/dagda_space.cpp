@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "dannan/identity/crypto.h"
+#include "dannan/identity/node_id.h"
 
 namespace louhi::store {
 
@@ -60,6 +61,26 @@ void complete(const Executor& executor, Completion<T> done, runtime::Result<T> r
   asio::post(executor, [done = std::move(done), result = std::move(result)]() mutable { done(std::move(result)); });
 }
 
+// Dagda refuses to found the space while these members have not said that they
+// read its form.
+std::string not_heard(const std::vector<heads::NodeId>& members) {
+  std::string out = "nothing is written until these nodes say that they read the records' form:";
+  for (const auto& member : members) out += " " + dannan::identity::to_string(member);
+  return out + "; upgrade and start each, or retire it";
+}
+
+heads::SpaceId open_records(dagda::Context& context, Deadline deadline, const dannan::status::ScopedLogger& logger) {
+  auto options = dagda::Context::Registers::defaults();
+  // A removed record is never revived by a peer's older write.
+  options.form.tombstones = heads::TombstonePolicy::never();
+  // Done means that the record outlives this node.
+  options.majority = true;
+  const auto opened = context.registers().open(std::string(records_space), options, deadline);
+  if (!opened.opened) throw std::runtime_error("opening Louhi's records space: " + opened.why);
+  if (!opened.form_not_read.empty()) logger.warn(not_heard(opened.form_not_read));
+  return opened.space;
+}
+
 }  // namespace
 
 dagda::domain::Domain louhi_domain() {
@@ -79,6 +100,7 @@ runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
   // `settled` alone decides; a key named beside it only says where.
   const auto how = evidence.mutation.settled;
   if (how == dagda::MutationSettled::finished) return Done{};
+  if (how == dagda::MutationSettled::refused && !evidence.form_not_read.empty()) return Error{Error::Kind::refused, not_heard(evidence.form_not_read)};
   const std::string what = evidence.conflict ? "writing " + *evidence.conflict : "writing the records";
   // Only a refusal says that nothing was written. Any other answer, one this
   // build does not know included, may yet land or stands on fewer than asked.
@@ -96,16 +118,8 @@ std::vector<Version> versions_of(const heads::Register& read) {
   return out;
 }
 
-std::unique_ptr<DagdaSpace> DagdaSpace::open(dagda::Context& context, Deadline deadline) {
-  auto options = dagda::Context::Registers::defaults();
-  // A removed record is never revived by a peer's older write.
-  options.form.tombstones = heads::TombstonePolicy::never();
-  // Done means that the record outlives this node.
-  options.majority = true;
-  const auto opened = context.registers().open(std::string(records_space), options, deadline);
-  if (!opened.opened) throw std::runtime_error("opening Louhi's records space: " + opened.why);
-  return std::unique_ptr<DagdaSpace>(new DagdaSpace(context, opened.space));
-}
+DagdaSpace::DagdaSpace(dagda::Context& context, Deadline deadline, dannan::status::ScopedLogger logger)
+    : _context(context), _logger(std::move(logger)), _space(open_records(context, deadline, _logger)) {}
 
 Head DagdaSpace::current() const {
   const auto read = _context.heads().current(_space);

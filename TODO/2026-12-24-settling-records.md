@@ -196,9 +196,8 @@ Accepted by the coordinating session; no code yet. All that Louhi asked for is i
   operator asks for it is Louhi's to choose, and open.
 - Founding or reforming is refused, retryably, until every agreed member has said it reads the new
   form. **As built (Dagda `31dd64440`, read 2026-12-24)** the open is not refused: `SpaceOpened` has
-  `opened` set and names the members in `form_not_read`, so `DagdaSpace::open` does not throw and the
-  node starts. The first commit into the new space is refused, nothing written, its evidence naming
-  the same members, and `commit_answer` already makes that `refused`, a caller's `not_written`. Still
-  wanted: the node's log and the answer name who is not heard. A member not yet heard blocks until
+  `opened` set and names the members in `form_not_read`, so the node starts. The first commit into the new space is refused, nothing written, its evidence naming
+  the same members, and `commit_answer` makes that `refused`, a caller's `not_written`, naming
+  them; `DagdaSpace` warns with the same names when it opens (slice 4). A member not yet heard blocks until
   heard or retired; one heard that shows no Dagda does not.
 - Louhi's tombstones are never swept, so the held sweep does not touch it.

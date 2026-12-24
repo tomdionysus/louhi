@@ -18,6 +18,8 @@
 // away included, so it outlives the node that took it.
 // Two writes of one key that had not seen each other are both kept, on every
 // node, a removal among them, until one commit names them both.
+// A space is founded only once every member has said that it reads its form;
+// until then the node's log and a write's answer name those that have not.
 // Each cut is made when the first page has been read and the second not yet
 // asked for: the pages' completions run only when the test runs them.
 
@@ -33,11 +35,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "dagda/node.h"
 #include "dagda/test/fixtures/cluster.h"
+#include "dannan/identity/node_id.h"
 #include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "louhi/store/dagda_space.h"
@@ -53,6 +57,8 @@ namespace {
 constexpr milliseconds call{10'000};
 // More than one page of them (1,000 registers).
 constexpr size_t records = 1'100;
+
+dannan::status::ScopedLogger quiet() { return {std::make_shared<dannan::status::NullSink>(), "test"}; }
 
 store::Bytes bytes_of(const std::string& text) { return store::Bytes(text.begin(), text.end()); }
 
@@ -149,7 +155,7 @@ struct DagdaSpaceTest : ::testing::Test {
   void SetUp() override {
     cluster.start_all();
     ASSERT_TRUE(cluster.converged());
-    space = store::DagdaSpace::open(node.api(), call);
+    space = std::make_unique<store::DagdaSpace>(node.api(), call, quiet());
     ASSERT_TRUE(node.api().heads().read(id(), dagda::HeadRead::converged, call).view);
     for (size_t from = 0; from < records; from += 100) {
       std::vector<dagda::heads::RegisterOp> ops;
@@ -295,9 +301,9 @@ struct MajorityTest : ::testing::Test {
         if (node->context().nodes().members().size() != 3) return false;
       return true;
     }));
-    on_a = store::DagdaSpace::open(a.api(), call);
-    on_b = store::DagdaSpace::open(b.api(), call);
-    on_c = store::DagdaSpace::open(c.api(), call);
+    on_a = std::make_unique<store::DagdaSpace>(a.api(), call, quiet());
+    on_b = std::make_unique<store::DagdaSpace>(b.api(), call, quiet());
+    on_c = std::make_unique<store::DagdaSpace>(c.api(), call, quiet());
   }
   // Stopped, and seen to be by `observer`.
   void lose(dagda::test::ClusterNode& gone, dagda::test::ClusterNode& observer) {
@@ -315,13 +321,13 @@ struct MajorityTest : ::testing::Test {
     b.start();
     c.start();
     ASSERT_TRUE(dagda::test::wait_until([&] { return b.context().nodes().active().size() == 2; }));
-    on_b = store::DagdaSpace::open(b.api(), call);
-    on_c = store::DagdaSpace::open(c.api(), call);
+    on_b = std::make_unique<store::DagdaSpace>(b.api(), call, quiet());
+    on_c = std::make_unique<store::DagdaSpace>(c.api(), call, quiet());
     const auto done = commit(*on_b, std::move(theirs));
     ASSERT_TRUE(done.ok()) << done.error().message;
     apart = on_b->current();
     a.start();
-    on_a = store::DagdaSpace::open(a.api(), call);
+    on_a = std::make_unique<store::DagdaSpace>(a.api(), call, quiet());
     for (auto* space : {on_a.get(), on_b.get(), on_c.get()})
       ASSERT_TRUE(dagda::test::wait_until([&] {
         const auto entry = entry_of(*space, key);
@@ -367,6 +373,57 @@ struct MajorityTest : ::testing::Test {
 
 }  // namespace
 
+namespace {
+
+class Warnings final : public dannan::status::LogSink {
+ public:
+  std::vector<std::string> lines;
+  bool enabled(dannan::status::LogLevel level) const noexcept override { return level == dannan::status::LogLevel::warn; }
+  void write(dannan::status::LogLevel level, std::string_view, std::string_view message) override {
+    if (enabled(level)) lines.emplace_back(message);
+  }
+};
+
+}  // namespace
+
+TEST_F(MajorityTest, AMemberNotHeardToReadTheFormIsNamedInTheLogAndTheAnswerUntilItIs) {
+  const auto reads_form = [&](const dagda::heads::NodeId& id) {
+    for (const auto& record : a.context().nodes().roster())
+      if (record.id == id) return (record.advert_u64(dagda::heads::forms_advert).value_or(0) & dagda::heads::forms_keep_both) != 0;
+    return false;
+  };
+  auto log = std::make_shared<Warnings>();
+  // Node a started again, its space opened once it has heard both others.
+  const auto restart = [&](bool c_reads) {
+    on_a.reset();
+    a.stop();
+    a.start();
+    ASSERT_TRUE(dagda::test::wait_until([&] { return a.context().nodes().active().size() == 3 && reads_form(b.id()) && reads_form(c.id()) == c_reads; }));
+    log->lines.clear();
+    on_a = std::make_unique<store::DagdaSpace>(a.api(), call, dannan::status::ScopedLogger(log, "test"));
+  };
+  const std::string name = dannan::identity::to_string(c.id());
+
+  c.context().nodes().withdraw(dagda::heads::forms_advert);
+  ASSERT_NO_FATAL_FAILURE(restart(false));
+  EXPECT_EQ(log->lines.size(), 1u);
+  const std::string warned = log->lines.empty() ? "" : log->lines[0];
+  EXPECT_NE(warned.find(name), std::string::npos) << warned;
+  EXPECT_EQ(warned.find(dannan::identity::to_string(b.id())), std::string::npos) << warned;
+  const auto refused = put(*on_a, "task/web/early", "early");
+  ASSERT_FALSE(refused.ok());
+  EXPECT_EQ(refused.error().kind, runtime::Error::Kind::refused);
+  EXPECT_NE(refused.error().message.find("nothing is written until"), std::string::npos) << refused.error().message;
+  EXPECT_NE(refused.error().message.find(name), std::string::npos) << refused.error().message;
+
+  c.context().nodes().advertise(dagda::heads::forms_advert, dannan::membership::u64_advert(dagda::heads::forms_keep_both));
+  ASSERT_TRUE(dagda::test::wait_until([&] { return reads_form(c.id()); }));
+  const auto done = put(*on_a, "task/web/early", "early");
+  EXPECT_TRUE(done.ok()) << (done.ok() ? "" : done.error().message);
+  ASSERT_NO_FATAL_FAILURE(restart(true));
+  EXPECT_TRUE(log->lines.empty()) << log->lines[0];
+}
+
 TEST_F(MajorityTest, AWriteDoneWithOneOfThreeAwayOutlivesTheNodeThatTookIt) {
   ASSERT_NO_FATAL_FAILURE(lose(c, a));
   const auto done = put(*on_a, "task/web/two", "two");
@@ -389,7 +446,7 @@ TEST_F(MajorityTest, AWriteWithTwoOfThreeAwayIsNotDoneAndReachesThemWhenTheyAreB
   // With no second write.
   on_b.reset();
   b.start();
-  on_b = store::DagdaSpace::open(b.api(), call);
+  on_b = std::make_unique<store::DagdaSpace>(b.api(), call, quiet());
   EXPECT_TRUE(dagda::test::wait_until([&] { return held(*on_b, "task/web/alone") == bytes_of("alone"); }));
 }
 
@@ -491,6 +548,19 @@ TEST(CommitAnswerTest, RefusedOverAKeyIsConflictedAndNamesIt) {
   ASSERT_FALSE(answer.ok());
   EXPECT_EQ(answer.error().kind, runtime::Error::Kind::conflicted);
   EXPECT_NE(answer.error().message.find("task/web/1"), std::string::npos) << answer.error().message;
+}
+
+// The names come from Dagda's list of them, not from its reason.
+TEST(CommitAnswerTest, RefusedForMembersNotHeardNamesEach) {
+  auto evidence = settled(dagda::MutationSettled::refused);
+  dagda::heads::NodeId one, two;
+  one.bytes.fill(0x11);
+  two.bytes.fill(0x22);
+  evidence.form_not_read = {one, two};
+  const auto answer = store::commit_answer(evidence);
+  ASSERT_FALSE(answer.ok());
+  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::refused);
+  for (const auto& id : {one, two}) EXPECT_NE(answer.error().message.find(dannan::identity::to_string(id)), std::string::npos) << answer.error().message;
 }
 
 TEST(CommitAnswerTest, OneThatMayLandStandsShortOrWasStoppedIsNeverCalledRefused) {

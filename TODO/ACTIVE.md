@@ -15,21 +15,15 @@ API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's se
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
 **State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
-skipped), and with slice 3 in, 566 passed and 3 skipped of 569. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+skipped), and with settling whole, 568 passed and 3 skipped of 571. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
-0.15.0. The rule, the majority (gap A) and slices 1 to 3 are committed (`COMPLETED.md`). Next, each red first
-(`2026-12-24-settling-records.md`, "The port and the store"):
-1. Slice 4: the log and the answer name the members not heard. Its shape: the names come from Dagda's
-   `form_not_read`, never from its reason text (the coordinating session agrees). `DagdaSpace` is made by
-   its constructor, which opens the space, takes a logger and warns with the names, in place of the
-   static `open` (the IoC finding below, closed with it); `commit_answer` names them, `refused`. Tests in
-   `store_dagda_space_test.cpp`: the answer alone, and three nodes of which one has not said that it
-   reads the form, until it does. Order: red, code, green, the rest of the suite once, `check`.
-Then the branch's gate once, clang and tidy with it (neither has run on this code). The four
+0.15.0. The rule, the majority (gap A) and all four slices are committed (`COMPLETED.md`). Next:
+the branch's gate once, with clang and tidy (neither has run on this code) and, as the coordinating
+session asks, a running cluster of several nodes: where is to be settled with it. The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
 the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on
 Dagda's 0.9.0 tag.
@@ -327,7 +321,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 **IoC.**
 - The audit's other findings are closed (`COMPLETED.md`,
   2026-12-10), and `test/ioc_check_test.cpp` keeps them closed.
-- Left: `DagdaSpace::open` (`store/dagda_space.cpp`), a static named constructor.
+- The last left, `DagdaSpace`'s static `open`, is a constructor since 2026-12-24.
 
 **Linking.** Closed by the dependency update: nothing fetched, copied or cloned
 outside the instrumented builds; no vendored sources.

@@ -4,6 +4,20 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The members not heard are named: settling's slice 4 (2026-12-24)
+
+On `feature/dagda-090`. While a member has not said that it reads the keep-both form, the records
+space cannot be founded: the node starts, warns once with those members' names, and a write is
+`refused` with the same names and what to do (upgrade and start each, or retire it), until each is
+heard. The names are Dagda's `form_not_read`, not its reason text. `DagdaSpace` is made by its
+constructor, which opens the space and takes a logger; its static `open`, the last IoC finding, is
+gone. On node-e, one core, incremental, Dagda `31dd64440`, Dannan 0.15.0: both new tests red on the
+stub (after two faults of the tests' own: a logger with no sink, and a space opened twice on one node,
+which Dagda refuses, so the test restarts the node); with the code in 15 named tests passed, then the
+rest of the suite once. Together 571 tests: 568 passed, 3 skipped (project quotas twice, the network
+drivers' kernel test). Check clean. Not run: clang and tidy, and a running cluster of several nodes,
+owed at the branch's gate.
+
 ## A task keeps the definition it was made from: settling's slice 3 (2026-12-24)
 
 On `feature/dagda-090` (`2026-12-24-settling-records.md`, "Slice 3's shape").

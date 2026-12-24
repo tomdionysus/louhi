@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "dannan/identity/crypto.h"
 #include "louhi/model/ids.h"
 
 // The records Louhi keeps in the store (design, "Records"). Declared state
@@ -217,6 +218,10 @@ struct Task {
   std::string project;
   std::string family;
   uint32_t revision = 0;
+  // The definition it was made from (definition_digest, codec.h): two sides of
+  // a split cluster can register one revision number each, and the task is run
+  // only from its own. Empty for a task made before tasks carried one.
+  std::optional<dannan::identity::Hash256> definition_digest;
   // The service that made it; empty for a task run on its own.
   std::string service;
   DesiredState desired = DesiredState::running;

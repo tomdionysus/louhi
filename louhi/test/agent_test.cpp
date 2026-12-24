@@ -475,6 +475,56 @@ TEST_F(AgentTest, ARestartedAgentAdoptsWhatIsRunning) {
   }
 }
 
+TEST_F(AgentTest, ATaskWhoseDefinitionIsWithheldIsNotStartedAndSaysWhy) {
+  Assignment a = assignment(1);
+  a.definition = {};
+  a.withheld = "revision frontend:3 is not in the store";
+  desired.set({a});
+  start();
+  for (const auto& call : driver.calls()) {
+    EXPECT_EQ(call.rfind("pull", 0), std::string::npos) << call;
+    EXPECT_EQ(call.rfind("create", 0), std::string::npos) << call;
+  }
+  EXPECT_TRUE(driver.containers().empty());
+  EXPECT_EQ(reports.last().state, model::TaskState::pending);
+  EXPECT_EQ(reports.last().reason, "not started: revision frontend:3 is not in the store");
+
+  // The store gives its definition again: launched as any task is.
+  desired.set({assignment(1)});
+  pass();
+  EXPECT_EQ(reports.last().state, model::TaskState::running);
+}
+
+TEST_F(AgentTest, WhatRunsIsLeftRunningWhileItsDefinitionIsWithheld) {
+  Assignment a = assignment(1);
+  desired.set({a});
+  start();
+  ASSERT_EQ(reports.last().state, model::TaskState::running);
+  a.definition = {};
+  a.withheld = "revision frontend:3 is not in the store";
+  desired.set({a});
+  pass();
+  EXPECT_EQ(driver.containers().size(), 2u);
+  EXPECT_EQ(driver.named(container(1, "app"))->info.state, runtime::ContainerState::running);
+  EXPECT_EQ(reports.last().state, model::TaskState::running);
+  EXPECT_EQ(reports.last().reason, "revision frontend:3 is not in the store");
+}
+
+TEST_F(AgentTest, ATaskWantedStoppedIsRemovedThoughItsDefinitionIsWithheld) {
+  Assignment a = assignment(1);
+  desired.set({a});
+  start();
+  a.definition = {};
+  a.withheld = "revision frontend:3 is not in the store";
+  a.task.desired = model::DesiredState::stopped;
+  a.task.stop_reason = "scaled in";
+  desired.set({a});
+  pass();
+  EXPECT_TRUE(driver.containers().empty());
+  EXPECT_TRUE(driver.volumes().empty());
+  EXPECT_EQ(reports.last().state, model::TaskState::stopped);
+}
+
 TEST_F(AgentTest, ANodeThatCannotLimitMemoryLaunchesNothing) {
   driver.info.limits_memory = false;
   desired.set({assignment(1)});

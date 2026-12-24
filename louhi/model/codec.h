@@ -51,9 +51,17 @@ enum class Kind : uint8_t {
 // in 1 was ever kept, so 1 is simply refused.
 inline constexpr uint8_t format_version = 2;
 
+// A task that names its definition's digest is written in this version of its
+// kind. One that names none is still written in format_version, so a record
+// made before keeps its bytes.
+inline constexpr uint8_t task_digest_version = 3;
+
 // The kind a record's bytes say they hold. Throws DecodeError for bytes too
 // short to say, or a kind this build does not know.
 Kind peek_kind(std::span<const uint8_t> bytes);
+
+// The SHA-256 of a definition's stored bytes: what a task names it by.
+dannan::identity::Hash256 definition_digest(std::span<const uint8_t> definition_bytes);
 
 Bytes encode(const Project& record);
 Bytes encode(const Quota& record);

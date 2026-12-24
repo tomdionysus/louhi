@@ -584,12 +584,14 @@ void Api::run_task(const Grant& grant, const Path& path, const Request& request,
       if (!definition_bytes) return answer(done, not_found("the revision"));
       const auto definition = model::decode_task_definition(*definition_bytes);
       if (auto refused = refusal(path.project, definition, body.count)) return answer(done, std::move(*refused));
+      const auto digest = model::definition_digest(*definition_bytes);
       for (uint32_t i = 0; i < body.count; ++i) {
         model::Task task;
         task.id = model::TaskId::random();
         task.project = path.project;
         task.family = definition.family;
         task.revision = definition.revision;
+        task.definition_digest = digest;
         task.desired = model::DesiredState::running;
         // On this node until placement across nodes (step 6).
         task.node = _self;

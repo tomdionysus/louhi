@@ -94,3 +94,57 @@ TEST_F(StoreDesiredTest, AStatusThatDoesNotDecodeIsLeftOutAndTheTaskKept) {
   ASSERT_EQ(got.size(), 1u);
   EXPECT_FALSE(got[0].status);
 }
+
+// Two sides of a split cluster can each register one revision number, and only
+// one of the two is what a task was made from.
+struct StoreDesiredDigestTest : StoreDesiredTest {
+  model::TaskDefinition own = test::task_definition();
+
+  model::Task placed_naming_own() {
+    auto t = test::task();
+    t.id = test::task_id(1);
+    t.node = self;
+    t.definition_digest = model::definition_digest(model::encode(own));
+    put(model::key(t), model::encode(t));
+    return t;
+  }
+};
+
+TEST_F(StoreDesiredDigestTest, ATaskIsGivenTheDefinitionItNames) {
+  put(model::key(own), model::encode(own));
+  placed_naming_own();
+  const auto got = desired.assignments();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].definition, own);
+  EXPECT_EQ(got[0].withheld, "");
+}
+
+TEST_F(StoreDesiredDigestTest, AnotherDefinitionUnderItsRevisionIsWithheld) {
+  auto other = own;
+  other.containers[0].image = "registry.example.net:5000/team/frontend:9.9.9";
+  put(model::key(other), model::encode(other));
+  const auto task = placed_naming_own();
+  const auto got = desired.assignments();
+  ASSERT_EQ(got.size(), 1u) << "still placed here: left out, the agent would remove what runs of it";
+  EXPECT_EQ(got[0].task, task);
+  EXPECT_EQ(got[0].definition, model::TaskDefinition{});
+  EXPECT_EQ(got[0].withheld, "revision frontend:3 in the store is not the one this task was made from");
+}
+
+TEST_F(StoreDesiredDigestTest, ARevisionNotInTheStoreIsWithheld) {
+  placed_naming_own();
+  const auto got = desired.assignments();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].withheld, "revision frontend:3 is not in the store");
+}
+
+TEST_F(StoreDesiredDigestTest, ATaskThatNamesNoDigestIsReadByItsRevisionAlone) {
+  auto other = own;
+  other.containers[0].image = "registry.example.net:5000/team/frontend:9.9.9";
+  put(model::key(other), model::encode(other));
+  placed(1, self);
+  const auto got = desired.assignments();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].definition, other);
+  EXPECT_EQ(got[0].withheld, "");
+}

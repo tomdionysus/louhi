@@ -534,3 +534,19 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   is in the records or may yet land: the API says `not_confirmed`, read before writing again,
   and keeps `not_written` for a write the store refused. Told "not written", a caller would
   write a thing twice.
+- 2026-12-24 (the maintainer): **a task names its definition's digest**, the SHA-256 of the
+  definition's stored bytes, and is started only from contents that match: two sides of a split
+  can both make revision N of a family, and a task was started from whichever the store then
+  held. How it is built (this session's):
+  - A task with a digest is version 3 of its kind and one without is still written as version 2,
+    as is every other kind: records made before are read as they were and keep their bytes. An
+    earlier build refuses a version 3 task, so every node is upgraded before new tasks are run.
+  - A task whose definition is missing, is another's or does not decode is still given to the
+    agent, marked withheld and with an empty definition. Left out, as a task without a digest
+    still is, its running containers would be removed as orphans.
+  - While it is withheld the agent starts nothing and removes nothing: what runs came from the
+    right contents, and without the definition it cannot tell an essential container's exit from
+    any other. A stop, a park and a finish are done as ever. The reason is in the task's status;
+    the API's form of a task does not change before Dannan 0.16.0's kit.
+  - The node's status counts such a task but not its CPU and memory, which only the definition
+    says: a small undercount while it lasts.

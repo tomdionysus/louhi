@@ -260,6 +260,9 @@ TEST_F(ApiTest, ARunTaskIsPlacedOnThisNodeAndRecordsWhoAsked) {
   EXPECT_EQ(task.node, self);
   EXPECT_EQ(task.placement_epoch, 1u);
   EXPECT_EQ(task.revision, 1u) << "the latest when none is named";
+  const auto definition = store.get(model::task_definition_key("web", "frontend", 1));
+  ASSERT_TRUE(definition);
+  EXPECT_EQ(task.definition_digest, model::definition_digest(*definition)) << "it names what it was made from";
   EXPECT_EQ(task.started_by, "alice");
   EXPECT_EQ(task.desired, model::DesiredState::running);
 }

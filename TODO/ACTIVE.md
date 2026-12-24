@@ -34,6 +34,10 @@ Left:
 2. `MajorityTest.*` once, then the majority's commit, with its README text.
 3. Settling's store side, tests first, in the four slices of `2026-12-24-settling-records.md`, "The
    port and the store". Slice 1's red run can share the majority's build.
+   The majority's own four files are copied to `build/majority-commit/` (not in git), so its commit
+   can be made from there once slice 1's edits are in the same files.
+   Asked of Dagda (2026-12-24), no answer yet: `unsettled` on `Context::Registers`, which only
+   slice 1's load of a removal above a live version needs.
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or

@@ -81,8 +81,15 @@ The shapes (2026-12-24, from Dagda `31dd64440`'s `heads/register_map.h`):
 Found by reading Dagda `31dd64440` for slice 1 (2026-12-24):
 - `RegisterMap::list` passes over a key whose first version is a removal, a live one beside it or
   not (`heads/register_map.h:500-505`), so a load by `list` alone would miss that conflict, while
-  `changed` gives it. The load must read `RegisterMap::unsettled` at the same head as well; whether
-  `Context::Registers` offers that read is to be checked first, and asked of Dagda if it does not.
+  `changed` gives it. The load must read `RegisterMap::unsettled` at the same head as well.
+  `Context::Registers` does not offer that read at `31dd64440` (`dagda/context.h:965-1075`): asked of
+  Dagda 2026-12-24, as `unsettled` and `unsettled_at`, before the 0.9.0 tag. Until it is there the
+  load misses that one case, and its test on a real node waits; the rest of slice 1 does not.
+- Dagda's evidence names a key in `conflict` when its condition failed. A plain write of Louhi's has
+  no condition of its own, so `refused` with a key named is `conflicted`, and `refused` with none
+  stays `refused`: `CommitAnswerTest.RefusedOverAKeyNamesIt` changes with it.
+- `Store::settle` takes an optional value, none settling the key as removed. The tokens must be
+  exactly those now held, in any order; otherwise `conflicted`.
 - `/v1` needs nothing for the new error kind: a write's answer is `not_confirmed` for `timed_out`
   and `not_written` for every other (`louhi/api/api.cpp:156-157`).
 - The fakes to follow the port: `test/fixtures/fake_register_space.h`, `test/fixtures/held_store.h`,

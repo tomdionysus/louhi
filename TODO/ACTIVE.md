@@ -23,7 +23,8 @@ update), the maintainer's ruling on a cluster of one applied.
 **In hand (2026-12-24): the settling rule and gap A**, both written on this branch, in the working
 tree, not committed; **nothing of either is built or run yet**. A queue wait for one core on any Pi
 is out (`build/wait-settle.log`). When it comes:
-1. The prefix there: `build/stack-090/prefix.sh <address> 893371dd1 63dd57a`.
+1. The prefix there: `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` (keep-both is in it;
+   it builds on LOUHI_CI_JOBS cores, 1 by default, and only what changed since the last commit built there).
 2. The red run, `Settle.*:MajorityTest.*`: `louhi/model/settle.cpp` is a stub that settles nothing,
    and `louhi/store/dagda_space.cpp` does not set `majority`.
 3. The code: `build/settle/settle.cpp` over the stub, and `options.majority = true` in
@@ -37,8 +38,10 @@ is out (`build/wait-settle.log`). When it comes:
   answer does not depend on the order the versions come in.
 - Gap A's tests are `MajorityTest.*` in `louhi/test/store_dagda_space_test.cpp`; one shows what B rests
   on, a retire on a running node. The README is written for A. B's route waits for the kit.
-- The rest of settling (store port, API) waits for keep-both on Dagda's `develop`, not there at 18:05Z
-  on 2026-12-24. The coordinator says when it lands; A and B are then run once more.
+- Keep-both is on Dagda's `develop` at `31dd64440` (2026-12-24, 18:55Z), so A and B are built against
+  that commit from the start. The rest of settling's store side (`2026-12-24-settling-records.md`)
+  can now be written, tests first; its routes wait for the kit. A space founded from here on keeps
+  both by default, and its founding is refused while a member has not said it reads that form.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
@@ -94,8 +97,8 @@ Steps, in order:
 1. **Built and run once, 2026-12-24** (`COMPLETED.md`): the port on Dannan 0.15.0 and Dagda
    `cbe0fbf78`. The prefix is on node-b at `/root/louhi-work/stack-090/root/usr` (`LOUHI_PI_PREFIX`),
    the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> cbe0fbf78 63dd57a`
-   makes it on another Pi in under a minute. From gap A on, the Dagda commit is `893371dd1`
-   (reading copy `build/dagda-893371dd1`), not yet built here. The Lir part of the node's root is off by default and
+   makes it on another Pi in under a minute. From gap A on, the Dagda commit is `31dd64440`
+   (reading copy `build/dagda-31dd64440`), not yet built here. The Lir part of the node's root is off by default and
    waits for a Lir release on this Dannan.
 2. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
@@ -291,7 +294,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 |---|---|---|---|
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag is held for keep-both, no date (2026-12-24) |
-| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `feature/keep-both`, not on its `develop` (2026-12-24) |
+| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`; the tag is still to come (2026-12-24) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |

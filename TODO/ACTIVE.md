@@ -269,11 +269,13 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 | Owner | What | Release | Confirmed |
 |---|---|---|---|
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
-| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`, no tag (2026-12-23) |
+| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag is held for keep-both, no date (2026-12-24) |
+| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | design accepted, no code; two answers owed to Louhi: whether a member without Dagda blocks founding, and `form_not_read` on the open (2026-12-24) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
+| Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | B3 principal events | none | no |
 

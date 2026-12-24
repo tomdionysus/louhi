@@ -37,7 +37,7 @@ std::optional<std::string> DiskCredentialFile::read() {
 }
 
 void DiskCredentialFile::write(std::string_view text) {
-  dannan::identity::durable_replace_file(_path, text);
+  dannan::identity::durable_replace_file(_path, text, _files);
   // Bearer credentials: owner-only whatever mode the replacement was made
   // with.
   std::filesystem::permissions(_path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, std::filesystem::perm_options::replace);

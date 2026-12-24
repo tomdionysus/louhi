@@ -54,6 +54,7 @@
 #include <thread>
 #include <vector>
 
+#include "dannan/storage/file_system.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
 #include "louhi/ctl/credential_file.h"
@@ -242,6 +243,7 @@ struct CtlTest : ::testing::Test {
   const std::string device_url = std::string(issuer) + "/device";
   std::shared_ptr<FakeApi> server = std::make_shared<FakeApi>();
   Files files;
+  dannan::storage::PosixFileSystem disk;
   // The files louhi-ctl writes go to `files`, or to disk when this is set.
   bool on_disk = false;
   std::map<std::string, std::string> variables{{"HOME", home.path().string()}};
@@ -275,7 +277,7 @@ struct CtlTest : ::testing::Test {
       return server;
     };
     env.file = [this](const std::filesystem::path& path) -> std::unique_ptr<ctl::CredentialFile> {
-      if (on_disk) return std::make_unique<ctl::DiskCredentialFile>(path);
+      if (on_disk) return std::make_unique<ctl::DiskCredentialFile>(path, disk);
       return files.open(path);
     };
     env.read = read_marker;
@@ -509,7 +511,8 @@ TEST(CtlCredentials, AreFoundByTheFlagThenTheVariableThenHome) {
 TEST(CtlCredentials, OnDiskTheyAreOwnerOnlyAndReplacedWhole) {
   dannan::test::TempDir dir;
   const auto path = dir.path() / "config" / "louhi" / "credentials.yaml";
-  ctl::DiskCredentialFile file(path);
+  dannan::storage::PosixFileSystem disk;
+  ctl::DiskCredentialFile file(path, disk);
   EXPECT_FALSE(file.read()) << "no file is nothing, not an error";
 
   file.write(ctl::encode(fresh()));
@@ -529,7 +532,8 @@ TEST(CtlCredentials, OnDiskTheyAreOwnerOnlyAndReplacedWhole) {
 TEST(CtlCredentials, OnDiskAFileIsOwnerOnlyWhenNoOneElseMayReadIt) {
   dannan::test::TempDir dir;
   const auto path = dir.path() / "secret";
-  ctl::DiskCredentialFile file(path);
+  dannan::storage::PosixFileSystem disk;
+  ctl::DiskCredentialFile file(path, disk);
   EXPECT_FALSE(file.owner_only()) << "no file is no owner-only file";
   write_file(path, "s3cret\n");
   std::filesystem::permissions(path, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, std::filesystem::perm_options::replace);
@@ -545,7 +549,8 @@ TEST(CtlCredentials, OnDiskAFileTooLargeToBeThemIsRefused) {
     std::ofstream big(path, std::ios::binary);
     big << std::string(65 * 1024, ' ');
   }
-  EXPECT_THROW(ctl::DiskCredentialFile(path).read(), std::runtime_error);
+  dannan::storage::PosixFileSystem disk;
+  EXPECT_THROW(ctl::DiskCredentialFile(path, disk).read(), std::runtime_error);
 }
 
 TEST_F(CtlTest, VersionPrintsTheVersion) {
@@ -901,7 +906,7 @@ TEST_F(CtlTest, LoginOnDiskWritesBothFilesOwnerOnlyAndACallNeedsNothingMore) {
       << err.str();
   EXPECT_EQ(mode_of(home_config), 0600u);
   EXPECT_EQ(mode_of(home_credentials), 0600u);
-  EXPECT_EQ(ctl::decode(*ctl::DiskCredentialFile(home_credentials).read()), fresh());
+  EXPECT_EQ(ctl::decode(*ctl::DiskCredentialFile(home_credentials, disk).read()), fresh());
 
   EXPECT_EQ(run({"list-projects"}), 0) << err.str();
   ASSERT_EQ(api_endpoints.size(), 1u);
@@ -1034,7 +1039,7 @@ TEST_F(CtlTest, AnOlderJsonFileIsMovedToTheYamlFilesOnce) {
 
   EXPECT_FALSE(std::filesystem::exists(old_credentials));
   EXPECT_EQ(mode_of(home_credentials), 0600u);
-  EXPECT_EQ(ctl::decode(*ctl::DiskCredentialFile(home_credentials).read()), fresh());
+  EXPECT_EQ(ctl::decode(*ctl::DiskCredentialFile(home_credentials, disk).read()), fresh());
   const YAML::Node saved = YAML::LoadFile(home_config);
   EXPECT_EQ(saved["issuer"].as<std::string>(), issuer);
   EXPECT_EQ(saved["client_id"].as<std::string>(), "louhi-ctl");

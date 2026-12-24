@@ -63,6 +63,7 @@
 #include "dannan/crypto/openssl/standard.h"
 #include "dannan/listen/connector.h"
 #include "dannan/status/log.h"
+#include "dannan/storage/file_system.h"
 #include "louhi/api/client.h"
 #include "louhi/api/tls.h"
 #include "louhi/ctl/credential_file.h"
@@ -99,6 +100,7 @@ int main(int argc, char** argv) {
   const dannan::contract::SteadyTimeSource steady;
   const dannan::contract::SystemWallClock wall;
   const dannan::config::ProcessEnvironment environment;
+  dannan::storage::PosixFileSystem files;
   const dannan::crypto::openssl::StandardSuite crypto;
   const dannan::status::ScopedLogger tls(std::make_shared<dannan::status::ConsoleSink>(wall, dannan::status::LogLevel::warn), "tls");
   const auto tuning = [&](const louhi::ctl::Trust& trust) { return louhi::api::outbound_tuning(crypto.suite(), tls, trust.groups, trust.peer); };
@@ -111,7 +113,7 @@ int main(int argc, char** argv) {
     const auto roots = trust.ca.empty() ? std::make_shared<dannan::listen::ClientTrust>(environment) : std::make_shared<dannan::listen::ClientTrust>(trust.ca);
     return std::make_shared<louhi::api::Client>(io.io, endpoint, steady, roots, tuning(trust));
   };
-  env.file = [](const std::filesystem::path& path) { return std::make_unique<louhi::ctl::DiskCredentialFile>(path); };
+  env.file = [&files](const std::filesystem::path& path) { return std::make_unique<louhi::ctl::DiskCredentialFile>(path, files); };
   env.read = read_file;
   env.getenv = [&environment](const std::string& name) { return environment.get(name); };
   env.wall = &wall;

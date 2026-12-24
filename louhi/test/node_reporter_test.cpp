@@ -55,7 +55,7 @@ struct NodeReporter : ::testing::Test {
   dannan::test::SteppedWall wall{1'800'000'000'000};
   test::Timers timers{time};
   std::vector<model::NodeStatus> published;
-  dannan::status::Readiness readiness{{}, &wall};
+  dannan::status::Readiness readiness{&wall};
   node::Facts fixed;
   std::shared_ptr<node::StatusReporter> reporter;
 

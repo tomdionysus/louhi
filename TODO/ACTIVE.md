@@ -14,11 +14,26 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
+**State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
 skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
+
+**Asked now: a paper audit for the coordinator (2026-12-24)**, no code changes, against the order it
+relays as the maintainer's: any number of nodes; nodes come and go; nodes add redundancy and
+capacity; no node special; no permanent role special. The answer comes from the code, gives each
+gap's place, cost and what it waits on, and says whether the next minor adds one. Read so far:
+- `tools/louhi_node.cpp:706-736`: every node opens the same Dagda node and domain; no role setting.
+- `louhi/store/dagda_store.h:26-46`: every node mirrors the whole records space in memory, so nodes
+  add copies of the records and no capacity for them.
+- `tools/louhi_node.cpp:42-51, 352`: `--retire` runs with the node stopped, on each node in turn, so
+  a node gone for good costs a rolling restart to take out of the majority.
+- `louhi/admit/agreement.h`: revisions and admission are written on Dannan's agreement and nothing in
+  the node uses them yet.
+Still to read: how many copies Dagda keeps of a register space and on which nodes (`dagda_space.cpp:78`
+opens it with the defaults), what becomes of a lost node's tasks (`louhi/agent/`), and what the API
+does when a task's node is gone. Then send it to the coordinator and keep the gaps here.
 
 **The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin has mounted the
 built module in its console, and will again once Louhi serves it. What is left of it,

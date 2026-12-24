@@ -14,8 +14,7 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**State (2026-12-24):** `develop` is at `1e76987`, its hosted run green (the agent's warnings, the last item the custody
-run left) and is merged in here; this branch last passed whole before that merge (512 passed, 3
+**State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
 skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
@@ -72,28 +71,15 @@ on the way: two sides of a split can both make revision N of a family; a task is
 from its own.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
-settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s
-(`proxy_delay`), so a task's first connection is slow; Docker's own FORWARD policy may drop
+settle before the agent uses them: Docker's own FORWARD policy may drop
 traffic between tasks on a real node, which a private namespace cannot show; `louhi-node` runs as
 `louhi`, and its unit grants CAP_SYS_ADMIN but not CAP_NET_ADMIN, which `ip` and `nft` need. The
 VRF attach has not run on a kernel. The two runs approved are spent: another needs the maintainer's yes.
 
-**In progress, on `feature/task-sandbox` off `develop`** (cut 2026-12-24, read only so far, nothing
-written): what of a task's network namespace needs no address. One gate for both, tests red first:
-1. `net/host.cpp`, `attach_plan`: after `proxy_arp=1`, `sysctl -w
-   net.ipv4.neigh.<host end>.proxy_delay=0`, so proxy ARP answers at once. Tested as data in
-   `test/net_host_test.cpp` (the plan is spelt out near its line 143).
-2. `runtime/driver.h`, `ContainerSpec`: the name of the container whose network namespace it joins,
-   empty for its own (today's, loopback only). `runtime/docker/api.cpp`: `NetworkMode`
-   `container:<name>`, **and `NetworkDisabled` false then**: as remembered of Docker's source (to be
-   proven, not assumed) it skips the join silently when true. `ContainerInfo` gains the process id
-   from the inspect's `State.Pid`, 0 when not running, which `TaskLink::sandbox_pid` needs; it is a
-   number from outside, so bounded.
-   Tests: the bodies and the parse in `test/runtime_docker_api_test.cpp`, and one on the real daemon
-   in `test/runtime_docker_driver_test.cpp`, as the suite's others: both containers print
-   `readlink /proc/self/ns/net` and the two agree, with `HostConfig` alone no proof.
-The agent does not make a sandbox until a task has an address (Next, item 5), nor does the unit gain
-CAP_NET_ADMIN before then: nothing would use either.
+**What of a task's network namespace needs no address is done** (`COMPLETED.md`): a container spec
+names the container whose network it joins, a listing gives its process id, and the host end answers
+ARP at once (set, not timed on a kernel). The agent makes no sandbox until a task has an address
+(Next, item 5), nor does the unit gain CAP_NET_ADMIN before then: nothing would use either.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
@@ -214,8 +200,8 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
    the v2 master under "louhi/storage/2" (HKDF-SHA384, 32 bytes) and loads
    the v1 key no more. `Head.hash` widens to 48 bytes (contract 9).
 4. **Networking**, a task's network namespace on one node. The `ip` and `nft` drivers are
-   written and proven on a kernel; the sandbox's part of the runtime contract is in progress
-   ("Resume here"). Then the agent's use of them, after item 5 gives addresses. Another trial on a
+   written and proven on a kernel; the runtime can put a container in another's
+   network (2026-12-24). Left: the agent's use of them, after item 5 gives addresses. Another trial on a
    kernel, which creates namespaces and loads nftables rules on a Pi, needs the maintainer's
    go-ahead first, a board note, everything removed after. Service discovery depends on no other
    project's DNS (the maintainer, 2026-11-23).

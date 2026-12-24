@@ -4,6 +4,17 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A container can join another's network namespace (2026-12-24)
+
+The part of a task's network namespace that needs no address (design, "A task's network namespace";
+`develop` `c150a3a`). `ContainerSpec::network_of` names the container joined, empty for a namespace of
+its own as before; `ContainerInfo::pid` is the first process as the node numbers it, bounded by the
+kernel's largest; `attach_plan` sets the host end's `proxy_delay` to 0. Proven on a real Docker
+26.1.5: `/proc/<pid>/ns/net` of the two joined containers agree, and a third's differs. Five tests
+red on the declarations alone, one run, then green. Gate on node-b, one core, one run of each: g++
+and clang 507 passed, 3 skipped (project quotas twice, the network drivers' kernel test); check and
+tidy clean. Not run: the ARP delay on a kernel. Nothing in the agent uses any of it yet.
+
 ## The agent warns once of a runtime that does not answer (2026-12-24)
 
 Left by the custody run: with no Docker socket the agent logged five warnings a second, two retry

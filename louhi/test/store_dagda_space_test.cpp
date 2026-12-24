@@ -16,6 +16,8 @@
 // `refused` tells a caller that nothing was written.
 // A write is done only once a majority of the cluster's members hold it, those
 // away included, so it outlives the node that took it.
+// Two writes of one key that had not seen each other are both kept, on every
+// node, a removal among them, until one commit names them both.
 // Each cut is made when the first page has been read and the second not yet
 // asked for: the pages' completions run only when the test runs them.
 
@@ -303,15 +305,54 @@ struct MajorityTest : ::testing::Test {
     gone.stop();
     ASSERT_TRUE(cluster.dead_to(observer, id));
   }
+  // Node a's write of `key`, made alone, and then `theirs`, made by the other two
+  // without having seen it; ends with all three back and holding both.
+  void write_apart(const std::string& key, const std::string& ours, store::Op theirs) {
+    ASSERT_NO_FATAL_FAILURE(lose(c, a));
+    ASSERT_NO_FATAL_FAILURE(lose(b, a));
+    ASSERT_FALSE(put(*on_a, key, ours).ok()) << "it is on this node alone";
+    a.stop();
+    b.start();
+    c.start();
+    ASSERT_TRUE(dagda::test::wait_until([&] { return b.context().nodes().active().size() == 2; }));
+    on_b = store::DagdaSpace::open(b.api(), call);
+    on_c = store::DagdaSpace::open(c.api(), call);
+    const auto done = commit(*on_b, std::move(theirs));
+    ASSERT_TRUE(done.ok()) << done.error().message;
+    apart = on_b->current();
+    a.start();
+    on_a = store::DagdaSpace::open(a.api(), call);
+    for (auto* space : {on_a.get(), on_b.get(), on_c.get()})
+      ASSERT_TRUE(dagda::test::wait_until([&] {
+        const auto entry = entry_of(*space, key);
+        return entry && entry->versions.size() == 2;
+      }));
+  }
+  // The head at node b before it heard of node a's write.
+  store::Head apart;
+  runtime::Result<std::vector<store::Change>> changes(store::DagdaSpace& space, store::Head before) {
+    using Changed = runtime::Result<std::vector<store::Change>>;
+    std::promise<Changed> answered;
+    auto answer = answered.get_future();
+    space.changes(before, space.current(), call, cluster.io().context.get_executor(), [&answered](Changed result) { answered.set_value(std::move(result)); });
+    return answer.get();
+  }
   runtime::Result<store::Done> put(store::DagdaSpace& space, const std::string& key, const std::string& value) {
+    return commit(space, store::Op{key, bytes_of(value), {}});
+  }
+  runtime::Result<store::Done> commit(store::DagdaSpace& space, store::Op op) {
     std::promise<runtime::Result<store::Done>> answered;
     auto answer = answered.get_future();
-    space.commit({store::Op{key, bytes_of(value)}}, call, cluster.io().context.get_executor(),
+    space.commit({std::move(op)}, call, cluster.io().context.get_executor(),
                  [&answered](runtime::Result<store::Done> result) { answered.set_value(std::move(result)); });
     return answer.get();
   }
   // What `space`'s node holds of `key`.
   std::optional<store::Bytes> held(store::DagdaSpace& space, const std::string& key) {
+    const auto entry = entry_of(space, key);
+    return entry ? entry->value : std::nullopt;
+  }
+  std::optional<store::Entry> entry_of(store::DagdaSpace& space, const std::string& key) {
     using Loaded = runtime::Result<std::pair<store::Head, std::vector<store::Entry>>>;
     std::promise<Loaded> answered;
     auto answer = answered.get_future();
@@ -319,7 +360,7 @@ struct MajorityTest : ::testing::Test {
     const auto loaded = answer.get();
     if (!loaded.ok()) return std::nullopt;
     for (const auto& entry : loaded.value().second)
-      if (entry.key == key) return entry.value;
+      if (entry.key == key) return entry;
     return std::nullopt;
   }
 };
@@ -367,6 +408,60 @@ TEST_F(MajorityTest, TheNodeLeftWritesAgainOnceTheLostAreRetiredWhileItRuns) {
   EXPECT_TRUE(after.ok()) << (after.ok() ? "" : after.error().message);
 }
 
+TEST_F(MajorityTest, WritesThatHadNotSeenEachOtherAreBothKeptUntilOneCommitNamesThem) {
+  const std::string key = "project/web";
+  ASSERT_NO_FATAL_FAILURE(write_apart(key, "a's", {key, bytes_of("b's"), {}}));
+  const auto entry = entry_of(*on_b, key);
+  ASSERT_TRUE(entry);
+  ASSERT_EQ(entry->versions.size(), 2u);
+  EXPECT_EQ(entry->value, bytes_of("b's")) << "the later is read first";
+  EXPECT_EQ(entry->versions[0].value, bytes_of("b's"));
+  EXPECT_EQ(entry->versions[1].value, bytes_of("a's"));
+  const auto elsewhere = entry_of(*on_a, key);
+  ASSERT_TRUE(elsewhere);
+  EXPECT_EQ(elsewhere->versions, entry->versions) << "named alike on every node";
+
+  // The same versions by what changed as by a load.
+  const auto changed = changes(*on_b, apart);
+  ASSERT_TRUE(changed.ok()) << changed.error().message;
+  ASSERT_EQ(changed.value().size(), 1u);
+  EXPECT_EQ(changed.value()[0].after, entry->value);
+  EXPECT_EQ(changed.value()[0].versions, entry->versions);
+
+  const auto plain = put(*on_a, key, "blind");
+  ASSERT_FALSE(plain.ok());
+  EXPECT_EQ(plain.error().kind, runtime::Error::Kind::conflicted) << plain.error().message;
+  const auto part = commit(*on_a, {key, bytes_of("chosen"), {entry->versions[0].token}});
+  ASSERT_FALSE(part.ok());
+  EXPECT_EQ(part.error().kind, runtime::Error::Kind::conflicted) << part.error().message;
+  const auto settled = commit(*on_a, {key, bytes_of("chosen"), {entry->versions[1].token, entry->versions[0].token}});
+  ASSERT_TRUE(settled.ok()) << settled.error().message;
+  for (auto* space : {on_a.get(), on_b.get(), on_c.get()})
+    EXPECT_TRUE(dagda::test::wait_until([&] {
+      const auto now = entry_of(*space, key);
+      return now && now->value == bytes_of("chosen") && now->versions.empty();
+    }));
+}
+
+TEST_F(MajorityTest, ARemovalAboveALiveVersionIsLoadedAndFollowedAsUnsettled) {
+  const std::string key = "project/web";
+  ASSERT_TRUE(put(*on_a, key, "first").ok());
+  for (auto* space : {on_b.get(), on_c.get()}) ASSERT_TRUE(dagda::test::wait_until([&] { return held(*space, key) == bytes_of("first"); }));
+  ASSERT_NO_FATAL_FAILURE(write_apart(key, "a's", {key, std::nullopt, {}}));
+  const auto entry = entry_of(*on_b, key);
+  ASSERT_TRUE(entry) << "a store that loads here must not take the key for absent";
+  ASSERT_EQ(entry->versions.size(), 2u);
+  EXPECT_FALSE(entry->value);
+  EXPECT_FALSE(entry->versions[0].value);
+  EXPECT_EQ(entry->versions[1].value, bytes_of("a's"));
+
+  const auto changed = changes(*on_b, apart);
+  ASSERT_TRUE(changed.ok()) << changed.error().message;
+  ASSERT_EQ(changed.value().size(), 1u);
+  EXPECT_FALSE(changed.value()[0].after);
+  EXPECT_EQ(changed.value()[0].versions, entry->versions);
+}
+
 // Dagda's evidence for a commit that settled so, its flags agreeing as Dagda's do.
 static dagda::RegisterEvidence settled(dagda::MutationSettled how) {
   dagda::RegisterEvidence evidence;
@@ -387,12 +482,14 @@ TEST(CommitAnswerTest, RefusedWithNoKeyInConflictIsRefusedAndSaysWhy) {
   EXPECT_NE(answer.error().message.find("Dagda's reason"), std::string::npos) << answer.error().message;
 }
 
-TEST(CommitAnswerTest, RefusedOverAKeyNamesIt) {
+// Louhi's plain write names no condition, so a key named is one that is unsettled,
+// or no longer holds what a settling write read.
+TEST(CommitAnswerTest, RefusedOverAKeyIsConflictedAndNamesIt) {
   auto evidence = settled(dagda::MutationSettled::refused);
   evidence.conflict = "task/web/1";
   const auto answer = store::commit_answer(evidence);
   ASSERT_FALSE(answer.ok());
-  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::refused);
+  EXPECT_EQ(answer.error().kind, runtime::Error::Kind::conflicted);
   EXPECT_NE(answer.error().message.find("task/web/1"), std::string::npos) << answer.error().message;
 }
 

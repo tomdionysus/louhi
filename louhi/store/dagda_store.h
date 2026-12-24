@@ -33,6 +33,9 @@
 // records may not load for as long as it likes: at the deadline the caller is
 // answered timed_out, told whether the write is in the records and only not
 // read back here, or had no answer and may yet land. The mirror goes on trying.
+// An unsettled key is mirrored with every version, so telling what is unsettled
+// waits on nothing either, and a move that brings only another version prompts
+// the watchers as any other does.
 //
 // Whole (discipline 3): ready() is false until this node is caught up with its
 // peers in the space (RegisterSpace::caught_up) and the mirror holds the head
@@ -69,6 +72,10 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
   std::vector<std::pair<std::string, Bytes>> list(const std::string& prefix) const override;
   void put(const std::string& key, Bytes value, Deadline deadline, Executor executor, Completion<Done> done) override;
   void erase(const std::string& key, Deadline deadline, Executor executor, Completion<Done> done) override;
+  std::vector<Version> versions(const std::string& key) const override;
+  std::vector<std::string> unsettled(const std::string& prefix) const override;
+  void settle(const std::string& key, std::vector<Token> tokens, std::optional<Bytes> value, Deadline deadline, Executor executor,
+              Completion<Done> done) override;
   uint64_t watch(const std::string& prefix, Executor executor, std::function<void()> changed) override;
   void unwatch(uint64_t id) override;
 
@@ -87,6 +94,8 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
     std::optional<uint64_t> generation;
   };
 
+  // The mirror's record of one key, replaced.
+  void hold(const std::string& key, std::optional<Bytes> value, std::vector<Version> versions) DANNAN_REQUIRES(_mutex);
   void write(Op op, Deadline deadline, Executor executor, Completion<Done> done);
   // On the strand.
   // Once: whichever comes first of the space's refusal, the mirror and the deadline.
@@ -108,6 +117,9 @@ class DagdaStore final : public Store, public std::enable_shared_from_this<Dagda
 
   mutable dannan::contract::Mutex _mutex;
   std::map<std::string, Bytes> _entries DANNAN_GUARDED_BY(_mutex);
+  // Every version of each unsettled key; the one read is in `_entries` too,
+  // unless it is a removal.
+  std::map<std::string, std::vector<Version>> _unsettled DANNAN_GUARDED_BY(_mutex);
   bool _loaded DANNAN_GUARDED_BY(_mutex) = false;
   bool _whole DANNAN_GUARDED_BY(_mutex) = false;
   std::map<uint64_t, Watcher> _watchers DANNAN_GUARDED_BY(_mutex);

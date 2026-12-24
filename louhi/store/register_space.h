@@ -33,9 +33,13 @@ struct Head {
   auto operator<=>(const Head&) const = default;
 };
 
+// `value` is none only for an unsettled key whose greatest version is a removal.
 struct Entry {
   std::string key;
-  Bytes value;
+  std::optional<Bytes> value;
+  // Every version of an unsettled key, the one read as `value` first; empty for
+  // a key that holds one.
+  std::vector<Version> versions = {};
   bool operator==(const Entry&) const = default;
 };
 
@@ -44,6 +48,8 @@ struct Entry {
 struct Change {
   std::string key;
   std::optional<Bytes> after;
+  // As an entry's.
+  std::vector<Version> versions = {};
   bool operator==(const Change&) const = default;
 };
 
@@ -51,6 +57,8 @@ struct Change {
 struct Op {
   std::string key;
   std::optional<Bytes> value;
+  // The versions it settles; empty for a plain write, which an unsettled key refuses.
+  std::vector<Token> settles = {};
 };
 
 class RegisterSpace {
@@ -60,14 +68,15 @@ class RegisterSpace {
   // The head of the current view. It can be behind the last move watch() told
   // of, and nothing tells when it follows. Waits on nothing.
   virtual Head current() const = 0;
-  // Every live register, in key order, at the head `at`, which this node holds,
+  // Every live register and every unsettled one, in key order, at the head `at`, which this node holds,
   // or at the space's current view when none is given; the head they were all
   // read at with them.
   virtual void load(std::optional<Head> at, Deadline deadline, Executor executor, Completion<std::pair<Head, std::vector<Entry>>> done) = 0;
   // The keys whose registers differ between two heads this node holds. Fails for
   // a head it no longer holds, then and ever after.
   virtual void changes(Head before, Head after, Deadline deadline, Executor executor, Completion<std::vector<Change>> done) = 0;
-  // The ops in one commit, all or nothing.
+  // The ops in one commit, all or nothing: `conflicted` when a key does not hold
+  // exactly the versions its op settles.
   virtual void commit(std::vector<Op> ops, Deadline deadline, Executor executor, Completion<Done> done) = 0;
   // The head at which this node holds all that its active peers held at the
   // call (Dagda's caught-up signal, asked fresh), by then the current one or

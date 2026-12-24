@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <map>
 #include <mutex>
@@ -23,7 +24,9 @@
 // the next load, change read or caught-up answer as it likes, has a peer's
 // commit arrive with that answer, has the space let go of its older heads, as
 // Dagda's upkeep does when it cuts its history, leaves a commit unanswered, and has a peer's commit told of
-// before the current view holds it. Thread-safe.
+// before the current view holds it. A peer's write that had not seen what is
+// held leaves the key unsettled, and a commit is refused as Dagda refuses it.
+// Thread-safe.
 namespace louhi::test {
 
 class FakeRegisterSpace final : public store::RegisterSpace {
@@ -57,7 +60,7 @@ class FakeRegisterSpace final : public store::RegisterSpace {
       return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::unavailable, "this node does not hold the head"});
     const size_t generation = at ? at->generation : _view;
     std::vector<store::Entry> entries;
-    for (const auto& [key, value] : _snapshots.at(generation)) entries.push_back({key, value});
+    for (const auto& [key, held] : _snapshots.at(generation)) entries.push_back({key, held.value, held.versions});
     post(executor, std::move(done), std::make_pair(head_of(generation), std::move(entries)));
   }
   void changes(store::Head before, store::Head after, store::Deadline, store::Executor executor, store::Completion<std::vector<store::Change>> done) override {
@@ -74,11 +77,11 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     const auto& a = _snapshots.at(before.generation);
     const auto& b = _snapshots.at(after.generation);
     std::vector<store::Change> out;
-    for (const auto& [key, value] : b) {
+    for (const auto& [key, held] : b) {
       const auto old = a.find(key);
-      if (old == a.end() || old->second != value) out.push_back({key, value});
+      if (old == a.end() || old->second != held) out.push_back({key, held.value, held.versions});
     }
-    for (const auto& [key, value] : a)
+    for (const auto& [key, held] : a)
       if (b.count(key) == 0) out.push_back({key, std::nullopt});
     post(executor, std::move(done), std::move(out));
   }
@@ -86,6 +89,9 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     std::vector<Moved> told;
     {
       std::lock_guard<std::mutex> lock(_mutex);
+      committed.insert(committed.end(), ops.begin(), ops.end());
+      for (const auto& op : ops)
+        if (!settles(op)) return post(executor, std::move(done), runtime::Error{runtime::Error::Kind::conflicted, op.key + " holds other versions"});
       told = apply(ops);
       if (!silent_commits) post(executor, std::move(done), store::Done{});
     }
@@ -125,7 +131,22 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
   }
 
-  // The same, but the current view stays where it was, with no notice when it
+  // A peer's write arriving that had not seen what is held: the key holds these
+  // versions, the one read first.
+  void peer_conflict(const std::string& key, std::vector<std::optional<store::Bytes>> values) {
+    std::vector<Moved> told;
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      auto next = _snapshots.back();
+      Held held{values.front(), {}};
+      for (auto& value : values) held.versions.push_back({std::move(value), token()});
+      next[key] = std::move(held);
+      told = move_to(std::move(next));
+    }
+    for (auto& [watcher, move] : told) boost::asio::post(watcher.first, [fn = watcher.second, move] { fn(move.first, move.second); });
+  }
+
+  // The same as peer(), but the current view stays where it was, with no notice when it
   // moves: Dagda tells of the head a peer's acceptance made, and its view moves
   // only when something reads the space (heads::Space::accept, current). With
   // `cut`, the space's history is cut to the head it makes.
@@ -151,8 +172,15 @@ class FakeRegisterSpace final : public store::RegisterSpace {
   }
 
   int loads = 0;
+  // Every op a commit was asked for, refused or not.
+  std::vector<store::Op> committed;
 
  private:
+  struct Held {
+    std::optional<store::Bytes> value;
+    std::vector<store::Version> versions;
+    bool operator==(const Held&) const = default;
+  };
   using Watcher = std::pair<store::Executor, std::function<void(store::Head, store::Head)>>;
   using Moved = std::pair<Watcher, std::pair<store::Head, store::Head>>;
 
@@ -162,15 +190,32 @@ class FakeRegisterSpace final : public store::RegisterSpace {
     head.hash[0] = static_cast<uint8_t>(generation);
     return head;
   }
-  // Under _mutex.
+  // Under _mutex, as the rest down to post().
+  store::Token token() {
+    store::Token out{};
+    const uint64_t n = ++_tokens;
+    for (size_t i = 0; i < sizeof n; ++i) out[i] = static_cast<uint8_t>(n >> (8 * i));
+    return out;
+  }
+  // Whether the key holds exactly the versions the op settles, or one where it settles none.
+  bool settles(const store::Op& op) const {
+    std::vector<store::Token> held;
+    const auto found = _snapshots.back().find(op.key);
+    if (found != _snapshots.back().end())
+      for (const auto& version : found->second.versions) held.push_back(version.token);
+    return held.size() == op.settles.size() && std::is_permutation(held.begin(), held.end(), op.settles.begin());
+  }
   std::vector<Moved> apply(const std::vector<store::Op>& ops) {
     auto next = _snapshots.back();
     for (const auto& op : ops) {
       if (op.value)
-        next[op.key] = *op.value;
+        next[op.key] = Held{op.value, {}};
       else
         next.erase(op.key);
     }
+    return move_to(std::move(next));
+  }
+  std::vector<Moved> move_to(std::map<std::string, Held> next) {
     const store::Head before = head_of(_snapshots.size() - 1);
     _snapshots.push_back(std::move(next));
     _view = _snapshots.size() - 1;
@@ -186,7 +231,8 @@ class FakeRegisterSpace final : public store::RegisterSpace {
   }
 
   mutable std::mutex _mutex;
-  std::vector<std::map<std::string, store::Bytes>> _snapshots;
+  std::vector<std::map<std::string, Held>> _snapshots;
+  uint64_t _tokens = 0;
   // The generation current() answers, and a load with no head given.
   size_t _view = 0;
   // The oldest generation still held.

@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "dagda/context.h"
 #include "dagda/domain/domain.h"
@@ -35,9 +36,14 @@ dagda::domain::Domain louhi_domain();
 std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan::identity::ClusterKey& cluster);
 
 // What a commit's evidence is to Louhi's caller, by `mutation.settled` alone:
-// done; refused, nothing having been written; or timed out, for one that may
-// yet land or stands short of its majority. Waits on nothing.
+// done; refused, nothing having been written, or conflicted when that was over
+// what a key holds; or timed out, for one that may yet land or stands short of
+// its majority. Waits on nothing.
 runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence);
+
+// Every version of a key as Dagda reads it, the greatest first; empty for a key
+// that holds one. Waits on nothing.
+std::vector<Version> versions_of(const dagda::heads::Register& read);
 
 class DagdaSpace final : public RegisterSpace {
  public:

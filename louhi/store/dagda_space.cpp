@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "dannan/identity/crypto.h"
 
@@ -44,6 +45,16 @@ heads::HeadIdentity identity_of(const Head& head) {
   return identity;
 }
 
+// What a register reads as: a removal has no value.
+std::optional<Bytes> value_of(const heads::Register& read) { return read.tombstone ? std::nullopt : std::optional<Bytes>(read.value); }
+
+heads::RegisterExpect expected_by(const Op& op) {
+  if (op.settles.empty()) return heads::RegisterExpect::any();
+  std::vector<heads::RegisterToken> tokens(op.settles.size());
+  for (size_t i = 0; i < tokens.size(); ++i) tokens[i].bytes = op.settles[i];
+  return heads::RegisterExpect::settling(std::move(tokens));
+}
+
 template <class T>
 void complete(const Executor& executor, Completion<T> done, runtime::Result<T> result) {
   asio::post(executor, [done = std::move(done), result = std::move(result)]() mutable { done(std::move(result)); });
@@ -71,8 +82,18 @@ runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
   const std::string what = evidence.conflict ? "writing " + *evidence.conflict : "writing the records";
   // Only a refusal says that nothing was written. Any other answer, one this
   // build does not know included, may yet land or stands on fewer than asked.
-  const auto kind = how == dagda::MutationSettled::refused ? Error::Kind::refused : Error::Kind::timed_out;
-  return Error{kind, what + ": " + evidence.mutation.why};
+  // A refusal names a key only when it holds other versions than the write allows.
+  const auto refused = evidence.conflict ? Error::Kind::conflicted : Error::Kind::refused;
+  return Error{how == dagda::MutationSettled::refused ? refused : Error::Kind::timed_out, what + ": " + evidence.mutation.why};
+}
+
+std::vector<Version> versions_of(const heads::Register& read) {
+  std::vector<Version> out;
+  if (read.siblings.empty()) return out;
+  const auto tokens = heads::RegisterMap::tokens(read);
+  out.push_back({value_of(read), tokens.at(0).bytes});
+  for (size_t i = 0; i < read.siblings.size(); ++i) out.push_back({value_of(read.siblings[i]), tokens.at(i + 1).bytes});
+  return out;
 }
 
 std::unique_ptr<DagdaSpace> DagdaSpace::open(dagda::Context& context, Deadline deadline) {
@@ -109,7 +130,7 @@ void DagdaSpace::load(std::optional<Head> at, Deadline deadline, Executor execut
         return done(Error{Error::Kind::unavailable, "listing the records: " + listed.why});
       }
       if (!walk->at) walk->at = listed.at;
-      for (auto& [key, register_] : listed.page.items) walk->entries.push_back({key, register_.value});
+      for (auto& [key, register_] : listed.page.items) walk->entries.push_back({key, value_of(register_), versions_of(register_)});
       if (!listed.page.complete()) return (*step)(listed.page.next);
       auto finished = std::move(done);
       *step = nullptr;
@@ -134,11 +155,10 @@ void DagdaSpace::changes(Head before, Head after, Deadline deadline, Executor ex
                                      return done(Error{Error::Kind::unavailable, "reading what changed: " + changed.why});
                                    }
                                    for (auto& change : changed.page.items) {
-                                     // A tombstone after is a removal.
-                                     if (change.after && !change.after->tombstone)
-                                       found->push_back({change.key, change.after->value});
+                                     if (change.after)
+                                       found->push_back({change.key, value_of(*change.after), versions_of(*change.after)});
                                      else
-                                       found->push_back({change.key, std::nullopt});
+                                       found->push_back({change.key, std::nullopt, {}});
                                    }
                                    if (!changed.page.complete()) return (*step)(changed.page.next);
                                    auto finished = std::move(done);
@@ -152,8 +172,11 @@ void DagdaSpace::changes(Head before, Head after, Deadline deadline, Executor ex
 void DagdaSpace::commit(std::vector<Op> ops, Deadline deadline, Executor executor, Completion<Done> done) {
   std::vector<heads::RegisterOp> writes;
   try {
-    for (auto& op : ops)
-      writes.push_back(op.value ? heads::RegisterOp::put(std::move(op.key), std::move(*op.value)) : heads::RegisterOp::remove(std::move(op.key)));
+    for (auto& op : ops) {
+      auto expected = expected_by(op);
+      writes.push_back(op.value ? heads::RegisterOp::put(std::move(op.key), std::move(*op.value), {}, {}, std::move(expected))
+                                : heads::RegisterOp::remove(std::move(op.key), std::move(expected)));
+    }
   } catch (const std::invalid_argument& refused) {
     // Past the register map's bounds (a value over 64 KiB): refused unsent.
     return complete<Done>(executor, std::move(done), Error{Error::Kind::refused, refused.what()});

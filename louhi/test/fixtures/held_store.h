@@ -51,6 +51,13 @@ class HeldStore final : public store::Store {
   void erase(const std::string& key, store::Deadline deadline, store::Executor executor, store::Completion<store::Done> done) override {
     _inner.erase(key, deadline, std::move(executor), std::move(done));
   }
+  std::vector<store::Version> versions(const std::string& key) const override { return _inner.versions(key); }
+  std::vector<std::string> unsettled(const std::string& prefix) const override { return _inner.unsettled(prefix); }
+  void settle(const std::string& key, std::vector<store::Token> tokens, std::optional<store::Bytes> value, store::Deadline deadline, store::Executor executor,
+              store::Completion<store::Done> done) override {
+    _inner.settle(key, std::move(tokens), std::move(value), deadline, std::move(executor), std::move(done));
+  }
+  void conflict(const std::string& key, std::vector<std::optional<store::Bytes>> values) { _inner.conflict(key, std::move(values)); }
   uint64_t watch(const std::string& prefix, store::Executor executor, std::function<void()> changed) override {
     return _inner.watch(prefix, std::move(executor), std::move(changed));
   }

@@ -21,6 +21,8 @@ const char* kind_name(Error::Kind kind) noexcept {
       return "timed out";
     case Error::Kind::malformed:
       return "malformed";
+    case Error::Kind::conflicted:
+      return "conflicted";
   }
   return "unknown";
 }

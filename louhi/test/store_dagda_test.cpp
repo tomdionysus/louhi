@@ -315,6 +315,105 @@ TEST_F(DagdaStoreTest, MovesWhileTheRecordsCannotBeReadDoNotAddRetries) {
   EXPECT_EQ(space.loads, 4) << "nothing left to retry";
 }
 
+// A key left unsettled is mirrored with every version, whether loaded or
+// followed; settling it names exactly what it holds.
+TEST_F(DagdaStoreTest, AnUnsettledKeyIsLoadedWithEveryVersion) {
+  space.peer({{"task/web/a", bytes_of("one")}});
+  space.peer_conflict("task/web/b", {bytes_of("ours"), bytes_of("theirs")});
+  space.peer_conflict("task/web/c", {std::nullopt, bytes_of("theirs")});
+  start();
+  EXPECT_EQ(store->get("task/web/b"), bytes_of("ours"));
+  EXPECT_FALSE(store->get("task/web/c")) << "a removal is read first";
+  EXPECT_EQ(store->list("task/").size(), 2u);
+  EXPECT_EQ(store->unsettled("task/"), (std::vector<std::string>{"task/web/b", "task/web/c"}));
+  EXPECT_TRUE(store->unsettled("node/").empty());
+  const auto versions = store->versions("task/web/c");
+  ASSERT_EQ(versions.size(), 2u);
+  EXPECT_FALSE(versions[0].value);
+  EXPECT_EQ(versions[1].value, bytes_of("theirs"));
+  EXPECT_TRUE(store->versions("task/web/a").empty()) << "it holds one";
+}
+
+TEST_F(DagdaStoreTest, AVersionKeptAsidePromptsTheWatchersThoughTheValueReadIsTheSame) {
+  start();
+  space.peer({{"task/web/a", bytes_of("ours")}});
+  settle();
+  int prompted = 0;
+  store->watch("task/", io.get_executor(), [&] { ++prompted; });
+  space.peer_conflict("task/web/a", {bytes_of("ours"), bytes_of("theirs")});
+  settle();
+  EXPECT_EQ(prompted, 1);
+  EXPECT_EQ(store->get("task/web/a"), bytes_of("ours"));
+  EXPECT_EQ(store->versions("task/web/a").size(), 2u);
+
+  // Settled by a peer.
+  space.peer({{"task/web/a", bytes_of("ours")}});
+  settle();
+  EXPECT_EQ(prompted, 2);
+  EXPECT_TRUE(store->unsettled("").empty());
+}
+
+TEST_F(DagdaStoreTest, AnUnsettledKeyRefusesAPlainWrite) {
+  start();
+  space.peer_conflict("task/web/a", {bytes_of("ours"), bytes_of("theirs")});
+  settle();
+  std::optional<runtime::Error> error;
+  store->put("task/web/a", bytes_of("later"), store::Deadline(1000), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    if (!r.ok()) error = r.error();
+  });
+  settle();
+  ASSERT_TRUE(error);
+  EXPECT_EQ(error->kind, runtime::Error::Kind::conflicted);
+  EXPECT_EQ(store->versions("task/web/a").size(), 2u);
+}
+
+TEST_F(DagdaStoreTest, SettlingNamesTheVersionsReadAndIsReadBackOnceItCompletes) {
+  start();
+  space.peer_conflict("task/web/a", {bytes_of("ours"), bytes_of("theirs")});
+  settle();
+  std::vector<store::Token> tokens;
+  for (const auto& version : store->versions("task/web/a")) tokens.push_back(version.token);
+  ASSERT_EQ(tokens.size(), 2u);
+
+  std::optional<runtime::Error> error;
+  store->settle("task/web/a", {}, bytes_of("chosen"), store::Deadline(1000), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    if (!r.ok()) error = r.error();
+  });
+  settle();
+  ASSERT_TRUE(error);
+  EXPECT_EQ(error->kind, runtime::Error::Kind::refused);
+  EXPECT_TRUE(space.committed.empty()) << "naming none, it is refused unsent";
+
+  bool settled = false;
+  store->settle("task/web/a", tokens, bytes_of("chosen"), store::Deadline(1000), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    settled = r.ok();
+    EXPECT_EQ(store->get("task/web/a"), bytes_of("chosen")) << "read back when the completion runs";
+    EXPECT_TRUE(store->unsettled("").empty());
+  });
+  settle();
+  EXPECT_TRUE(settled);
+  ASSERT_EQ(space.committed.size(), 1u);
+  EXPECT_EQ(space.committed[0].settles, tokens);
+}
+
+TEST_F(DagdaStoreTest, SettlingWithVersionsSinceReplacedIsRefused) {
+  start();
+  space.peer_conflict("task/web/a", {bytes_of("ours"), bytes_of("theirs")});
+  settle();
+  std::vector<store::Token> tokens;
+  for (const auto& version : store->versions("task/web/a")) tokens.push_back(version.token);
+  space.peer_conflict("task/web/a", {bytes_of("ours"), bytes_of("theirs"), bytes_of("a third")});
+  settle();
+  std::optional<runtime::Error> error;
+  store->settle("task/web/a", tokens, std::nullopt, store::Deadline(1000), io.get_executor(), [&](runtime::Result<store::Done> r) {
+    if (!r.ok()) error = r.error();
+  });
+  settle();
+  ASSERT_TRUE(error);
+  EXPECT_EQ(error->kind, runtime::Error::Kind::conflicted);
+  EXPECT_EQ(store->versions("task/web/a").size(), 3u) << "what to show in their place";
+}
+
 TEST_F(DagdaStoreTest, AfterStopNothingMoreIsApplied) {
   start();
   store->stop();

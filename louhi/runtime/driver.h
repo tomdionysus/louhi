@@ -49,6 +49,9 @@ struct Error {
     timed_out,
     // The runtime's reply was not understood.
     malformed,
+    // The record holds versions other than the write named, or more than one
+    // where it named none. Nothing was written.
+    conflicted,
   };
   Kind kind = Kind::unavailable;
   // For a person: what was asked and what came back. Bounded; never holds an

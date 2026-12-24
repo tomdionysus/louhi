@@ -24,7 +24,8 @@ TEST(RuntimeErrors, EachKindHasItsOwnName) {
   EXPECT_STREQ(kind_name(Error::Kind::not_found), "not found");
   EXPECT_STREQ(kind_name(Error::Kind::timed_out), "timed out");
   EXPECT_STREQ(kind_name(Error::Kind::malformed), "malformed");
-  const std::set<std::string> names{kind_name(Error::Kind::unavailable), kind_name(Error::Kind::refused), kind_name(Error::Kind::not_found),
-                                    kind_name(Error::Kind::timed_out), kind_name(Error::Kind::malformed)};
-  EXPECT_EQ(names.size(), 5u);
+  EXPECT_STREQ(kind_name(Error::Kind::conflicted), "conflicted");
+  const std::set<std::string> names{kind_name(Error::Kind::unavailable), kind_name(Error::Kind::refused),   kind_name(Error::Kind::not_found),
+                                    kind_name(Error::Kind::timed_out),   kind_name(Error::Kind::malformed), kind_name(Error::Kind::conflicted)};
+  EXPECT_EQ(names.size(), 6u);
 }

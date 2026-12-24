@@ -64,7 +64,8 @@ void DagdaStore::load() {
     {
       dannan::contract::Lock lock(self->_mutex);
       self->_entries.clear();
-      for (auto& entry : got.value().second) self->_entries.emplace(std::move(entry.key), std::move(entry.value));
+      self->_unsettled.clear();
+      for (auto& entry : got.value().second) self->hold(entry.key, std::move(entry.value), std::move(entry.versions));
       self->_loaded = true;
     }
     const bool first = !std::exchange(self->_started, true);
@@ -132,10 +133,7 @@ void DagdaStore::sync() {
       dannan::contract::Lock lock(self->_mutex);
       for (auto& change : got.value()) {
         keys.push_back(change.key);
-        if (change.after)
-          self->_entries[change.key] = std::move(*change.after);
-        else
-          self->_entries.erase(change.key);
+        self->hold(change.key, std::move(change.after), std::move(change.versions));
       }
     }
     self->_applied = target;
@@ -143,6 +141,17 @@ void DagdaStore::sync() {
     self->release();
     if (self->_again) self->sync();
   });
+}
+
+void DagdaStore::hold(const std::string& key, std::optional<Bytes> value, std::vector<Version> versions) {
+  if (value)
+    _entries[key] = std::move(*value);
+  else
+    _entries.erase(key);
+  if (versions.empty())
+    _unsettled.erase(key);
+  else
+    _unsettled[key] = std::move(versions);
 }
 
 void DagdaStore::release() {
@@ -199,11 +208,11 @@ std::vector<std::pair<std::string, Bytes>> DagdaStore::list(const std::string& p
 }
 
 void DagdaStore::put(const std::string& key, Bytes value, Deadline deadline, Executor executor, Completion<Done> done) {
-  write(Op{key, std::move(value)}, deadline, std::move(executor), std::move(done));
+  write(Op{key, std::move(value), {}}, deadline, std::move(executor), std::move(done));
 }
 
 void DagdaStore::erase(const std::string& key, Deadline deadline, Executor executor, Completion<Done> done) {
-  write(Op{key, std::nullopt}, deadline, std::move(executor), std::move(done));
+  write(Op{key, std::nullopt, {}}, deadline, std::move(executor), std::move(done));
 }
 
 void DagdaStore::write(Op op, Deadline deadline, Executor executor, Completion<Done> done) {
@@ -235,6 +244,29 @@ void DagdaStore::write(Op op, Deadline deadline, Executor executor, Completion<D
 void DagdaStore::answer(Write& write, Result<Done> result) {
   if (!write.done) return;
   asio::post(write.executor, [done = std::exchange(write.done, nullptr), result = std::move(result)] { done(result); });
+}
+
+std::vector<Version> DagdaStore::versions(const std::string& key) const {
+  dannan::contract::Lock lock(_mutex);
+  const auto found = _unsettled.find(key);
+  return found == _unsettled.end() ? std::vector<Version>{} : found->second;
+}
+
+std::vector<std::string> DagdaStore::unsettled(const std::string& prefix) const {
+  dannan::contract::Lock lock(_mutex);
+  std::vector<std::string> out;
+  for (auto it = _unsettled.lower_bound(prefix); it != _unsettled.end() && it->first.starts_with(prefix); ++it) out.push_back(it->first);
+  return out;
+}
+
+void DagdaStore::settle(const std::string& key, std::vector<Token> tokens, std::optional<Bytes> value, Deadline deadline, Executor executor,
+                        Completion<Done> done) {
+  // Sent with no token it would be a plain write.
+  if (tokens.empty()) {
+    asio::post(executor, [done = std::move(done)] { done(runtime::Error{runtime::Error::Kind::refused, "settling names no version"}); });
+    return;
+  }
+  write(Op{key, std::move(value), std::move(tokens)}, deadline, std::move(executor), std::move(done));
 }
 
 uint64_t DagdaStore::watch(const std::string& prefix, Executor executor, std::function<void()> changed) {

@@ -15,7 +15,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <boost/asio/io_context.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -43,6 +45,22 @@ void put(store::Store& s, asio::io_context& io, const std::string& key, model::B
   s.put(key, std::move(value), store::Deadline(1000), io.get_executor(), [&](runtime::Result<runtime::Done> r) { done = r.ok(); });
   settle(io);
   ASSERT_TRUE(done);
+}
+
+// What a write was answered, once it has been.
+struct Answer {
+  std::optional<runtime::Result<store::Done>> got;
+  store::Completion<store::Done> take() {
+    return [this](runtime::Result<store::Done> r) { got = std::move(r); };
+  }
+  bool ok() const { return got && got->ok(); }
+  bool failed(runtime::Error::Kind kind) const { return got && !got->ok() && got->error().kind == kind; }
+};
+
+std::vector<store::Token> tokens_of(const std::vector<store::Version>& versions) {
+  std::vector<store::Token> out;
+  for (const auto& version : versions) out.push_back(version.token);
+  return out;
 }
 
 dannan::status::ScopedLogger quiet() { return dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "test"); }
@@ -98,6 +116,102 @@ TEST(MemoryStore, WatchesPromptByPrefixOnly) {
   s.unwatch(wa);
   put(s, io, "a/2", {1});
   EXPECT_EQ(a, 1);
+}
+
+// A key two writes left unsettled gives every version, refuses a plain write and
+// is settled by naming exactly the versions it holds.
+TEST(MemoryStore, AnUnsettledKeyReadsAsItsFirstVersionAndGivesThemAll) {
+  asio::io_context io;
+  store::MemoryStore s;
+  int prompted = 0;
+  s.watch("a/", io.get_executor(), [&] { ++prompted; });
+  put(s, io, "a/2", {9});
+  ASSERT_EQ(prompted, 1);
+  s.conflict("a/1", {model::Bytes{1}, model::Bytes{2}});
+  settle(io);
+  EXPECT_EQ(prompted, 2);
+  EXPECT_EQ(s.get("a/1"), (model::Bytes{1}));
+  const auto versions = s.versions("a/1");
+  ASSERT_EQ(versions.size(), 2u);
+  EXPECT_EQ(versions[0].value, (model::Bytes{1}));
+  EXPECT_EQ(versions[1].value, (model::Bytes{2}));
+  EXPECT_NE(versions[0].token, versions[1].token);
+  EXPECT_EQ(s.unsettled("a/"), (std::vector<std::string>{"a/1"}));
+  EXPECT_TRUE(s.unsettled("b/").empty());
+  EXPECT_TRUE(s.versions("a/2").empty()) << "it holds one";
+  EXPECT_TRUE(s.versions("never").empty());
+}
+
+TEST(MemoryStore, ARemovalReadFirstLeavesTheKeyAbsentAndStillUnsettled) {
+  store::MemoryStore s;
+  s.conflict("a/1", {std::nullopt, model::Bytes{2}});
+  EXPECT_FALSE(s.get("a/1"));
+  EXPECT_TRUE(s.list("a/").empty());
+  EXPECT_EQ(s.unsettled(""), (std::vector<std::string>{"a/1"}));
+  const auto versions = s.versions("a/1");
+  ASSERT_EQ(versions.size(), 2u);
+  EXPECT_FALSE(versions[0].value);
+  EXPECT_EQ(versions[1].value, (model::Bytes{2}));
+}
+
+TEST(MemoryStore, AnUnsettledKeyRefusesAPlainWriteAndKeepsWhatItHolds) {
+  asio::io_context io;
+  store::MemoryStore s;
+  s.conflict("a/1", {model::Bytes{1}, model::Bytes{2}});
+  const auto before = s.versions("a/1");
+  ASSERT_EQ(before.size(), 2u);
+  Answer written, erased;
+  s.put("a/1", {3}, store::Deadline(1000), io.get_executor(), written.take());
+  s.erase("a/1", store::Deadline(1000), io.get_executor(), erased.take());
+  settle(io);
+  EXPECT_TRUE(written.failed(runtime::Error::Kind::conflicted));
+  EXPECT_TRUE(erased.failed(runtime::Error::Kind::conflicted));
+  EXPECT_EQ(s.versions("a/1"), before);
+}
+
+TEST(MemoryStore, SettlingReplacesExactlyTheVersionsNamed) {
+  asio::io_context io;
+  store::MemoryStore s;
+  s.conflict("a/1", {model::Bytes{1}, model::Bytes{2}});
+  const auto stale = tokens_of(s.versions("a/1"));
+  s.conflict("a/1", {model::Bytes{1}, model::Bytes{2}, model::Bytes{3}});
+  auto held = tokens_of(s.versions("a/1"));
+  ASSERT_EQ(held.size(), 3u);
+
+  Answer none, old, part;
+  s.settle("a/1", {}, model::Bytes{4}, store::Deadline(1000), io.get_executor(), none.take());
+  s.settle("a/1", stale, model::Bytes{4}, store::Deadline(1000), io.get_executor(), old.take());
+  s.settle("a/1", {held[0], held[1]}, model::Bytes{4}, store::Deadline(1000), io.get_executor(), part.take());
+  settle(io);
+  EXPECT_TRUE(none.failed(runtime::Error::Kind::refused)) << "it names nothing";
+  EXPECT_TRUE(old.failed(runtime::Error::Kind::conflicted));
+  EXPECT_TRUE(part.failed(runtime::Error::Kind::conflicted)) << "a version not named would be lost unseen";
+  EXPECT_EQ(s.versions("a/1").size(), 3u);
+
+  std::reverse(held.begin(), held.end());
+  int prompted = 0;
+  s.watch("a/", io.get_executor(), [&] { ++prompted; });
+  Answer settled;
+  s.settle("a/1", held, model::Bytes{4}, store::Deadline(1000), io.get_executor(), settled.take());
+  settle(io);
+  EXPECT_TRUE(settled.ok()) << "in any order";
+  EXPECT_EQ(prompted, 1);
+  EXPECT_EQ(s.get("a/1"), (model::Bytes{4}));
+  EXPECT_TRUE(s.versions("a/1").empty());
+  EXPECT_TRUE(s.unsettled("").empty());
+  put(s, io, "a/1", {5});
+}
+
+TEST(MemoryStore, AKeyCanBeSettledAsRemoved) {
+  asio::io_context io;
+  store::MemoryStore s;
+  s.conflict("a/1", {model::Bytes{1}, model::Bytes{2}});
+  Answer settled;
+  s.settle("a/1", tokens_of(s.versions("a/1")), std::nullopt, store::Deadline(1000), io.get_executor(), settled.take());
+  settle(io);
+  EXPECT_TRUE(settled.ok());
+  EXPECT_FALSE(s.get("a/1"));
+  EXPECT_TRUE(s.unsettled("").empty());
 }
 
 TEST(StoreDesired, RunsWhatIsPlacedHereWithItsRevision) {

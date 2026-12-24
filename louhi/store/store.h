@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -30,9 +31,10 @@
 // itself: the watcher reads again (discipline 1).
 //
 // What this interface does not promise, because Dagda does not: no
-// uniqueness, no transaction, no linearizable write. Two nodes writing one
-// key concurrently are reconciled by the kind's merge in the Dagda
-// implementation; here the later write wins.
+// uniqueness, no transaction, no linearizable write. Two writes of one key
+// that had not seen each other are both kept: the key is unsettled, get() and
+// list() answer the greater of them, and a put or an erase of it is refused as
+// `conflicted` until settle() replaces the versions it names.
 namespace louhi::store {
 
 using Bytes = model::Bytes;
@@ -40,6 +42,17 @@ using runtime::Completion;
 using runtime::Deadline;
 using runtime::Done;
 using runtime::Executor;
+
+// Names one version of a key, the same on every node. Opaque.
+using Token = std::array<uint8_t, 32>;
+
+// One of the versions of an unsettled key: its value, or none where the write
+// was a removal.
+struct Version {
+  std::optional<Bytes> value;
+  Token token{};
+  bool operator==(const Version&) const = default;
+};
 
 class Store {
  public:
@@ -56,6 +69,18 @@ class Store {
   virtual void put(const std::string& key, Bytes value, Deadline deadline, Executor executor, Completion<Done> done) = 0;
   // Removing a key that is not there succeeds.
   virtual void erase(const std::string& key, Deadline deadline, Executor executor, Completion<Done> done) = 0;
+
+  // Every version of an unsettled key, the one get() answers first; empty for a
+  // key that holds one or none. Waits on nothing; thread-safe.
+  virtual std::vector<Version> versions(const std::string& key) const = 0;
+  // The unsettled keys under `prefix`, in key order, those that read as absent
+  // included. Waits on nothing; thread-safe.
+  virtual std::vector<std::string> unsettled(const std::string& prefix) const = 0;
+  // Replaces exactly the versions `tokens` names, in any order, with `value`,
+  // or with a removal when it is none. `conflicted`, nothing written, when the
+  // key holds any others by now; `refused` when no token is named.
+  virtual void settle(const std::string& key, std::vector<Token> tokens, std::optional<Bytes> value, Deadline deadline, Executor executor,
+                      Completion<Done> done) = 0;
 
   // `changed` is posted to `executor` after any write under `prefix`, here or
   // arriving from a peer; several writes may give one prompt. Thread-safe.

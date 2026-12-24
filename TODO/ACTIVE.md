@@ -20,20 +20,21 @@ skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everyth
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**Asked now: a paper audit for the coordinator (2026-12-24)**, no code changes, against the order it
-relays as the maintainer's: any number of nodes; nodes come and go; nodes add redundancy and
-capacity; no node special; no permanent role special. The answer comes from the code, gives each
-gap's place, cost and what it waits on, and says whether the next minor adds one. Read so far:
-- `tools/louhi_node.cpp:706-736`: every node opens the same Dagda node and domain; no role setting.
-- `louhi/store/dagda_store.h:26-46`: every node mirrors the whole records space in memory, so nodes
-  add copies of the records and no capacity for them.
-- `tools/louhi_node.cpp:42-51, 352`: `--retire` runs with the node stopped, on each node in turn, so
-  a node gone for good costs a rolling restart to take out of the majority.
-- `louhi/admit/agreement.h`: revisions and admission are written on Dannan's agreement and nothing in
-  the node uses them yet.
-Still to read: how many copies Dagda keeps of a register space and on which nodes (`dagda_space.cpp:78`
-opens it with the defaults), what becomes of a lost node's tasks (`louhi/agent/`), and what the API
-does when a task's node is gone. Then send it to the coordinator and keep the gaps here.
+**The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
+maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
+special; no permanent role special. No node is special in the set-up and there are no roles. **No code
+changes for these until the coordinator has sequenced them.** The gaps:
+- A. An acknowledged write can be lost with its node: `louhi/store/dagda_space.cpp:78` does not set
+  `RegisterOptions::majority` (new in Dagda 0.9.0). Suggested with the 0.9.0 move.
+- B. `--retire` runs with the node stopped, on each node in turn (`tools/louhi_node.cpp:42-51, 352`).
+  Wants a retire on the running node; waits on Dannan 0.16.0's kit.
+- C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`), so nodes add no
+  record capacity. Waits on Dannan's placement with transfer (0.17.0) and Dagda on it. Last.
+- D. A task runs on the node asked (`louhi/api/api.cpp:597`); a dead node's tasks are not placed
+  again and hold their quota until stopped; logs come from that node only. Next, item 5.
+- E. Client tokens are in the asked node's memory (`louhi/api/api.cpp:560, 605`): a retry through
+  another node runs the tasks twice. With D.
+Item 5 must run `agree::Admission` from the start, or the genesis set holds the slots for ever.
 
 **The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin has mounted the
 built module in its console, and will again once Louhi serves it. What is left of it,

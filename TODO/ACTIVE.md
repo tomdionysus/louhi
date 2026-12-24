@@ -20,29 +20,18 @@ skipped) and is built next for the work in hand, below. Everything before is on 
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**In hand (2026-12-24): the settling rule and gap A**, both written on this
-branch; the rule is committed, the majority is in the working tree. Red run on Dagda `31dd64440` with Dannan 0.15.0 (node-b, `build/red-a.log`): 9
-tests, 7 failed as they should. The whole suite once with the code in (node-b, 19:47Z,
-`build/green-a.log`): 529 tests, 525 passed, 3 skipped (the usual three), 1 failed, a majority test.
-The fault is the test's, found by reading Dagda: a list reads the node's decoded view, which may
-follow the head it confirmed a moment later (`dagda/context.cpp:995`), and the fixture leaves Dagda's
-upkeep off, so nothing brought a returned node level (`dagda/node.cpp:648`). It is now two tests with
-the upkeep on, as deployed, and the first asks more: the writer is stopped, and the record must be on
-the node left. **Not yet run**; a queue wait for one core on any Pi is out (`build/wait-green.log`).
-Left:
-1. The prefix, on a Pi without it (node-b has it): `build/stack-090/prefix.sh <address> 31dd64440 63dd57a`.
-2. **Slice 1 of settling's store side** (`2026-12-24-settling-records.md`, "The port and the store") is
-   written whole in the working tree and has never been compiled: the shapes (`store.h`,
-   `register_space.h`, `runtime/driver.h`), the fakes, the tests, and the code of the space and both
-   stores. The red run comes first, from `build/red-tree`
-   (this tree with the stubs in it; `LOUHI_TOP=/Users/tom/devroot/louhi/build/red-tree` to `build/pi.sh`):
-   `MajorityTest.*:MemoryStore.*:DagdaStoreTest.*:CommitAnswerTest.*` once, the new tests to fail and the
-   three older majority tests to pass. Then the same once from the working tree, all to pass.
-3. The majority's commit, with its README text, from the copies in `build/majority-commit/` (not in
-   git: its four files before slice 1's edits); then slice 1's commit.
-4. Slices 2 to 4, each red first.
-Dagda's `list` gives a removal above a live version (its answer, 2026-12-24, checked in its code), so
-nothing here waits on Dagda but the 0.9.0 tag.
+**In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
+0.15.0. The rule, the majority (gap A) and slice 1 are committed (`COMPLETED.md`). Next, each red first
+(`2026-12-24-settling-records.md`, "The port and the store"):
+1. Slice 2: the node settles by `model/settle.h`'s rule on seeing a key unsettled, and its own statuses
+   by its new report.
+2. Slice 3: the agent takes the version whose digest its task names; a run from an unsettled revision
+   is refused.
+3. Slice 4: the log and the answer name the members not heard.
+Then the branch's gate once, clang and tidy with it (neither has run on this code). Node-b has the
+prefix; another Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
+the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on
+Dagda's 0.9.0 tag.
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or

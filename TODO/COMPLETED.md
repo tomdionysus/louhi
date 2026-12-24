@@ -4,6 +4,32 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The store carries, names and settles versions: settling's slice 1 (2026-12-24)
+
+On `feature/dagda-090`, which merges after Dagda 0.9.0's tag (`2026-12-24-settling-records.md`, "The
+port and the store"). A key two nodes wrote unseen by each other keeps both: `Store::versions` gives
+each with its token, `unsettled` the keys, those read as absent included, and `settle` replaces
+exactly the versions named, or removes the key. A plain write of such a key is `conflicted`, a new
+error kind, with nothing written. `DagdaSpace`, `DagdaStore` and `MemoryStore` all do it, and a
+removal above a live version is loaded and followed as unsettled. On node-b, one core, against Dagda
+`31dd64440` and Dannan 0.15.0: 38 named tests, 13 red on stubs and 25 passed; then all 38 passed with
+the code in; then the rest of the suite once. Together 542 tests: 539 passed, 3 skipped (project
+quotas twice, the network drivers' kernel test). Check clean. Not run: clang and tidy, owed at the
+branch's gate. Nothing above the store uses it yet, and no route shows it.
+
+## A write is done only when a majority holds it; the settling rule (2026-12-24)
+
+On `feature/dagda-090`. Gap A of the node audit: the records space opens with
+`RegisterOptions::majority`, so an acknowledged write outlives the node that took it; one short of a
+majority stays on its node, is answered `timed_out` (`not_confirmed` in `/v1`), and reaches the others
+when they are back, with no second write. `MajorityTest` proves it on three real Dagda nodes in one
+process, and that a node left alone writes again once the lost are retired while it runs, which B
+rests on. Its first form failed once by the test's own fault: a list reads the decoded view, which may
+follow the confirmed head, and the fixture had Dagda's upkeep off; it became two tests with the upkeep
+on. The settling rule (`louhi/model/settle.h`) keeps by itself only versions that mean the same. Red
+first: 9 tests, 7 failed. Its last run is the one above, with slice 1 in; the majority's commit was
+not built on its own.
+
 ## A container can join another's network namespace (2026-12-24)
 
 The part of a task's network namespace that needs no address (design, "A task's network namespace";

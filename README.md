@@ -300,9 +300,19 @@ notifications; the API's records are the truth.
 
 A node is ready once it holds the records as a majority of the cluster's members agree them.
 A node on its own, as the only member, is ready at once. In a cluster of two, one node down
-leaves the other not ready until it returns: it still takes writes and runs the tasks it
-knows, but reports itself not ready and removes no container it does not recognise. Run
-three nodes, so that one can be down and the others stay ready.
+leaves the other not ready until it returns: it runs the tasks it knows, but reports itself
+not ready, removes no container it does not recognise, and confirms no write. Run three
+nodes, so that one can be down and the others stay ready.
+
+A write is answered as done only once a majority of the cluster's members hold it, so it
+outlives the node that took it. The majority is of all the members, those down or cut off
+included. A node that reaches too few of them keeps the write, answers 503 `not_confirmed`,
+and passes it on when they are back; what it kept is in force on that node meanwhile. It needs
+no second write: read before writing again.
+
+Every member counts, whether or not it runs louhi-node: in a cluster shared with other
+systems, the nodes running louhi-node with its records in Dagda must be more than half of the
+members, or no write is ever confirmed.
 
 ### Retiring a node
 

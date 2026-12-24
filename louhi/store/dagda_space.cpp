@@ -79,6 +79,8 @@ std::unique_ptr<DagdaSpace> DagdaSpace::open(dagda::Context& context, Deadline d
   auto options = dagda::Context::Registers::defaults();
   // A removed record is never revived by a peer's older write.
   options.form.tombstones = heads::TombstonePolicy::never();
+  // Done means that the record outlives this node.
+  options.majority = true;
   const auto opened = context.registers().open(std::string(records_space), options, deadline);
   if (!opened.opened) throw std::runtime_error("opening Louhi's records space: " + opened.why);
   return std::unique_ptr<DagdaSpace>(new DagdaSpace(context, opened.space));

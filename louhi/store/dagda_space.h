@@ -17,8 +17,9 @@
 
 // The register space on Dagda (store/register_space.h): Dagda's
 // Context::registers() and heads() for Louhi's records space, opened with HLC
-// stamps and tombstones never (TODO/2026-11-23-dagda-store.md). Built with
-// LOUHI_BUILD_DAGDA only.
+// stamps, tombstones never (TODO/2026-11-23-dagda-store.md), and a write done only
+// once a majority of the cluster's agreed members hold it, those away counted.
+// Built with LOUHI_BUILD_DAGDA only.
 namespace louhi::store {
 
 // The records space's name in Louhi's domain.

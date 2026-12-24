@@ -14,6 +14,8 @@
 // - a write made while every load is cut is answered by its deadline, once.
 // A commit's answer is by how Dagda says it settled, and by nothing else: only
 // `refused` tells a caller that nothing was written.
+// A write is done only once a majority of the cluster's members hold it, those
+// away included, so it outlives the node that took it.
 // Each cut is made when the first page has been read and the second not yet
 // asked for: the pages' completions run only when the test runs them.
 
@@ -24,7 +26,10 @@
 #include <boost/asio/execution.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
+#include <functional>
+#include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -265,6 +270,101 @@ TEST_F(DagdaSpaceTest, AWriteIsAnsweredByItsDeadlineWhenEveryLoadIsCut) {
   ASSERT_TRUE(run(0, [&] { return store->ready(); }));
   EXPECT_EQ(store->get("task/web/ours"), bytes_of("ours")) << "it was written, as the answer said";
   EXPECT_EQ(answered, 1);
+}
+
+namespace {
+
+// Three nodes, each a member to the others, with Louhi's space open on each and
+// Dagda's own upkeep running, as on a deployed node: it is what brings a node
+// back level with what it missed.
+struct MajorityTest : ::testing::Test {
+  dagda::test::Cluster cluster;
+  dagda::test::ClusterNode& a = cluster.add("a");
+  dagda::test::ClusterNode& b = cluster.add("b");
+  dagda::test::ClusterNode& c = cluster.add("c");
+  std::unique_ptr<store::DagdaSpace> on_a, on_b, on_c;
+
+  void SetUp() override {
+    for (auto& node : cluster.nodes()) node->options().maintenance.automatic = true;
+    cluster.start_all();
+    ASSERT_TRUE(cluster.converged());
+    ASSERT_TRUE(dagda::test::wait_until([&] {
+      for (auto& node : cluster.nodes())
+        if (node->context().nodes().members().size() != 3) return false;
+      return true;
+    }));
+    on_a = store::DagdaSpace::open(a.api(), call);
+    on_b = store::DagdaSpace::open(b.api(), call);
+    on_c = store::DagdaSpace::open(c.api(), call);
+  }
+  // Stopped, and seen to be by `observer`.
+  void lose(dagda::test::ClusterNode& gone, dagda::test::ClusterNode& observer) {
+    const auto id = gone.id();
+    gone.stop();
+    ASSERT_TRUE(cluster.dead_to(observer, id));
+  }
+  runtime::Result<store::Done> put(store::DagdaSpace& space, const std::string& key, const std::string& value) {
+    std::promise<runtime::Result<store::Done>> answered;
+    auto answer = answered.get_future();
+    space.commit({store::Op{key, bytes_of(value)}}, call, cluster.io().context.get_executor(),
+                 [&answered](runtime::Result<store::Done> result) { answered.set_value(std::move(result)); });
+    return answer.get();
+  }
+  // What `space`'s node holds of `key`.
+  std::optional<store::Bytes> held(store::DagdaSpace& space, const std::string& key) {
+    using Loaded = runtime::Result<std::pair<store::Head, std::vector<store::Entry>>>;
+    std::promise<Loaded> answered;
+    auto answer = answered.get_future();
+    space.load(std::nullopt, call, cluster.io().context.get_executor(), [&answered](Loaded result) { answered.set_value(std::move(result)); });
+    const auto loaded = answer.get();
+    if (!loaded.ok()) return std::nullopt;
+    for (const auto& entry : loaded.value().second)
+      if (entry.key == key) return entry.value;
+    return std::nullopt;
+  }
+};
+
+}  // namespace
+
+TEST_F(MajorityTest, AWriteDoneWithOneOfThreeAwayOutlivesTheNodeThatTookIt) {
+  ASSERT_NO_FATAL_FAILURE(lose(c, a));
+  const auto done = put(*on_a, "task/web/two", "two");
+  ASSERT_TRUE(done.ok()) << done.error().message;
+
+  // The one node left has nobody to ask for it. Its view may follow the head it
+  // confirmed a moment later, so this waits.
+  ASSERT_NO_FATAL_FAILURE(lose(a, b));
+  EXPECT_TRUE(dagda::test::wait_until([&] { return held(*on_b, "task/web/two") == bytes_of("two"); }));
+}
+
+TEST_F(MajorityTest, AWriteWithTwoOfThreeAwayIsNotDoneAndReachesThemWhenTheyAreBack) {
+  ASSERT_NO_FATAL_FAILURE(lose(c, a));
+  ASSERT_NO_FATAL_FAILURE(lose(b, a));
+  const auto alone = put(*on_a, "task/web/alone", "alone");
+  ASSERT_FALSE(alone.ok()) << "it is on this node alone";
+  EXPECT_EQ(alone.error().kind, runtime::Error::Kind::timed_out) << "never that it was not written";
+  EXPECT_EQ(held(*on_a, "task/web/alone"), bytes_of("alone")) << "kept, not yet safe";
+
+  // With no second write.
+  on_b.reset();
+  b.start();
+  on_b = store::DagdaSpace::open(b.api(), call);
+  EXPECT_TRUE(dagda::test::wait_until([&] { return held(*on_b, "task/web/alone") == bytes_of("alone"); }));
+}
+
+// What the retire of a node from a running one rests on.
+TEST_F(MajorityTest, TheNodeLeftWritesAgainOnceTheLostAreRetiredWhileItRuns) {
+  const auto lost_b = b.id();
+  const auto lost_c = c.id();
+  ASSERT_NO_FATAL_FAILURE(lose(c, a));
+  ASSERT_NO_FATAL_FAILURE(lose(b, a));
+  ASSERT_FALSE(put(*on_a, "task/web/before", "before").ok());
+
+  ASSERT_TRUE(a.context().nodes().retire(lost_b));
+  EXPECT_FALSE(put(*on_a, "task/web/between", "between").ok()) << "one of two members";
+  ASSERT_TRUE(a.context().nodes().retire(lost_c));
+  const auto after = put(*on_a, "task/web/after", "after");
+  EXPECT_TRUE(after.ok()) << (after.ok() ? "" : after.error().message);
 }
 
 // Dagda's evidence for a commit that settled so, its flags agreeing as Dagda's do.

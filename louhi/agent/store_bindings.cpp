@@ -23,16 +23,23 @@ std::vector<Assignment> StoreDesired::assignments() const {
   for (auto& [key, task] : store::read_tasks(_store, "", skipped)) {
     if (task.node != _self) continue;
     const auto definition_bytes = _store.get(model::task_definition_key(task.project, task.family, task.revision));
-    if (!definition_bytes) {
-      _logger.warn("skipping task " + model::to_string(task.id) + ": its revision " + task.family + ":" + std::to_string(task.revision) +
-                   " is not in the store");
-      continue;
-    }
+    const std::string revision = "revision " + task.family + ":" + std::to_string(task.revision);
     Assignment assignment;
-    try {
-      assignment.definition = model::decode_task_definition(*definition_bytes);
-    } catch (const model::DecodeError& bad) {
-      _logger.warn("skipping task " + model::to_string(task.id) + ": its revision does not decode: " + bad.what());
+    if (!definition_bytes) {
+      assignment.withheld = revision + " is not in the store";
+    } else if (task.definition_digest && *task.definition_digest != model::definition_digest(*definition_bytes)) {
+      assignment.withheld = revision + " in the store is not the one this task was made from";
+    } else {
+      try {
+        assignment.definition = model::decode_task_definition(*definition_bytes);
+      } catch (const model::DecodeError& bad) {
+        assignment.withheld = revision + " does not decode: " + bad.what();
+      }
+    }
+    // A task that names a digest is still placed here without its definition:
+    // left out, what runs of it would be removed as an orphan.
+    if (!assignment.withheld.empty() && !task.definition_digest) {
+      _logger.warn("skipping task " + model::to_string(task.id) + ": " + assignment.withheld);
       continue;
     }
     model::TaskStatus probe;

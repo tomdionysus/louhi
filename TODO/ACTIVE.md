@@ -1,6 +1,6 @@
 # Louhi - Active Work
 
-Last updated: 2026-12-23. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-24. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
@@ -56,9 +56,9 @@ Steps, in order:
    SONAME comment; Lugh's version there and in `debian/control`. Then the gate once. Its tidy step
    builds with Lir on, which needs a Lir release on Dannan 0.15.0, or that step run with Lir off.
 
-**Next, on `feature/definition-digest` off `develop`:** a task names its definition's digest
-(`2026-12-24-settling-records.md`, "Task definitions", points 1 and 2). It needs nothing of Dagda
-0.9.0 and mends a fault of today, so it lands first and the 0.9.0 branch takes it in.
+**A task names its definition's digest**: landed on `develop` 2026-12-24 (`47d7e5f`,
+`COMPLETED.md`) and taken in here. It is points 1 and 2 of `2026-12-24-settling-records.md`, "Task
+definitions", over the stored value alone; the versions kept aside come with Dagda's keep-both.
 
 **Dagda 0.9.0 is held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"; no date).
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
@@ -66,8 +66,8 @@ refused until it is settled. Louhi has to settle projects, quotas, definitions, 
 statuses: `2026-12-24-settling-records.md`, its four questions answered. It is
 built once Dagda's API for it is on its `develop`, and before the merge; its
 routes wait for Dannan 0.16.0's kit, and **Louhi does not release on Dagda 0.9.0 before them**. Found
-on the way, and true today: two sides of a split can both make revision N of a family, and a task may
-then be started again from the other side's contents.
+on the way: two sides of a split can both make revision N of a family; a task is now started only
+from its own.
 
 The network drivers hold on a real kernel (`COMPLETED.md`). Found by reading, not mended, each to
 settle before the agent uses them: proxy ARP answers are delayed at random by up to 0.8 s
@@ -546,3 +546,19 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   is in the records or may yet land: the API says `not_confirmed`, read before writing again,
   and keeps `not_written` for a write the store refused. Told "not written", a caller would
   write a thing twice.
+- 2026-12-24 (the maintainer): **a task names its definition's digest**, the SHA-256 of the
+  definition's stored bytes, and is started only from contents that match: two sides of a split
+  can both make revision N of a family, and a task was started from whichever the store then
+  held. How it is built (this session's):
+  - A task with a digest is version 3 of its kind and one without is still written as version 2,
+    as is every other kind: records made before are read as they were and keep their bytes. An
+    earlier build refuses a version 3 task, so every node is upgraded before new tasks are run.
+  - A task whose definition is missing, is another's or does not decode is still given to the
+    agent, marked withheld and with an empty definition. Left out, as a task without a digest
+    still is, its running containers would be removed as orphans.
+  - While it is withheld the agent starts nothing and removes nothing: what runs came from the
+    right contents, and without the definition it cannot tell an essential container's exit from
+    any other. A stop, a park and a finish are done as ever. The reason is in the task's status;
+    the API's form of a task does not change before Dannan 0.16.0's kit.
+  - The node's status counts such a task but not its CPU and memory, which only the definition
+    says: a small undercount while it lasts.

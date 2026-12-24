@@ -59,9 +59,11 @@ const dannan::fuzz::Registration records(
       auto with_mounts = fixture::task_definition();
       with_mounts.volumes.push_back({"source", VolumeKind::host, 0, "work", "web/src"});
       with_mounts.volumes.push_back({"out", VolumeKind::output, 64});
-      return std::vector<dannan::net::Bytes>{
-          encode(fixture::project()), encode(fixture::quota()), encode(fixture::task_definition()), encode(with_mounts),
-          encode(fixture::service()), encode(fixture::task()),  encode(fixture::task_status()),     encode(fixture::node_status())};
+      auto by_digest = fixture::task();
+      by_digest.definition_digest = definition_digest(encode(with_mounts));
+      return std::vector<dannan::net::Bytes>{encode(fixture::project()), encode(fixture::quota()),       encode(fixture::task_definition()),
+                                             encode(with_mounts),        encode(fixture::service()),     encode(fixture::task()),
+                                             encode(by_digest),          encode(fixture::task_status()), encode(fixture::node_status())};
     });
 
 }  // namespace

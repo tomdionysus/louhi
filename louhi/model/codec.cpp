@@ -22,16 +22,22 @@ namespace {
 using dannan::net::Reader;
 using dannan::net::Writer;
 
-Writer begin_record(Kind kind) {
+Writer begin_record(Kind kind, uint8_t version = format_version) {
   Writer writer;
   writer.u8(static_cast<uint8_t>(kind));
-  writer.u8(format_version);
+  writer.u8(version);
   return writer;
 }
 
-void expect(Reader& reader, Kind kind) {
+// The record's version: format_version, or a later one up to `latest` for a
+// kind that has one.
+uint8_t expect(Reader& reader, Kind kind, uint8_t latest = format_version) {
   if (reader.u8() != static_cast<uint8_t>(kind)) throw DecodeError("record is not of the kind expected");
-  if (reader.u8() != format_version) throw DecodeError("record format version is not " + std::to_string(format_version));
+  const uint8_t version = reader.u8();
+  if (version < format_version || version > latest) {
+    throw DecodeError("record format version is not " + std::to_string(format_version) + (latest > format_version ? " to " + std::to_string(latest) : ""));
+  }
+  return version;
 }
 
 // The checks every decoder ends with: nothing left over, and a valid record.
@@ -248,6 +254,8 @@ Quota decode_quota(std::span<const uint8_t> bytes) {
   return end_record(reader, std::move(record));
 }
 
+dannan::identity::Hash256 definition_digest(std::span<const uint8_t> definition_bytes) { return dannan::identity::sha256(definition_bytes); }
+
 Bytes encode(const TaskDefinition& record) {
   record.validate();
   Writer writer = begin_record(Kind::task_definition);
@@ -341,7 +349,7 @@ Service decode_service(std::span<const uint8_t> bytes) {
 
 Bytes encode(const Task& record) {
   record.validate();
-  Writer writer = begin_record(Kind::task);
+  Writer writer = begin_record(Kind::task, record.definition_digest ? task_digest_version : format_version);
   put_task_id(writer, record.id);
   writer.string(record.project);
   writer.string(record.family);
@@ -354,12 +362,13 @@ Bytes encode(const Task& record) {
   writer.u64(record.placement_epoch);
   writer.string(record.started_by);
   writer.u64(record.created_unix_ms);
+  if (record.definition_digest) writer.fixed(record.definition_digest->bytes);
   return writer.take();
 }
 
 Task decode_task(std::span<const uint8_t> bytes) {
   Reader reader(bytes);
-  expect(reader, Kind::task);
+  const uint8_t version = expect(reader, Kind::task, task_digest_version);
   Task record;
   record.id = get_task_id(reader);
   record.project = reader.string(max_name);
@@ -372,6 +381,7 @@ Task decode_task(std::span<const uint8_t> bytes) {
   record.placement_epoch = reader.u64();
   record.started_by = reader.string(max_principal);
   record.created_unix_ms = reader.u64();
+  if (version == task_digest_version) record.definition_digest = dannan::identity::Hash256{reader.fixed<32>()};
   return end_record(reader, std::move(record));
 }
 

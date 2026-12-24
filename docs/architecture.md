@@ -72,7 +72,10 @@ Lir only an MQTT broker.
 
 - **Records.** Projects, quotas, task definitions (immutable per revision), services,
   tasks, the statuses nodes observe, and the network records, each versioned from 1 with a
-  bounded codec that refuses what it does not understand.
+  bounded codec that refuses what it does not understand. A task names the SHA-256 of the
+  definition it was made from beside its revision, since two sides of a split cluster can each
+  register one revision number. Such a task is written in version 3 of its kind, which a node
+  of an earlier build refuses to read: upgrade every node before running new tasks.
 - **The runtime.** A driver interface that speaks of tasks, containers, images, limits and
   isolation; the first driver speaks the Docker Engine API over its local socket. Every
   container is hardened: not privileged, every capability dropped and eight ordinary ones
@@ -89,9 +92,11 @@ Lir only an MQTT broker.
   registered, so every task of a revision runs the same bytes.
 - **The agent.** On each node, passes that compare what should run with what the runtime
   has, and act on the difference: launch, start, restart with backoff, stop, remove. A
-  service's task that keeps failing is restarted within a budget and then parked: stopped,
-  reported, and left for an operator. A task run on its own is done when an essential
-  container exits.
+  task is started only from the definition it names: while the store holds another under
+  that revision, or none, the agent starts nothing, leaves what already runs alone, and says
+  so in the task's status. A service's task that keeps failing is restarted within a budget
+  and then parked: stopped, reported, and left for an operator. A task run on its own is done
+  when an essential container exits.
 - **The API.** Louhi's own declarative HTTP and JSON, in AWS's vocabulary, from one route
   table that the dispatch, the scope checks and the OpenAPI document are all read from.
   RunTask is admitted against the project's quota (tasks, CPU, memory) and takes a client

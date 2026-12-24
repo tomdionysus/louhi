@@ -304,6 +304,13 @@ Agent::Step Agent::handle(const Assignment& a, std::vector<ContainerInfo> observ
     return chain(teardown(running, {}, false), report_step(a, model::TaskState::stopped, p.finished_reason, observed));
   }
 
+  // Without its definition nothing can be started, and what already runs was
+  // started from the right one: it is left as it is.
+  if (!a.withheld.empty()) {
+    if (!running.empty()) return report_step(a, model::TaskState::running, a.withheld, observed);
+    return report_step(a, model::TaskState::pending, "not started: " + a.withheld, observed);
+  }
+
   // The containers the definition names, as the runtime has them.
   std::map<std::string, ContainerInfo> by_name;
   for (const auto& c : observed) by_name.emplace(container_of(c), c);

@@ -195,6 +195,31 @@ TEST(Codec, ATaskStopRoundTrips) {
   EXPECT_THROW(decode_task(encode(stop)), DecodeError) << "a stop is not a task";
 }
 
+TEST(Codec, ATaskNamesItsDefinitionByDigestInAVersionOfItsOwn) {
+  auto t = fixture::task();
+  const Bytes before = encode(t);
+  EXPECT_EQ(before[1], format_version) << "a task that names none keeps the bytes it always had";
+  EXPECT_FALSE(decode_task(before).definition_digest);
+
+  t.definition_digest = definition_digest(encode(fixture::task_definition()));
+  const Bytes bytes = encode(t);
+  EXPECT_EQ(bytes[1], task_digest_version);
+  EXPECT_EQ(bytes.size(), before.size() + 32);
+  expect_round_trip(t, decode_task);
+  expect_truncation_refused(bytes, decode_task);
+}
+
+TEST(Codec, OnlyATaskHasTheDigestsVersionAndNoLaterOneIsRead) {
+  auto t = fixture::task();
+  t.definition_digest = definition_digest(encode(fixture::task_definition()));
+  Bytes task = encode(t);
+  task[1] = task_digest_version + 1;
+  EXPECT_THROW(decode_task(task), DecodeError);
+  Bytes service = encode(fixture::service());
+  service[1] = task_digest_version;
+  EXPECT_THROW(decode_service(service), DecodeError);
+}
+
 TEST(Codec, TrailingBytesAreRefused) {
   Bytes bytes = encode(fixture::task());
   bytes.push_back(0);

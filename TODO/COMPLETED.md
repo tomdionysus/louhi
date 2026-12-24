@@ -4,6 +4,16 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A task names its definition's digest (2026-12-24)
+
+Found by reading, while designing how records two nodes wrote at once are settled: both sides of a
+split can make revision N of a family, and a task was started from whichever the store then held.
+A task now names the SHA-256 of its definition's bytes, and the agent starts it from nothing else
+(`ACTIVE.md`, Decisions, 2026-12-24; `docs/architecture.md`). Six tests red on the shapes alone,
+one run, then green. Gate on node-b, one core, one run of each: g++ and clang 502 passed, 3 skipped
+(project quotas twice, the network drivers' kernel test); check and tidy clean. Not run: the fuzz
+target with its new seed (compiled by tidy only), and a split of real nodes. **Every node is
+upgraded before new tasks are run**: an earlier build refuses the record.
 ## The port to Dannan 0.15.0 and Dagda `develop` builds and passes (2026-12-24)
 
 On `feature/dagda-090`, not merged. Built on node-b, two cores, g++ release, against a private

@@ -46,15 +46,12 @@ changes for these until the coordinator has sequenced them.** It takes the order
 then C to the maintainer, with whether an upgrade may stop the whole cluster. The gaps:
 - A. An acknowledged write can be lost with its node: `louhi/store/dagda_space.cpp:78` does not set
   `RegisterOptions::majority` (new in Dagda 0.9.0). Suggested with the 0.9.0 move.
-  Released by the coordinator (2026-12-24): on Dagda's `feature/keep-both` the option counts the
-  agreed members, so a cut-off node never confirms alone (its `CHANGELOG.md:313-316`). At
-  `cbe0fbf78`, which the prefix here has, it still counts the active nodes: so it is done with
-  settling, once keep-both is on Dagda's `develop`, the test first (a cut-off node's write is
-  answered as may-yet-land, not done). It makes B matter more: with one of two nodes lost, no write
-  is confirmed until the lost one is retired, which today means stopping the node left.
-  So **A and B land in the same release** (the coordinating session, 2026-12-24), tests first for
-  both, started once keep-both is on Dagda's `develop`. That release waits on Dannan 0.16.0, which now waits on
-  Dannan's placement design (the maintainer's ruling, by way of the coordinating session).
+  Started 2026-12-24 with the coordinator's word, ahead of keep-both: Dagda's `develop` counts the
+  agreed members since `51f4bee7b`, so a cut-off node never confirms alone. It makes B matter more:
+  with one of two nodes lost, no write is confirmed until the lost one is retired, which today means
+  stopping the node left. So **A and B land in the same release** (the coordinating session,
+  2026-12-24), tests first for both. That release waits on Dannan 0.16.0, which now waits on Dannan's
+  placement design (the maintainer's ruling, by way of the coordinating session).
 - B. `--retire` runs with the node stopped, on each node in turn (`tools/louhi_node.cpp:42-51, 352`).
   Wants a retire on the running node; waits on Dannan 0.16.0's kit.
 - C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`). A full copy is a
@@ -96,7 +93,8 @@ Steps, in order:
 1. **Built and run once, 2026-12-24** (`COMPLETED.md`): the port on Dannan 0.15.0 and Dagda
    `cbe0fbf78`. The prefix is on node-b at `/root/louhi-work/stack-090/root/usr` (`LOUHI_PI_PREFIX`),
    the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> cbe0fbf78 63dd57a`
-   makes it on another Pi in under a minute. The Lir part of the node's root is off by default and
+   makes it on another Pi in under a minute. From gap A on, the Dagda commit is `893371dd1`
+   (reading copy `build/dagda-893371dd1`), not yet built here. The Lir part of the node's root is off by default and
    waits for a Lir release on this Dannan.
 2. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
@@ -292,7 +290,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 |---|---|---|---|
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag is held for keep-both, no date (2026-12-24) |
-| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | design accepted, Louhi's row confirmed, no code (2026-12-24) |
+| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `feature/keep-both`, not on its `develop` (2026-12-24) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |

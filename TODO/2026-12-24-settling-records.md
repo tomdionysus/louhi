@@ -82,7 +82,7 @@ Found by reading Dagda `31dd64440` for slice 1 (2026-12-24):
 - `RegisterMap::list` gives a key whose first version is a removal when a live one is beside it, with
   its siblings (`heads/register_map.cpp:1836`), and `Context::Registers` passes that on, so a load by
   `list` sees every conflict. The header's comment says otherwise (`heads/register_map.h:500-505`);
-  Dagda is correcting it. Nothing more is asked of Dagda for slice 1.
+  Dagda corrected it at `73c2c9e16`. Nothing more is asked of Dagda for slice 1.
 - Dagda's evidence names a key in `conflict` when its condition failed. A plain write of Louhi's has
   no condition of its own, so `refused` with a key named is `conflicted`, and `refused` with none
   stays `refused`: `CommitAnswerTest.RefusedOverAKeyNamesIt` changes with it.
@@ -97,6 +97,24 @@ In slices, each red first: (1) the space and both stores carry, name and settle 
 node settles by `model/settle.h`'s rule on seeing a key unsettled, and its own statuses by its new
 report; (3) the agent takes the version whose digest its task names, and a run from an unsettled
 revision is refused; (4) the log and the answer name the members not heard.
+
+Slice 2's shape (2026-12-24, from reading the agent, the reporter and the root):
+- `node::Settler` (`louhi/node/settler.{h,cpp}`), handed the `Store`, this node's id, the clock's
+  timer, the executor, a logger and a `restate` function, and wired, started and stopped by
+  `tools/louhi_node.cpp`. It watches `project/`, `quota/`, `taskstop/`, `task/` and `taskstatus/`, and
+  on each prompt goes over the unsettled keys. What `model/settle.h` answers, it settles; what it does
+  not, a version that is a removal or does not decode included, it leaves and says so in the log once
+  for each set of versions. A task record in conflict is logged as an error and left.
+- One set of versions is acted on once, and again after 10 s if the key still holds it, by one timer.
+  A settle answered `conflicted` is not a warning: another node was first, or the mirror will prompt.
+- A status is not chosen by a rule: only its own node knows which is true. The settler calls
+  `restate` (the root gives it the agent's `poke`) when one of this node's task statuses is unsettled.
+- `Assignment::status_unsettled`: `StoreDesired` sets it, with the readable version of the highest
+  sequence as `status`. The agent then goes by its own last report where it has made one, never by an
+  older one found, and reports it again with a sequence above every one it has seen.
+- `StatusReporter` writes its report again when it finds its own key unsettled, at its next interval.
+- Both write by `store::replace` (`louhi/store/replace.{h,cpp}`): a put, or a settle naming every
+  version held when the key is unsettled. It is only for a key one node alone writes.
 
 ## The API and `louhi-ctl`
 

@@ -163,6 +163,11 @@ class Agent : public std::enable_shared_from_this<Agent> {
   // A finished task: kept until its retention has passed, then removed.
   Step finished(const Assignment& assignment, const std::vector<runtime::ContainerInfo>& observed, std::vector<std::string> volumes);
   Step launch(const Assignment& assignment);
+  // Its status is unsettled in the store: what this agent last reported, or the
+  // newest found when it has reported none, is reported again, and gone by.
+  void restate(Assignment& assignment);
+  // Reports `status` with a sequence above its own and every one before.
+  void send(model::TaskStatus status);
   Step teardown(std::vector<runtime::ContainerInfo> containers, std::vector<std::string> volumes, bool remove);
   Step start_created(std::vector<runtime::ContainerInfo> containers);
   Step report_step(const Assignment& assignment, model::TaskState state, std::string reason, std::vector<runtime::ContainerInfo> observed);

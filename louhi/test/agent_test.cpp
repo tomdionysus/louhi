@@ -781,3 +781,46 @@ TEST_F(AgentTest, AContainersHealthIsReported) {
   pass();
   EXPECT_EQ(reports.last().containers[0].health, model::Health::unknown) << "starting is not yet known";
 }
+
+// The store holds an older status of a task beside this node's own: the node
+// lost its disk, and a peer still had what it wrote before.
+TEST_F(AgentTest, AnUnsettledStatusIsReportedAgainAboveEveryVersionSeen) {
+  Assignment a = assignment(1);
+  desired.set({a});
+  start();
+  pass();
+  const auto own = reports.last();
+  const auto before = reports.all().size();
+  pass();
+  ASSERT_EQ(reports.all().size(), before) << "nothing new to say";
+
+  a.status = own;
+  a.status->sequence = own.sequence + 1'000;
+  a.status->state = model::TaskState::stopped;
+  a.status->reason = "an old end";
+  a.status_unsettled = true;
+  desired.set({a});
+  pass();
+  ASSERT_EQ(reports.all().size(), before + 1);
+  EXPECT_EQ(reports.last().state, own.state) << "what this agent sees, not what it found";
+  EXPECT_EQ(reports.last().containers, own.containers);
+  EXPECT_GT(reports.last().sequence, a.status->sequence);
+}
+
+TEST_F(AgentTest, AFinishedTaskFoundUnsettledAfterARestartKeepsItsReport) {
+  Assignment a = assignment(1, "");
+  a.status = test::task_status();
+  a.status->task = a.task.id;
+  a.status->node = self_node;
+  a.status->state = model::TaskState::stopped;
+  a.status->reason = "done";
+  a.status_unsettled = true;
+  desired.set({a});
+  start();
+  ASSERT_EQ(reports.all().size(), 1u);
+  auto expected = *a.status;
+  expected.sequence = reports.last().sequence;
+  EXPECT_EQ(reports.last(), expected) << "its containers are gone, and what they did is kept";
+  EXPECT_GT(reports.last().sequence, a.status->sequence);
+  EXPECT_FALSE(driver.named(container(1, "app"))) << "it is not run again";
+}

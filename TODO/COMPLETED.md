@@ -4,6 +4,19 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The node settles what it may: settling's slice 2 (2026-12-24)
+
+On `feature/dagda-090`, which merges after Dagda 0.9.0's tag (`2026-12-24-settling-records.md`,
+"Slice 2's shape"). `node::Settler` watches the records and settles those whose versions mean the same,
+by `model/settle.h`; what a person must choose it leaves and logs once, and a task's record in conflict
+it logs as a fault. A node's own statuses are not chosen by a rule: the agent reports a task's status
+again above every sequence seen, and the reporter the node's own at its next interval, each replacing
+every version (`store::replace`). A settle that is lost is made again after 10 s. On node-a, one core,
+a cold build against Dagda `31dd64440` and Dannan 0.15.0: 77 named tests, 14 red on stubs and 63
+passed; then all 77 passed with the code in; then the rest of the suite once. Together 557 tests: 554
+passed, 3 skipped (project quotas twice, the network drivers' kernel test). Check clean. Not run: clang
+and tidy, owed at the branch's gate, and the settler in a running cluster of several nodes.
+
 ## The store carries, names and settles versions: settling's slice 1 (2026-12-24)
 
 On `feature/dagda-090`, which merges after Dagda 0.9.0's tag (`2026-12-24-settling-records.md`, "The

@@ -111,6 +111,7 @@
 #include "louhi/model/keys.h"
 #include "louhi/model/names.h"
 #include "louhi/node/reporter.h"
+#include "louhi/node/settler.h"
 #include "louhi/runtime/docker/docker_driver.h"
 #include "louhi/runtime/host_files.h"
 #include "louhi/runtime/registries.h"
@@ -457,6 +458,9 @@ class Hosted {
                                                                 _context.readiness().set(check.name, check.health, check.reason, valid_for);
                                                               });
 
+    _settler = std::make_shared<louhi::node::Settler>(_store, _self, _io.after(), _io.executor(), _context.logger("louhi.settler"),
+                                                      [agent = _agent] { agent->poke(); });
+
     _api.emplace(_store, _host.wall, _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000), _events.get());
   }
   Hosted(const Hosted&) = delete;
@@ -480,6 +484,7 @@ class Hosted {
     if (_dagda_store) _dagda_store->start();
 #endif
     _agent->start();
+    _settler->start();
     dannan::json::object line;
     line["event"] = "listening";
     line["id"] = dannan::identity::to_string(_self);
@@ -509,6 +514,7 @@ class Hosted {
 #ifdef LOUHI_WITH_LUGH
     if (_lugh) _lugh->stop();
 #endif
+    _settler->stop();
     for (const auto watch : _watches) _store.unwatch(watch);
     _watches.clear();
     // Stopped by the drain already, but for a start that failed.
@@ -664,6 +670,7 @@ class Hosted {
   std::unique_ptr<louhi::events::EventReports> _event_reports;
   std::shared_ptr<louhi::agent::Agent> _agent;
   std::shared_ptr<louhi::node::StatusReporter> _reporter;
+  std::shared_ptr<louhi::node::Settler> _settler;
   std::vector<uint64_t> _watches;
   std::optional<louhi::api::Api> _api;
 #ifdef LOUHI_WITH_LUGH

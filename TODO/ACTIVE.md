@@ -21,15 +21,13 @@ package mended and its custody steps proven in a container, the dependency audit
 update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
-0.15.0. The rule, the majority (gap A) and slice 1 are committed (`COMPLETED.md`). Next, each red first
+0.15.0. The rule, the majority (gap A) and slices 1 and 2 are committed (`COMPLETED.md`). Next, each red first
 (`2026-12-24-settling-records.md`, "The port and the store"):
-1. Slice 2: the node settles by `model/settle.h`'s rule on seeing a key unsettled, and its own statuses
-   by its new report.
-2. Slice 3: the agent takes the version whose digest its task names; a run from an unsettled revision
+1. Slice 3: the agent takes the version whose digest its task names; a run from an unsettled revision
    is refused.
-3. Slice 4: the log and the answer name the members not heard.
-Then the branch's gate once, clang and tidy with it (neither has run on this code). Node-b has the
-prefix; another Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
+2. Slice 4: the log and the answer name the members not heard.
+Then the branch's gate once, clang and tidy with it (neither has run on this code). Node-a and node-b have
+the prefix; another Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
 the installed headers anew, so a kept build tree rebuilds what uses them. Only the merge waits on
 Dagda's 0.9.0 tag.
 

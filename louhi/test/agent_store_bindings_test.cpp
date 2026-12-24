@@ -149,3 +149,51 @@ TEST_F(StoreDesiredDigestTest, ATaskThatNamesNoDigestIsReadByItsRevisionAlone) {
   EXPECT_EQ(got[0].definition, other);
   EXPECT_EQ(got[0].withheld, "");
 }
+
+// A node that lost its disk writes its statuses as a new author, and its old
+// ones, held by a peer, arrive beside them.
+struct OwnStatusUnsettled : StoreDesiredTest {
+  model::TaskStatus older = status(5, model::TaskState::stopped);
+  model::TaskStatus newer = status(9, model::TaskState::running);
+
+  model::TaskStatus status(uint64_t sequence, model::TaskState state) {
+    auto out = test::task_status();
+    out.task = test::task_id(1);
+    out.node = self;
+    out.sequence = sequence;
+    out.state = state;
+    out.containers.clear();
+    return out;
+  }
+  void SetUp() override {
+    put(model::key(test::task_definition()), model::encode(test::task_definition()));
+    placed(1, self);
+  }
+};
+
+TEST_F(OwnStatusUnsettled, TheAssignmentCarriesTheNewestAndSaysSo) {
+  store.conflict(model::key(older), {model::encode(older), model::encode(newer)});
+  auto got = desired.assignments().at(0);
+  EXPECT_TRUE(got.status_unsettled);
+  EXPECT_EQ(got.status, newer);
+  store.conflict(model::key(older), {model::encode(newer), std::nullopt, store::Bytes{0xff, 0x00}, model::encode(older)});
+  got = desired.assignments().at(0);
+  EXPECT_TRUE(got.status_unsettled);
+  EXPECT_EQ(got.status, newer);
+}
+
+TEST_F(OwnStatusUnsettled, ASettledStatusIsNotSaidToBeUnsettled) {
+  put(model::key(newer), model::encode(newer));
+  EXPECT_FALSE(desired.assignments().at(0).status_unsettled);
+}
+
+TEST_F(OwnStatusUnsettled, ANewReportReplacesEveryVersion) {
+  store.conflict(model::key(older), {model::encode(older), model::encode(newer)});
+  agent::StoreReports reports(store, io.get_executor(), quiet());
+  const auto now = status(12, model::TaskState::running);
+  reports.report(now);
+  io.restart();
+  io.run();
+  EXPECT_TRUE(store.versions(model::key(now)).empty());
+  EXPECT_EQ(store.get(model::key(now)), model::encode(now));
+}

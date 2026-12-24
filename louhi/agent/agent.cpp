@@ -261,8 +261,9 @@ std::vector<Agent::Step> Agent::plan(const std::vector<Assignment>& assignments,
 
   std::vector<Step> steps;
   std::set<model::TaskId> wanted;
-  for (const auto& assignment : assignments) {
+  for (auto assignment : assignments) {
     if (assignment.task.node != _self) continue;
+    if (assignment.status_unsettled) restate(assignment);
     const model::TaskId id = assignment.task.id;
     wanted.insert(id);
     if (assignment.task.desired == model::DesiredState::stopped) {
@@ -598,16 +599,29 @@ void Agent::report(const Assignment& a, model::TaskState state, std::string reas
     same.observed_unix_ms = p.reported->observed_unix_ms;
     if (same == *p.reported) return;
   }
+  status.observed_unix_ms = _clock.wall->unix_ms();
+  send(std::move(status));
+}
+
+void Agent::restate(Assignment& assignment) {
+  // One found may be of a higher sequence than this agent's own, if the clock
+  // stood later before the disk was lost.
+  if (assignment.status) _sequence = std::max(_sequence, assignment.status->sequence);
+  const auto& reported = _pacing[assignment.task.id].reported;
+  if (reported) assignment.status = reported;
+  if (assignment.status) send(*assignment.status);
+}
+
+void Agent::send(model::TaskStatus status) {
   _sequence = std::max(_sequence + 1, _clock.wall->unix_ms());
   status.sequence = _sequence;
-  status.observed_unix_ms = _clock.wall->unix_ms();
   try {
     status.validate();
   } catch (const std::invalid_argument& invalid) {
-    _logger.error("not reporting task " + model::to_string(a.task.id) + ": " + invalid.what());
+    _logger.error("not reporting task " + model::to_string(status.task) + ": " + invalid.what());
     return;
   }
-  p.reported = status;
+  _pacing[status.task].reported = status;
   _reports.report(status);
 }
 

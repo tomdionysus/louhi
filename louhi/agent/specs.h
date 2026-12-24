@@ -37,6 +37,9 @@ struct Assignment {
   model::TaskDefinition definition;
   // This node's last report of the task, as the store holds it.
   std::optional<model::TaskStatus> status;
+  // The store holds several versions of that report, `status` being the newest
+  // that reads: this node lost its disk, and an older report of it was found.
+  bool status_unsettled = false;
   // Why the store does not give the definition this task names; empty when it
   // does. While it is set `definition` is empty, and nothing is started.
   std::string withheld;

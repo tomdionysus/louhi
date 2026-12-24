@@ -35,6 +35,7 @@ add_library(louhi STATIC
   net/firewall.cpp
   net/host.cpp
   node/reporter.cpp
+  node/settler.cpp
   node/status.cpp
   runtime/docker/api.cpp
   runtime/docker/docker_driver.cpp
@@ -45,6 +46,7 @@ add_library(louhi STATIC
   runtime/registries.cpp
   store/dagda_store.cpp
   store/memory_store.cpp
+  store/replace.cpp
   store/tasks.cpp
   version.cpp
 )

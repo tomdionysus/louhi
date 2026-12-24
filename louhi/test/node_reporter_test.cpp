@@ -259,3 +259,18 @@ TEST_F(NodeReporter, AnAnswerAfterTheStopIsDropped) {
   EXPECT_FALSE(reporter->last());
   EXPECT_EQ(timers.pending(), 0u);
 }
+
+TEST_F(NodeReporter, AnOlderReportFoundBesideItsOwnIsReplacedAtTheNextInterval) {
+  start();
+  const auto own = stored();
+  ASSERT_TRUE(own);
+  auto old = *own;
+  old.sequence = 40;
+  old.ready = false;
+  store.conflict(model::key(old), {model::encode(old), model::encode(*own)});
+  advance(seconds(10));
+  EXPECT_TRUE(store.versions(model::key(old)).empty());
+  ASSERT_TRUE(stored());
+  EXPECT_TRUE(stored()->ready);
+  EXPECT_EQ(stored(), reporter->last());
+}

@@ -11,6 +11,7 @@
 
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
+#include "louhi/store/replace.h"
 
 namespace louhi::node {
 
@@ -65,7 +66,8 @@ void StatusReporter::answered(runtime::Result<runtime::RuntimeInfo> answer) {
     const auto valid_for = 2 * _options.interval + std::chrono::duration_cast<std::chrono::milliseconds>(_options.describe_deadline);
     for (const auto& check : health_checks(facts, now)) _push(check, valid_for);
   }
-  if (_unwritten || !_last || !same_report(*_last, now)) {
+  // Unsettled: this node lost its disk, and a peer held an older report.
+  if (_unwritten || !_store.versions(model::key(now)).empty() || !_last || !same_report(*_last, now)) {
     ++_sequence;
     _unwritten = false;
     for (const auto& condition : now.conditions) _logger.warn(condition);
@@ -78,13 +80,14 @@ void StatusReporter::answered(runtime::Result<runtime::RuntimeInfo> answer) {
 
 void StatusReporter::write(const model::NodeStatus& status) {
   const auto key = model::key(status);
-  _store.put(key, model::encode(status), _options.write_deadline, _executor, [self = shared_from_this(), key](runtime::Result<runtime::Done> result) {
-    if (result.ok()) return;
-    dannan::contract::Lock lock(self->_mutex);
-    if (self->_stopped) return;
-    self->_unwritten = true;
-    self->_logger.warn("writing " + key + ": " + result.error().message);
-  });
+  store::replace(_store, key, model::encode(status), _options.write_deadline, _executor,
+                 [self = shared_from_this(), key](runtime::Result<runtime::Done> result) {
+                   if (result.ok()) return;
+                   dannan::contract::Lock lock(self->_mutex);
+                   if (self->_stopped) return;
+                   self->_unwritten = true;
+                   self->_logger.warn("writing " + key + ": " + result.error().message);
+                 });
 }
 
 }  // namespace louhi::node

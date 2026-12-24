@@ -22,7 +22,8 @@
 
 // The node's report of itself, kept current (design, "The node"): at once and
 // then every interval it asks the runtime what it is, builds the NodeStatus,
-// and when that says something new, or the last write failed, logs its
+// and when that says something new, the last write failed, or the store holds an
+// older report beside it, logs its
 // conditions, writes it to the store and publishes it. Capacity is read from
 // the stored record, so this runs on its own timer whatever the node prints.
 namespace louhi::node {

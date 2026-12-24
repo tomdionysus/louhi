@@ -30,6 +30,7 @@ add_executable(louhi_tests
   net_host_test.cpp
   net_kernel_test.cpp
   node_reporter_test.cpp
+  node_settler_test.cpp
   node_status_test.cpp
   runtime_docker_api_test.cpp
   runtime_docker_driver_test.cpp

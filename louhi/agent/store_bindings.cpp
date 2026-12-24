@@ -8,6 +8,7 @@
 #include "louhi/agent/store_bindings.h"
 
 #include "louhi/model/keys.h"
+#include "louhi/store/replace.h"
 #include "louhi/store/tasks.h"
 
 namespace louhi::agent {
@@ -45,10 +46,16 @@ std::vector<Assignment> StoreDesired::assignments() const {
     model::TaskStatus probe;
     probe.task = task.id;
     probe.node = _self;
-    if (const auto status_bytes = _store.get(model::key(probe))) {
+    const std::string status_key = model::key(probe);
+    std::vector<store::Version> reports = _store.versions(status_key);
+    assignment.status_unsettled = !reports.empty();
+    if (reports.empty()) reports.push_back({_store.get(status_key), {}});
+    for (const auto& report : reports) {
+      if (!report.value) continue;
       // A report that does not decode is as none: the agent reports afresh.
       try {
-        assignment.status = model::decode_task_status(*status_bytes);
+        auto status = model::decode_task_status(*report.value);
+        if (!assignment.status || status.sequence > assignment.status->sequence) assignment.status = std::move(status);
       } catch (const model::DecodeError& bad) {
         _logger.warn("task " + model::to_string(task.id) + ": this node's status of it does not decode: " + bad.what());
       }
@@ -64,7 +71,7 @@ StoreReports::StoreReports(store::Store& store, store::Executor executor, dannan
 
 void StoreReports::report(const model::TaskStatus& status) {
   const std::string key = model::key(status);
-  _store.put(key, model::encode(status), _deadline, _executor, [logger = _logger, key](runtime::Result<runtime::Done> written) {
+  store::replace(_store, key, model::encode(status), _deadline, _executor, [logger = _logger, key](runtime::Result<runtime::Done> written) {
     if (!written.ok()) logger.warn("writing " + key + ": " + written.error().message);
   });
 }

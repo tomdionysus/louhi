@@ -20,29 +20,30 @@ skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everyth
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
 
-**In hand (2026-12-24): the settling rule alone**, `louhi/model/settle.{h,cpp}`, tests first
-(`louhi/test/model_settle_test.cpp`), on this branch. Pure logic over `model/records.h`, so it needs
-nothing of Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by
-itself, or none when a person must choose (`2026-12-24-settling-records.md`, "What each record needs"
-and Decided 1). Projects alike but for `created_unix_ms` keep the earliest; quotas alike but for
-`updated_unix_ms` the latest; stops always the earliest, a tie broken the same way on every node. The
-answer must not depend on the order the versions come in. The header,
-the tests and a stub that settles nothing are in the working tree, not committed; next, on one core
-of whichever Pi comes free, built cold (a queue wait is out): the red run (`Settle.*`), the rule itself, then the suite once. The rest of
-settling (store port, API) and the audit's A and B wait for Dagda's keep-both on its `develop`, which
-at 18:05Z on 2026-12-24 it was not. What A alone needs is there (`51f4bee7b`, every majority counts the
-agreed members; `held`, `needed` and `members` on every commit): the coordinator let A start before keep-both
-(2026-12-24), built against Dagda `893371dd1`, the test first and seen red; A and B still ship
-together, and both run once more when keep-both lands. A's tests are `MajorityTest.*` in
-`louhi/test/store_dagda_space_test.cpp`; for the red run `majority` is still unset in
-`louhi/store/dagda_space.cpp`, then `options.majority = true` there. README is written for A. B's
-route waits for the kit; what it rests on, a retire on the running node, has its test there. The rule is drafted in
-`build/settle/settle.cpp`, to replace the stub after the red run.
+**In hand (2026-12-24): the settling rule and gap A**, both written on this branch, in the working
+tree, not committed; **nothing of either is built or run yet**. A queue wait for one core on any Pi
+is out (`build/wait-settle.log`). When it comes:
+1. The prefix there: `build/stack-090/prefix.sh <address> 893371dd1 63dd57a`.
+2. The red run, `Settle.*:MajorityTest.*`: `louhi/model/settle.cpp` is a stub that settles nothing,
+   and `louhi/store/dagda_space.cpp` does not set `majority`.
+3. The code: `build/settle/settle.cpp` over the stub, and `options.majority = true` in
+   `DagdaSpace::open`, with its comment in `dagda_space.h`. Then the suite once, and two commits.
+
+- The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
+  Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or
+  none when a person must choose (`2026-12-24-settling-records.md`, "What each record needs" and
+  Decided 1). Projects alike but for `created_unix_ms` keep the earliest; quotas alike but for
+  `updated_unix_ms` the latest; stops always the earliest, a tie broken alike on every node. The
+  answer does not depend on the order the versions come in.
+- Gap A's tests are `MajorityTest.*` in `louhi/test/store_dagda_space_test.cpp`; one shows what B rests
+  on, a retire on a running node. The README is written for A. B's route waits for the kit.
+- The rest of settling (store port, API) waits for keep-both on Dagda's `develop`, not there at 18:05Z
+  on 2026-12-24. The coordinator says when it lands; A and B are then run once more.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
 special; no permanent role special. No node is special in the set-up and there are no roles. **No code
-changes for these until the coordinator has sequenced them.** It takes the order A, B, D with E,
+changes for C, D and E until the coordinator has sequenced them.** It takes the order A, B, D with E,
 then C to the maintainer, with whether an upgrade may stop the whole cluster. The gaps:
 - A. An acknowledged write can be lost with its node: `louhi/store/dagda_space.cpp:78` does not set
   `RegisterOptions::majority` (new in Dagda 0.9.0). Suggested with the 0.9.0 move.

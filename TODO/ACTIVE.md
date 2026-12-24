@@ -21,14 +21,13 @@ package mended and its custody steps proven in a container, the dependency audit
 update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): the settling rule and gap A**, both written on this branch, in the working
-tree, not committed; **nothing of either is built or run yet**. A queue wait for one core on any Pi
-is out (`build/wait-settle.log`). When it comes:
-1. The prefix there: `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` (keep-both is in it;
-   it builds on LOUHI_CI_JOBS cores, 1 by default, and only what changed since the last commit built there).
-2. The red run, `Settle.*:MajorityTest.*`: `louhi/model/settle.cpp` is a stub that settles nothing,
-   and `louhi/store/dagda_space.cpp` does not set `majority`.
-3. The code: `build/settle/settle.cpp` over the stub, and `options.majority = true` in
-   `DagdaSpace::open`, with its comment in `dagda_space.h`. Then the suite once, and two commits.
+tree, not committed. The red run is done, on Dagda `31dd64440` with Dannan 0.15.0 (saturn, 19:20Z,
+`build/red-a.log`): 9 tests, 7 failed as they should, 5 of `Settle.*` and both `MajorityTest.*`; the
+other two expect no answer, which the stub gave. The code is now in and **not yet built**: a queue
+wait for one core on any Pi is out (`build/wait-green.log`). When it comes:
+1. The prefix, on a Pi without it: `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` (it builds
+   on LOUHI_CI_JOBS cores, 1 by default, and only what changed since the last commit built there).
+2. The suite once, then two commits: the settling rule; the majority with its README text.
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or
@@ -98,7 +97,7 @@ Steps, in order:
    `cbe0fbf78`. The prefix is on node-b at `/root/louhi-work/stack-090/root/usr` (`LOUHI_PI_PREFIX`),
    the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> cbe0fbf78 63dd57a`
    makes it on another Pi in under a minute. From gap A on, the Dagda commit is `31dd64440`
-   (reading copy `build/dagda-31dd64440`), not yet built here. The Lir part of the node's root is off by default and
+   (reading copy `build/dagda-31dd64440`). The Lir part of the node's root is off by default and
    waits for a Lir release on this Dannan.
 2. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is

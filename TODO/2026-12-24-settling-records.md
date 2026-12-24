@@ -108,9 +108,21 @@ on Dagda's draft 2.
 4. While a quota is unsettled, admission uses the later one, the value Dagda reads. The lower of
    each limit was recommended and not taken.
 
-## Dagda's answers (its session, 2026-12-24; for its draft 2)
+## What Dagda's draft 2 gives (its `TODO/2026-12-24-keep-both-design-2.md` at `f599a9d6d`, read 2026-12-24)
 
-A refusal will carry every version of the key, tombstones included; one commit may settle one key and
-put another; `list`, `list_at` and `changed` carry what is kept aside; a settle names each version by
-an opaque token, so versions written by one node can be settled too. Who makes the `reform` commit is
-open. Dagda says when draft 2 is pushed and when the API is on its `develop`.
+Accepted by the coordinating session; no code yet. All that Louhi asked for is in it:
+- A refusal carries every conflicted key's whole entry, and why as a value: `stale`, `unsettled`,
+  `tombstoned`. `RegisterExpect::settling(tokens)` names versions by an opaque token, the same on
+  every node, so the API's token for a set can be made from them. One commit may settle one key and
+  put another.
+- `list`, `list_at`, `changed` and the watch carry what is kept aside.
+- The rule is the space's, `keep_both` or `later_write_wins`. Louhi has one space, so it is one rule
+  for every record. An existing space stays later-write-wins until its host calls the reform; one
+  founded on 0.9.0 keeps both.
+- **Louhi asks for the reform only in a release that serves settling.** Whether the node or an
+  operator asks for it is Louhi's to choose, and open.
+- Founding or reforming is refused, retryably, until every agreed member has said it reads the new
+  form (`form_not_read`). `DagdaSpace::open` throws on any refusal today, which would stop the node's
+  start: it must say who is not heard and try again. Asked of Dagda: whether a member that runs no
+  Dagda at all counts, since it would never say so.
+- Louhi's tombstones are never swept, so the held sweep does not touch it.

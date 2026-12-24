@@ -24,7 +24,9 @@ a fault in the branch, never released:
 - **A caller with the hybrid could settle for a curve.** The group list joined the hybrid and the
   curves with `:`, one tuple, in which OpenSSL 3.5 takes the key share already sent. `/` gives the
   hybrid its own tuple (`api/tls.cpp`). The test now serves with Louhi's own list: red on the old
-  one, green on the new, with the three `ApiTls` tests. The whole suite was not run again.
+  one, green on the new, with the three `ApiTls` tests.
+With the digest merged in from `develop` (`e320986`) the whole suite was run once more, the same
+prefix, one core: 512 passed, 3 skipped, none failed.
 Before it, `CommitAnswerTest`'s two new cases were red on the old answer: a write that may still
 land is never called refused, and a refusal says why (`store/dagda_space.cpp`).
 This is the g++ build only: the gate (clang, tidy, the checks) is still to run.

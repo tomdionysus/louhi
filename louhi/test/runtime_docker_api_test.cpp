@@ -112,6 +112,23 @@ TEST(DockerApi, CreateBodyIsTheHardenedProfile) {
   EXPECT_FALSE(host.contains("Devices"));
 }
 
+// Design, "A task's network namespace": a task's containers join its
+// sandbox's. Nothing else of the profile changes with it.
+TEST(DockerApi, AContainerJoinsAnothersNetworkNamespace) {
+  auto s = spec();
+  s.network_of = "louhi-" + std::string(32, '1') + "-sandbox";
+  json::object joined = body_of(s);
+  EXPECT_EQ(joined.at("HostConfig").at("NetworkMode"), json::value("container:" + s.network_of));
+  EXPECT_EQ(joined.at("NetworkDisabled"), false);
+
+  json::object alone = body_of(spec());
+  for (json::object* body : {&joined, &alone}) {
+    body->erase("NetworkDisabled");
+    body->at("HostConfig").as_object().erase("NetworkMode");
+  }
+  EXPECT_EQ(joined, alone);
+}
+
 TEST(DockerApi, KeptCapabilitiesLeaveOutTheRisky) {
   for (const char* risky : {"NET_RAW", "MKNOD", "AUDIT_WRITE", "SETFCAP", "SETPCAP", "SYS_CHROOT", "SYS_ADMIN", "NET_ADMIN"}) {
     for (const auto& kept : kept_capabilities()) EXPECT_NE(kept, risky);
@@ -235,16 +252,18 @@ TEST(DockerApi, ParsesInspect) {
   EXPECT_EQ(info.health, Health::unhealthy);
   EXPECT_EQ(info.started_unix_ms, 1'794'764'377'123u);
   EXPECT_EQ(info.finished_unix_ms, 1'794'764'400'500u);
+  EXPECT_EQ(info.pid, 0);
 }
 
 TEST(DockerApi, ARunningContainerHasNoExitCode) {
-  const std::string running = R"({"Id": "abc", "Name": "/x", "State": {"Status": "running", "ExitCode": 0, "StartedAt": "2026-11-15T17:39:37Z",
+  const std::string running = R"({"Id": "abc", "Name": "/x", "State": {"Status": "running", "Pid": 4194304, "ExitCode": 0, "StartedAt": "2026-11-15T17:39:37Z",
                                   "FinishedAt": "0001-01-01T00:00:00Z"}, "Config": {"Labels": null}})";
   const ContainerInfo info = parse_inspect(running);
   EXPECT_EQ(info.state, ContainerState::running);
   EXPECT_FALSE(info.exit_code);
   EXPECT_EQ(info.health, Health::none);
   EXPECT_EQ(info.finished_unix_ms, 0u);
+  EXPECT_EQ(info.pid, 4194304) << "the kernel's largest";
   EXPECT_TRUE(info.labels.empty());
 }
 
@@ -253,7 +272,8 @@ TEST(DockerApi, InspectRefusesWhatItDoesNotUnderstand) {
            "", "not json", "[]", R"({"State": {"Status": "running"}})", R"({"Id": 5, "State": {"Status": "running"}})", R"({"Id": "a"})",
            R"({"Id": "a", "State": {"Status": "sleeping"}})", R"({"Id": "a", "State": {"Status": "exited", "ExitCode": "1"}})",
            R"({"Id": "a", "State": {"Status": "exited", "ExitCode": 99999999999}})", R"({"Id": "a", "State": {"Status": "running", "OOMKilled": 1}})",
-           R"({"Id": "a", "State": {"Status": "running", "StartedAt": "yesterday"}})",
+           R"({"Id": "a", "State": {"Status": "running", "StartedAt": "yesterday"}})", R"({"Id": "a", "State": {"Status": "running", "Pid": -1}})",
+           R"({"Id": "a", "State": {"Status": "running", "Pid": 4194305}})", R"({"Id": "a", "State": {"Status": "running", "Pid": "7"}})",
            R"({"Id": "a", "State": {"Status": "running", "Health": {"Status": "poorly"}}})",
            R"({"Id": "a", "Config": {"Labels": {"k": 1}}, "State": {"Status": "running"}})"}) {
     EXPECT_THROW(parse_inspect(bad), MalformedReply) << bad;

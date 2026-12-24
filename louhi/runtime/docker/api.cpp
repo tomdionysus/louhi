@@ -23,6 +23,9 @@ namespace json = boost::json;
 
 namespace {
 
+// The most a 64-bit Linux kernel numbers a process (PID_MAX_LIMIT).
+constexpr int64_t max_pid = 4'194'304;
+
 [[noreturn]] void malformed(const std::string& why) { throw MalformedReply("docker reply: " + why); }
 
 json::value parse_json(std::string_view text) {
@@ -201,10 +204,10 @@ std::string create_container_body(const ContainerSpec& spec) {
     check["StartPeriod"] = nanoseconds(spec.health_check->start_period);
     body["Healthcheck"] = std::move(check);
   }
-  body["NetworkDisabled"] = true;
+  body["NetworkDisabled"] = spec.network_of.empty();
 
   json::object host;
-  host["NetworkMode"] = "none";
+  host["NetworkMode"] = spec.network_of.empty() ? "none" : "container:" + spec.network_of;
   host["Privileged"] = false;
   host["ReadonlyRootfs"] = spec.read_only_root;
   host["CapDrop"] = json::array{"ALL"};
@@ -315,6 +318,9 @@ ContainerInfo parse_inspect(std::string_view body) {
     info.exit_code = static_cast<int32_t>(code);
   }
   info.oom_killed = bool_member(*state, "OOMKilled");
+  const int64_t pid = integer_member(*state, "Pid");
+  if (pid < 0 || pid > max_pid) malformed("Pid is out of range");
+  info.pid = static_cast<int32_t>(pid);
   if (const json::object* health = object_member(*state, "Health")) info.health = health_of(string_member(*health, "Status", 32));
   info.started_unix_ms = parse_time(string_member(*state, "StartedAt", 64));
   info.finished_unix_ms = parse_time(string_member(*state, "FinishedAt", 64));

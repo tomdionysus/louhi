@@ -12,7 +12,8 @@
 // - attaching makes a veth pair, moves its far end into the sandbox's
 //   namespace as eth0 with the task's address and a default route, and
 //   routes the address to the host end (in the VPC's routing domain when
-//   there is one), with proxy ARP so the task needs no gateway address;
+//   there is one), with proxy ARP, answered at once, so the task needs no
+//   gateway address;
 // - every step runs in order; one that fails stops the rest, undoes what was
 //   made, and says which step and why;
 // - detaching removes the pair, and a pair not there is no error;
@@ -141,6 +142,7 @@ TEST(NetHostPlan, AttachingMakesThePairAndRoutesTheAddressToIt) {
       {"nsenter", "--target", "4242", "--net", "ip", "link", "set", "eth0", "up"},
       {"nsenter", "--target", "4242", "--net", "ip", "route", "add", "default", "dev", "eth0"},
       {"sysctl", "-w", "net.ipv4.conf.lha0a1a2a3a4a5.proxy_arp=1"},
+      {"sysctl", "-w", "net.ipv4.neigh.lha0a1a2a3a4a5.proxy_delay=0"},
       {"ip", "link", "set", "lha0a1a2a3a4a5", "up"},
       {"ip", "route", "add", "10.0.1.5/32", "dev", "lha0a1a2a3a4a5"},
   };

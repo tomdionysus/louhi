@@ -131,6 +131,8 @@ std::vector<Argv> attach_plan(const TaskLink& link) {
       // The task needs no gateway address: the host end answers every ARP.
       inside(pid, {"ip", "route", "add", "default", "dev", "eth0"}),
       {"sysctl", "-w", "net.ipv4.conf." + link.host + ".proxy_arp=1"},
+      // The kernel delays a proxied answer by up to 0.8 s unless told not to.
+      {"sysctl", "-w", "net.ipv4.neigh." + link.host + ".proxy_delay=0"},
   };
   if (!link.vrf.empty()) plan.push_back({"ip", "link", "set", link.host, "master", link.vrf});
   plan.push_back({"ip", "link", "set", link.host, "up"});

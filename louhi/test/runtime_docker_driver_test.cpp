@@ -8,7 +8,8 @@
 // The Docker driver against a real daemon (runtime/docker/docker_driver.h):
 // describe, pull with its digest, a scratch volume, a container made with the
 // hardened profile as the daemon records it, start, list by label, the event
-// stream, exit codes, stop and remove, and a refused name. These tests start
+// stream, exit codes, stop and remove, a refused name, and a network
+// namespace joined, as the kernel names it. These tests start
 // containers, so they run only where LOUHI_DOCKER_SOCKET names a daemon's
 // socket (a node of the build cluster, by hand); elsewhere they are skipped.
 // They pull busybox:1.36, and remove everything they make.
@@ -26,6 +27,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <future>
 #include <iostream>
 #include <memory>
@@ -346,6 +348,43 @@ TEST_F(DockerDriverTest, AnExitIsSeenOnTheEventStreamAndInTheList) {
     EXPECT_GT(info.finished_unix_ms, 0u);
   }
   EXPECT_TRUE(found);
+}
+
+// The daemon's record of the mode proves nothing: the kernel's own name for
+// each container's namespace does. The third, joined to nothing, shows that
+// two names can differ.
+TEST_F(DockerDriverTest, AContainerJoinsAnothersNetworkNamespace) {
+  make_volume();
+  auto joining = spec("app", {"sleep", "30"});
+  joining.network_of = container_name(task, "sandbox");
+  const auto running = [&](const ContainerSpec& s) {
+    const std::string id = make_container(s);
+    auto started = wait<Done>([&](auto done) { driver->start(id, Deadline(30000), executor(), done); });
+    EXPECT_TRUE(started.ok()) << (started.ok() ? "" : started.error().message);
+    return id;
+  };
+  const std::string sandbox = running(spec("sandbox", {"sleep", "30"}));
+  const std::string joined = running(joining);
+  const std::string alone = running(spec("alone", {"sleep", "30"}));
+
+  auto listed = wait<std::vector<ContainerInfo>>([&](auto done) { driver->list(Deadline(30000), executor(), done); });
+  ASSERT_TRUE(listed.ok()) << listed.error().message;
+  const auto network = [&](const std::string& id) {
+    for (const auto& info : listed.value()) {
+      if (info.id != id) continue;
+      EXPECT_GT(info.pid, 1);
+      std::error_code failed;
+      const auto name = std::filesystem::read_symlink("/proc/" + std::to_string(info.pid) + "/ns/net", failed);
+      EXPECT_FALSE(failed) << failed.message();
+      return name.string();
+    }
+    ADD_FAILURE() << "not listed: " << id;
+    return std::string();
+  };
+  const std::string shared = network(sandbox);
+  EXPECT_FALSE(shared.empty());
+  EXPECT_EQ(network(joined), shared);
+  EXPECT_NE(network(alone), shared);
 }
 
 TEST_F(DockerDriverTest, ANameInUseIsRefused) {

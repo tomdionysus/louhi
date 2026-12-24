@@ -155,6 +155,9 @@ struct ContainerSpec {
   // a runtime that cannot bound it.
   uint64_t storage_bytes = 0;
   bool read_only_root = false;
+  // The name of the container whose network namespace it joins; empty for one
+  // of its own, with nothing in it but loopback.
+  std::string network_of;
   Labels labels;
   bool operator==(const ContainerSpec&) const = default;
 };
@@ -211,6 +214,8 @@ struct ContainerInfo {
   // Zero when it never started, or has not finished.
   uint64_t started_unix_ms = 0;
   uint64_t finished_unix_ms = 0;
+  // Its first process as the node numbers it; zero when none is running.
+  int32_t pid = 0;
   bool operator==(const ContainerInfo&) const = default;
 };
 

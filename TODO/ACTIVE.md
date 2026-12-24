@@ -50,9 +50,15 @@ Steps, in order:
 2. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
    "macha/storage/v1", for Macha's domain, and is not enforced; Louhi keeps "louhi/storage/v1".
-3. **Next.** The pins (Dannan 0.15.0 and OpenSSL 3.5 are in `CMakeLists.txt` already, the build needing them;
-   Dagda and Lugh move with their tags), `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
-   the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
+3. `debian/control` and the documents are on 0.15.0 and 0.9.0 (2026-12-24): the one-way move and
+   `dannan-custody upgrade` are in `docs/packaging.md`, unrehearsed. Left for the tags: Dagda's
+   version in `CMakeLists.txt`, its exact-version check there (0.9.0 answers for its minor) and its
+   SONAME comment; Lugh's version there and in `debian/control`. Then the gate once. Its tidy step
+   builds with Lir on, which needs a Lir release on Dannan 0.15.0, or that step run with Lir off.
+
+**Next, on `feature/definition-digest` off `develop`:** a task names its definition's digest
+(`2026-12-24-settling-records.md`, "Task definitions", points 1 and 2). It needs nothing of Dagda
+0.9.0 and mends a fault of today, so it lands first and the 0.9.0 branch takes it in.
 
 **Dagda 0.9.0 is held for keep-both** (the maintainer, 2026-12-23: "Hold 0.9.0 for it"; no date).
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
@@ -70,11 +76,8 @@ traffic between tasks on a real node, which a private namespace cannot show; `lo
 `louhi`, and its unit grants CAP_SYS_ADMIN but not CAP_NET_ADMIN, which `ip` and `nft` need. The
 VRF attach has not run on a kernel. The two runs approved are spent: another needs the maintainer's yes.
 
-Left by the custody run, small, neither mended: the postinst's closing words name the cluster key
-and the configuration but not custody, without which the node refuses to start; and with no
-Docker socket the agent logs four or five warnings a second for as long as it lasts. At the
-Dannan repin, `docs/packaging.md`'s `dannan-tools=0.14.*` moves with it: 0.15.0's custody is
-version 2, which an older node refuses, and an older custody needs `dannan-custody upgrade`.
+Left by the custody run, small, not mended: with no Docker socket the agent logs four or five
+warnings a second for as long as it lasts.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both

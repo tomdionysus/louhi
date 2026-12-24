@@ -23,8 +23,9 @@ fi
 
 if [ "$1" = "configure" ] && [ -z "${2:-}" ]; then
     echo "louhi is installed and disabled. Write the cluster key to /etc/louhi/cluster.key"
-    echo "(owner louhi, mode 0600), set the node in /etc/louhi/config.yaml and any registry"
-    echo "credentials in $SECRETS, then: systemctl enable --now louhi"
+    echo "(owner louhi, mode 0600), make the node's key custody with dannan-custody, set the"
+    echo "node in /etc/louhi/config.yaml and any registry credentials in $SECRETS,"
+    echo "then: systemctl enable --now louhi. The steps are in Louhi's docs/packaging.md."
 fi
 
 exit 0

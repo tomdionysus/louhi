@@ -178,6 +178,9 @@ made.
 makes it once for each node, with the node stopped and as the user the node runs
 as. It prints a new credential's root once, to be sealed by
 .BR systemd-creds (1).
+Custody made for Louhi 0.3 or earlier is refused until
+.B dannan-custody upgrade
+has been run on it, once.
 Nothing recovers custody whose root or passphrase is lost. Louhi's
 docs/packaging.md has the steps for the packaged service.
 .SH FILES

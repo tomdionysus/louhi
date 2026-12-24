@@ -144,7 +144,8 @@ TODO/                 now and next (ACTIVE.md), the designs, and what shipped (C
   tombstones for good, and nothing in Louhi removes a record yet, so it is not affected; a
   future space of Louhi's must not take the window without a reason. A cluster whose every
   node is restored from a backup is back at that backup, whatever the policy.
-- One node restored from a backup can lose writes it has since acknowledged, with nothing
-  logged: it reuses commit numbers its peers have already seen from it (Dagda up to 0.8.5, as
-  Dagda's side reports it from reading the code; no test yet). Do not restore a single node's
-  store from a backup until Louhi is on a Dagda release that fixes it, planned for 0.8.6.
+- One node restored from a backup can lose writes it has since acknowledged, if it goes on
+  under commit numbers its peers have already seen. From Dagda 0.9.0 a node whose files show
+  that they were copied back sees to this itself. After a file system snapshot, a whole
+  machine put back, or a backup from before 0.9.0, follow Dagda's guide ("Restoring a node
+  from a backup") before the node first starts.

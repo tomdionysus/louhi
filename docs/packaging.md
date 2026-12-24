@@ -23,10 +23,11 @@ CMake install rules decide where every file goes.
 ## Dependencies
 
 - Dannan's and Dagda's shared libraries, through `${shlibs:Depends}`; not
-  bundled. Building needs `libdannan-dev` 0.14.2 or a later patch of 0.14,
-  `libdagda-dev` 0.8.6 or a later patch of 0.8 (the package then depends on the
-  one Dagda release it was built with, whose SONAME is the whole version)
-  and `dannan-boost1.92-dev`, the Boost the stack is built with.
+  bundled. Building needs `libdannan-dev` 0.15.0 or a later patch of 0.15,
+  `libdagda-dev` 0.9.0 or a later patch of 0.9, OpenSSL 3.5 or later (Debian
+  trixie's) and `dannan-boost1.92-dev`, the Boost the stack is built with. Both
+  libraries keep their ABI across a minor's patches, so the package depends on
+  `libdannan0.15` and `libdagda0.9`, at the patch it was built with or later.
 - Lugh's client, from `lugh-dev` 0.8, is a static library, linked into both
   binaries.
 - Louhi's own library is static too, as Manannan's core is: nothing but the
@@ -70,9 +71,9 @@ sudo chown louhi:louhi /etc/louhi/cluster.key
 
 # The node's key custody, its own on every node, made once. The credential's
 # root is printed once, straight into systemd-creds.
-# The tool is of the Dannan the package is built on: a newer one writes a custody
-# this node cannot read.
-sudo apt install 'dannan-tools=0.14.*'
+# The tool is of the Dannan the package is built on: one of another minor may write
+# a custody this node cannot read.
+sudo apt install 'dannan-tools=0.15.*'
 sudo install -d -o louhi -g louhi -m 0700 /var/lib/louhi
 sudo install -d -m 0700 /etc/credstore.encrypted
 sudo -u louhi dannan-custody init --state /var/lib/louhi --credential louhi-root \
@@ -94,6 +95,46 @@ records already sealed under a custody are lost with it.
 
 `louhi-node --retire` runs as the service's user, with the service stopped:
 `sudo -u louhi louhi-node --retire <node id>`.
+
+## Upgrading from Louhi 0.3 or earlier
+
+This move is one way, and the whole cluster stops for it. Louhi 0.3 and earlier
+are on Dannan 0.14 and Dagda 0.8; a node of one side refuses a node of the other,
+and a node that has started on the new version does not go back except from a copy
+of its state, and then every node together. Dannan's `docs/upgrading.md` and
+Dagda's guide ("Upgrading a cluster") have the whole of it, with what to check
+before the outage: every node's clock, and its clock ceiling. These steps come
+from those two documents and have not been rehearsed on a Louhi cluster: try them
+on a copy first.
+
+Every step is done on every node before the next one is begun:
+
+```sh
+# 1. Stop, and stay stopped: an upgrade starts an enabled service again.
+#    The tasks go on running.
+sudo systemctl disable --now louhi
+
+# 2. Copy the state: the only way back. The copy holds the node's sealed keys and
+#    records, so it is kept as closely as the original.
+sudo cp -a /var/lib/louhi /var/lib/louhi.before-0.15
+
+# 3. The new version, and the key tool of the same Dannan.
+sudo apt update
+sudo apt install louhi 'dannan-tools=0.15.*'
+
+# 4. The node's custody, once, with the credential it already has. It keeps the
+#    node's id and seal root, so the records stay readable.
+sudo systemd-run --wait --pipe --uid=louhi --gid=louhi \
+  -p LoadCredentialEncrypted=louhi-root:/etc/credstore.encrypted/louhi-root \
+  dannan-custody upgrade --state /var/lib/louhi --credential louhi-root
+
+# 5. Start.
+sudo systemctl enable --now louhi
+```
+
+The cluster key file stays as it is. A cluster of certificates needs a new CA and
+new node certificates between steps 4 and 5 (Dannan's document). A node whose custody
+was not upgraded refuses to start and says what to run.
 
 ## The package's limits
 

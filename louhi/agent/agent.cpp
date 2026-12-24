@@ -133,8 +133,20 @@ void Agent::stop(std::function<void()> done) {
   });
 }
 
+void Agent::failing(const std::string& what, const std::string& error) {
+  const auto [known, first] = _failing.try_emplace(what, error);
+  if (!first && known->second == error) return _logger.debug(what + ": " + error);
+  known->second = error;
+  _logger.warn(what + ": " + error + "; trying again until it answers, which is logged at debug");
+}
+
+void Agent::answered(const std::string& what, const std::string& now) {
+  if (_failing.erase(what) == 1) _logger.info(now);
+}
+
 void Agent::watch() {
   if (_stopping) return;
+  _watched_at = _clock.steady->now();
   std::weak_ptr<Agent> weak = weak_from_this();
   _watch = _driver.watch(
       _strand,
@@ -146,7 +158,11 @@ void Agent::watch() {
         if (!self) return;
         self->_watch.reset();
         if (self->_stopping) return;
-        self->_logger.warn("lost the runtime's event stream (" + lost.message + "); watching again and re-listing");
+        // Nothing says a stream was taken up, so one that lasted is what ends
+        // an outage.
+        const std::string what = "lost the runtime's event stream";
+        if (self->_clock.steady->now() - self->_watched_at >= self->_policy.restarts.max_backoff) self->_failing.erase(what);
+        self->failing(what, lost.message);
         self->_clock.after(self->_policy.restarts.initial_backoff, [weak] {
           if (auto again = weak.lock())
             asio::dispatch(again->_strand, [again] {
@@ -163,6 +179,7 @@ void Agent::with_runtime(std::function<void()> then) {
   _driver.describe(_policy.call_deadline, _strand, [self, then = std::move(then)](Result<runtime::RuntimeInfo> got) {
     if (got.ok()) {
       self->_runtime = got.value();
+      self->_failing.erase("cannot describe the runtime");
       const auto& r = *self->_runtime;
       self->_logger.info("runtime " + r.name + " " + r.version + ", cgroup v" + std::to_string(r.cgroup_version) + ", limits: memory " +
                          (r.limits_memory ? "yes" : "no") + ", cpu " + (r.limits_cpu ? "yes" : "no") + ", pids " + (r.limits_pids ? "yes" : "no") +
@@ -181,7 +198,7 @@ void Agent::with_runtime(std::function<void()> then) {
                                : "this node's runtime has no user namespaces; no task will be launched here");
       }
     } else {
-      self->_logger.warn("cannot describe the runtime: " + got.error().message);
+      self->failing("cannot describe the runtime", got.error().message);
     }
     then();
   });
@@ -199,17 +216,19 @@ void Agent::pass() {
   with_runtime([self] {
     self->_driver.list(self->_policy.call_deadline, self->_strand, [self](Result<std::vector<ContainerInfo>> containers) {
       if (!containers.ok()) {
-        self->_logger.warn("cannot list containers: " + containers.error().message);
+        self->failing("cannot list containers", containers.error().message);
         self->wake_at(self->_clock.steady->now() + self->_policy.restarts.initial_backoff);
         return self->finish_pass();
       }
+      self->answered("cannot list containers", "the runtime lists containers again");
       self->_driver.list_volumes(self->_policy.call_deadline, self->_strand,
                                  [self, containers = std::move(containers.value())](Result<std::vector<runtime::VolumeInfo>> volumes) {
                                    if (!volumes.ok()) {
-                                     self->_logger.warn("cannot list volumes: " + volumes.error().message);
+                                     self->failing("cannot list volumes", volumes.error().message);
                                      self->wake_at(self->_clock.steady->now() + self->_policy.restarts.initial_backoff);
                                      return self->finish_pass();
                                    }
+                                   self->answered("cannot list volumes", "the runtime lists volumes again");
                                    auto steps = std::make_shared<std::vector<Step>>(self->plan(self->_desired.assignments(), containers, volumes.value()));
                                    run_steps(steps, 0, [self] { self->finish_pass(); });
                                  });

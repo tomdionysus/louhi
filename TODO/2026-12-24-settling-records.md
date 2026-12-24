@@ -78,6 +78,16 @@ The shapes (2026-12-24, from Dagda `31dd64440`'s `heads/register_map.h`):
 - `MemoryStore` has one call more than the interface, which puts a key in conflict as a peer's
   arriving write would, for the tests of what stands on the store.
 
+Found by reading Dagda `31dd64440` for slice 1 (2026-12-24):
+- `RegisterMap::list` passes over a key whose first version is a removal, a live one beside it or
+  not (`heads/register_map.h:500-505`), so a load by `list` alone would miss that conflict, while
+  `changed` gives it. The load must read `RegisterMap::unsettled` at the same head as well; whether
+  `Context::Registers` offers that read is to be checked first, and asked of Dagda if it does not.
+- `/v1` needs nothing for the new error kind: a write's answer is `not_confirmed` for `timed_out`
+  and `not_written` for every other (`louhi/api/api.cpp:156-157`).
+- The fakes to follow the port: `test/fixtures/fake_register_space.h`, `test/fixtures/held_store.h`,
+  and `HeldPages` in `test/store_dagda_space_test.cpp`.
+
 In slices, each red first: (1) the space and both stores carry, name and settle versions; (2) the
 node settles by `model/settle.h`'s rule on seeing a key unsettled, and its own statuses by its new
 report; (3) the agent takes the version whose digest its task names, and a run from an unsettled

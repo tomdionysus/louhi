@@ -65,10 +65,14 @@ std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan:
 }
 
 runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
-  if (evidence.mutation.finished) return Done{};
-  if (evidence.conflict) return Error{Error::Kind::refused, "writing " + *evidence.conflict + ": " + evidence.mutation.why};
-  // Not finished: it may yet land, as Dagda says of a mutation past its deadline.
-  return Error{Error::Kind::timed_out, "writing the records: " + evidence.mutation.why};
+  // `settled` alone decides; a key named beside it only says where.
+  const auto how = evidence.mutation.settled;
+  if (how == dagda::MutationSettled::finished) return Done{};
+  const std::string what = evidence.conflict ? "writing " + *evidence.conflict : "writing the records";
+  // Only a refusal says that nothing was written. Any other answer, one this
+  // build does not know included, may yet land or stands on fewer than asked.
+  const auto kind = how == dagda::MutationSettled::refused ? Error::Kind::refused : Error::Kind::timed_out;
+  return Error{kind, what + ": " + evidence.mutation.why};
 }
 
 std::unique_ptr<DagdaSpace> DagdaSpace::open(dagda::Context& context, Deadline deadline) {
@@ -152,9 +156,8 @@ void DagdaSpace::commit(std::vector<Op> ops, Deadline deadline, Executor executo
     // Past the register map's bounds (a value over 64 KiB): refused unsent.
     return complete<Done>(executor, std::move(done), Error{Error::Kind::refused, refused.what()});
   }
-  _context.registers().commit(_space, std::move(writes), deadline, executor, [done = std::move(done)](dagda::RegisterEvidence evidence) {
-    done(commit_answer(evidence));
-  });
+  _context.registers().commit(_space, std::move(writes), deadline, executor,
+                              [done = std::move(done)](dagda::RegisterEvidence evidence) { done(commit_answer(evidence)); });
 }
 
 void DagdaSpace::caught_up(Deadline deadline, Executor executor, Completion<Head> done) {

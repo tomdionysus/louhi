@@ -32,7 +32,8 @@ the node left. **Not yet built**; a queue wait for one core on any Pi is out (`b
 Left:
 1. The prefix, on a Pi without it (node-b has it): `build/stack-090/prefix.sh <address> 31dd64440 63dd57a`.
 2. `MajorityTest.*` once, then the majority's commit, with its README text.
-3. Settling's store side, tests first (`2026-12-24-settling-records.md`).
+3. Settling's store side, tests first, in the four slices of `2026-12-24-settling-records.md`, "The
+   port and the store". Slice 1's red run can share the majority's build.
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or

@@ -62,6 +62,27 @@ Point 1 changes a record's format, so it is its own step with its own tests.
 - `MemoryStore` does the same, so the API's tests need no Dagda.
 - A change that brings only a version kept aside still prompts the watchers.
 
+The shapes (2026-12-24, from Dagda `31dd64440`'s `heads/register_map.h`):
+- `Version`: a value, or none for a removal, and its token (32 opaque bytes, the same on every node,
+  `RegisterMap::token`). A removal is a version because one side may have erased what the other wrote;
+  the key then reads as absent with a live version beside it.
+- `Entry` and `Change` gain `versions`: every version of a key that holds more than one, the one read
+  as its value first, and empty for a key that holds one. So the common record costs nothing more.
+  An entry's value becomes optional, for the removal above a live version.
+- `Op` gains `settles`: the tokens the caller read, empty for a plain write. It becomes
+  `RegisterExpect::settling`, which replaces exactly that set or is refused.
+- `Store::versions(key)` and `Store::unsettled(prefix)` read the mirror; `Store::settle(key, tokens,
+  value, ...)` writes. A settle naming no token is refused unsent: Dagda reads that as "absent".
+- The error kind `conflicted` is for a key that is unsettled or was settled otherwise meanwhile:
+  nothing was written, and `versions` has what to show once the mirror follows.
+- `MemoryStore` has one call more than the interface, which puts a key in conflict as a peer's
+  arriving write would, for the tests of what stands on the store.
+
+In slices, each red first: (1) the space and both stores carry, name and settle versions; (2) the
+node settles by `model/settle.h`'s rule on seeing a key unsettled, and its own statuses by its new
+report; (3) the agent takes the version whose digest its task names, and a run from an unsettled
+revision is refused; (4) the log and the answer name the members not heard.
+
 ## The API and `louhi-ctl`
 
 - A read of a conflicted record answers the value, with a `conflict` member listing every version

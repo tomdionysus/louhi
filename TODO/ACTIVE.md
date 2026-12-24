@@ -31,8 +31,12 @@ the tests and a stub that settles nothing are in the working tree, not committed
 of whichever Pi comes free, built cold (a queue wait is out): the red run (`Settle.*`), the rule itself, then the suite once. The rest of
 settling (store port, API) and the audit's A and B wait for Dagda's keep-both on its `develop`, which
 at 18:05Z on 2026-12-24 it was not. What A alone needs is there (`51f4bee7b`, every majority counts the
-agreed members; `held`, `needed` and `members` on every commit): the coordinator is asked whether A
-may start before keep-both, and until it answers neither starts. The rule is drafted in
+agreed members; `held`, `needed` and `members` on every commit): the coordinator let A start before keep-both
+(2026-12-24), built against Dagda `893371dd1`, the test first and seen red; A and B still ship
+together, and both run once more when keep-both lands. A's tests are `MajorityTest.*` in
+`louhi/test/store_dagda_space_test.cpp`; for the red run `majority` is still unset in
+`louhi/store/dagda_space.cpp`, then `options.majority = true` there. README is written for A. B's
+route waits for the kit; what it rests on, a retire on the running node, has its test there. The rule is drafted in
 `build/settle/settle.cpp`, to replace the stub after the red run.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the

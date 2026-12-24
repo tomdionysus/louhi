@@ -31,10 +31,8 @@ with its CI job done:
 browser); that script is not in git.
 
 **In progress: the Dagda 0.9.0 move, on `feature/dagda-090`** (merged only once
-Dagda 0.9.0 is tagged; nothing packaged on it). Written, none of it
-compiled: the store adapter, the commit answer's tests, the API's listener and client, the Lugh
-plugin, every test's move to 0.15.0, and both roots, `louhi-ctl`'s and `louhi-node`'s. Next is the
-prefix (step 1) and the first build; Louhi waits in the board's queue for two cores. Found by reading:
+Dagda 0.9.0 is tagged; nothing packaged on it). It compiles and its tests pass
+(`COMPLETED.md`, 2026-12-24). Found by reading:
 - It is more than the `settled` answer: Dagda 0.9.0 needs Dannan 0.15.0, and one process has one
   Dannan, so Lugh's client has to be on 0.15.0 too. Built against, in a private prefix on a Pi:
   Dannan 0.15.0 (the tag, `01acfe94`; its `-dev` package unpacked, not installed), Dagda `develop`
@@ -44,48 +42,15 @@ prefix (step 1) and the first build; Louhi waits in the board's queue for two co
   The whole root is in Dannan's `README.md` and in Dagda's `README.md:95-110`.
 
 Steps, in order:
-1. The prefix: `build/stack-090/prefix.sh <address> cbe0fbf78 <lugh commit>` (written, not run; not
-   in git), on two claimed cores. Aonbharr's session has built the same Dagda commit
-   on Dannan 0.15.0 and put it on all four Pis (2026-12-24; nothing has run on it yet). The script
-   copies it, only ever reading it, so only Lugh's client is left to build there.
-   The Lugh commit is `63dd57a` (its session, 2026-12-23: right for the client on 0.15.0, but never
-   compiled anywhere, so a compile error goes to that session). It wants Boost 1.92.0 exactly and
-   OpenSSL 3.5; `client_relying_party_test.cpp` and `client_https_test.cpp` on its branch show the
-   constructors' new shape. Aonbharr's prefix is
-   `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`; its `libdagda.so.0.8.6` has a sha256 starting
-   `06dcb764cdf4c1d4`. Not tried moved: check with `ldd` that Dannan and Dagda come from the copy.
-2. The port to Dannan 0.15.0 (`settled` exists only in the new headers, so it comes first, with the
-   old commit answer kept behind the new function):
-   - **Written:** `store/dagda_space`. `Head.hash` stays 32 bytes: at `cbe0fbf78` a head's hash is
-     still `Hash256` (`dagda/heads/record.h:33`). `louhi_storage_key` is `cluster.derive("louhi/storage/v1", 32)` on a version 1 `ClusterKey`.
-     `louhi_domain` stays: `identity::sha256` is still there, so the domain id does not move.
-   - **Written:** `tools/louhi_node.cpp`. `main` makes the clocks, environment, file system and
-     Suite and hands them on as one `Host`; `spec.prepare` loads the cluster key as version 1 for
-     the records, with one WARN, and gives Dagda its `WrapSuite` and files. The API's two refusals
-     and the issuer's two are settings (README, "The API's listeners and Lugh issuers").
-   - **Written:** `tools/louhi_ctl.cpp`, with `api/tls.h` (`listener_tuning`, `outbound_tuning`: the
-     lists both roots offer) and `ctl::Trust`, the ca and the two refusals; `login` keeps a refusal.
-   - **Written:** `api/http`, `api/client`, `auth/lugh`. Each takes its TLS lists as a value from
-     the root: `HttpsListen.tuning`, the last argument of `api::Client`, `LughConfig.tls`;
-     `LughPlugin` also takes the environment.
-   - **Next:** the first build. Nothing on the branch has been compiled. The Lir part of the node's
-     root is off by default and waits for a Lir release on this Dannan.
-   - **Written:** the tests' sinks (`status::NullSink`), clocks and TLS lists (`classical_tuning()`,
-     the HTTPS tests' PKI being ES256). Check on the first run: `api_http`'s
-     `ConnectingSpendsTheSameDeadlineAsTheAnswer`, the client's connector now keeping its deadline
-     on the injected clock.
-3. **Tests written, the old answer still behind the function, so that they run red once.** The
-   commit's answer: `commit_answer(const dagda::RegisterEvidence&)` in `store/dagda_space.h`, a
-   pure function on `mutation.settled` alone (`dagda::MutationSettled`, `context.h:170-179`; the
-   evidence is at `context.h:191` and `:321`). `finished` is done; `refused` is `Kind::refused` (503
-   `not_written`), naming the key when there is a `conflict`; `may_land`, `short_of_majority`,
-   `stopped` and any value unknown are `Kind::timed_out` (503 `not_confirmed`). `why` is carried,
-   never read. A test for each of the six in `store_dagda_space_test.cpp`: red once on the old
-   answer, then green.
-4. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
+1. **Built and run once, 2026-12-24** (`COMPLETED.md`): the port on Dannan 0.15.0 and Dagda
+   `cbe0fbf78`. The prefix is on node-b at `/root/louhi-work/stack-090/root/usr` (`LOUHI_PI_PREFIX`),
+   the tree at `/root/louhi-work/d090`; `build/stack-090/prefix.sh <address> cbe0fbf78 63dd57a`
+   makes it on another Pi in under a minute. The Lir part of the node's root is off by default and
+   waits for a Lir release on this Dannan.
+2. The storage key stays on the version 1 derivation at 0.9.0, so existing records stay readable; it
    moves at Dagda 0.10.0 (Next, item 3). Checked: Dagda's `storage_key_label_v1` is
    "macha/storage/v1", for Macha's domain, and is not enforced; Louhi keeps "louhi/storage/v1".
-5. The pins (Dannan 0.15.0 and OpenSSL 3.5 are in `CMakeLists.txt` already, the build needing them;
+3. **Next.** The pins (Dannan 0.15.0 and OpenSSL 3.5 are in `CMakeLists.txt` already, the build needing them;
    Dagda and Lugh move with their tags), `debian/control` (OpenSSL 3.5, `libdannan0.15`, `libdagda0.9`), and the documents:
    the one-way move, `dannan-custody upgrade`, and `dannan-tools=0.15.*`. Then the gate once.
 
@@ -93,7 +58,7 @@ Steps, in order:
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
 refused until it is settled. Louhi has to settle projects, quotas, definitions, stops and its own
 statuses: `2026-12-24-settling-records.md`, its four questions answered. It is
-built after the port compiles and Dagda's API for it is on its `develop`, and before the merge; its
+built once Dagda's API for it is on its `develop`, and before the merge; its
 routes wait for Dannan 0.16.0's kit, and **Louhi does not release on Dagda 0.9.0 before them**. Found
 on the way, and true today: two sides of a split can both make revision N of a family, and a task may
 then be started again from the other side's contents.
@@ -426,6 +391,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   `api.certificate`) are refused apart from the issuer's (`outbound.*`), because an operator may
   hold callers to the hybrid while the issuer has not got it. A classical certificate
   refused by `api.certificate` stops the start; the API is not served without its HTTPS.
+- 2026-12-24 (this session's), TLS groups: the hybrid is a tuple of its own
+  (`X25519MLKEM768/X25519:P-256`). With `:` alone OpenSSL 3.5 takes whichever key share the caller
+  sent, so one that has the hybrid could settle for a curve; now it is asked for the hybrid.
 - 2026-12-23 (this session's), TLS lists: on Dannan 0.15.0 the roots choose them and the API, its
   client and the Lugh plugin take them as a value. They are the Suite's, and after them the curves
   and ECDSA, each under a named Relaxation, so every classical use is WARNed and an operator can

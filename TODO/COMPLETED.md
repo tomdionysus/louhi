@@ -4,6 +4,21 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The port to Dannan 0.15.0 and Dagda `develop` builds and passes (2026-12-24)
+
+On `feature/dagda-090`, not merged. Built on node-b, two cores, g++ release, against a private
+prefix: Dannan 0.15.0, Dagda `cbe0fbf78`, Lugh's client at `63dd57a`; Lir off. The library, both
+programs and the tests compile. The whole suite, once: 502 passed, 3 skipped (no suitable host: a
+kernel for the network drivers, bounded Docker storage, project quotas), 1 failed. The failure was
+a fault in the branch, never released:
+- **A caller with the hybrid could settle for a curve.** The group list joined the hybrid and the
+  curves with `:`, one tuple, in which OpenSSL 3.5 takes the key share already sent. `/` gives the
+  hybrid its own tuple (`api/tls.cpp`). The test now serves with Louhi's own list: red on the old
+  one, green on the new, with the three `ApiTls` tests. The whole suite was not run again.
+Before it, `CommitAnswerTest`'s two new cases were red on the old answer: a write that may still
+land is never called refused, and a refusal says why (`store/dagda_space.cpp`).
+This is the g++ build only: the gate (clang, tidy, the checks) is still to run.
+
 ## The dashboard's CI job (2026-12-23)
 
 `tools/ci.sh dashboard` (Node 24, `npm ci`, `tsc`, the tests in Node and Chromium, the build) and

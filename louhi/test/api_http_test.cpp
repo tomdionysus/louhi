@@ -43,6 +43,7 @@
 #include <thread>
 
 #include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/standard.h"
 #include "dannan/identity/certificate.h"
 #include "dannan/identity/signing.h"
 #include "dannan/listen/certificates.h"
@@ -53,6 +54,7 @@
 #include "dannan/test/fixtures/tls_tuning.h"
 #include "louhi/api/client.h"
 #include "louhi/api/http.h"
+#include "louhi/api/tls.h"
 #include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
 #include "louhi/store/memory_store.h"
@@ -516,7 +518,10 @@ TEST_F(HttpTest, HttpsAgreesItsKeysByThePostQuantumHybridOrACurve) {
   api::HttpsListen https;
   https.host = "127.0.0.1";
   https.certificates = pki.server();
-  https.tuning = dannan::test::classical_tuning();
+  // The list louhi-node serves with.
+  const dannan::crypto::openssl::StandardSuite crypto;
+  const dannan::status::ScopedLogger logger(std::make_shared<dannan::status::NullSink>(), "test");
+  https.tuning = api::listener_tuning(crypto.suite(), logger, {"api.groups", "curves"}, {"api.certificate", "ECDSA"});
   config.tls = https;
   start(config);
   const auto port = server->tls_port();

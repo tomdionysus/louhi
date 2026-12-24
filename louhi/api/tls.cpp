@@ -16,7 +16,9 @@ namespace {
 dannan::listen::TlsTuning tuning(const dannan::crypto::Suite& suite, dannan::status::ScopedLogger logger, dannan::crypto::Relaxation groups) {
   dannan::listen::TlsTuning out;
   out.groups = suite.tls.groups;
-  if (!groups.refuse) out.groups += ":X25519:P-256";
+  // A tuple of their own: within one, a server takes the key share the caller
+  // sent and never asks for the hybrid.
+  if (!groups.refuse) out.groups += "/X25519:P-256";
   // Offered even when refused: the peer's certificate is then refused by name
   // and logged, rather than the handshake failing unexplained.
   out.signature_algorithms = suite.tls.signature_algorithms + ":ecdsa_secp256r1_sha256:ecdsa_secp384r1_sha384:ed25519";

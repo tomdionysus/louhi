@@ -26,12 +26,12 @@ struct ApiTls : ::testing::Test {
 
 }  // namespace
 
-// The hybrid comes first, so every peer that has it uses it.
+// The hybrid is in a tuple of its own, before the curves: in one tuple a server
+// takes whichever key share the caller sent, the hybrid or not.
 TEST_F(ApiTls, TheSuitesListsComeFirstAndTheClassicalAfter) {
   for (const auto& tuning : {api::listener_tuning(suite, logger, {"api.groups", "curves"}, {"api.certificate", "ECDSA"}),
                              api::outbound_tuning(suite, logger, {"outbound.groups", "curves"}, {"outbound.peer", "ECDSA"})}) {
-    EXPECT_EQ(tuning.groups.rfind(suite.tls.groups + ":", 0), 0u) << tuning.groups;
-    EXPECT_NE(tuning.groups.find("X25519:P-256"), std::string::npos) << tuning.groups;
+    EXPECT_EQ(tuning.groups, suite.tls.groups + "/X25519:P-256");
     EXPECT_EQ(tuning.signature_algorithms.rfind(suite.tls.signature_algorithms + ":", 0), 0u) << tuning.signature_algorithms;
     EXPECT_TRUE(tuning.classical.logger) << "every classical use is WARNed";
   }

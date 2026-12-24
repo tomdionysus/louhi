@@ -28,19 +28,20 @@ The fault is the test's, found by reading Dagda: a list reads the node's decoded
 follow the head it confirmed a moment later (`dagda/context.cpp:995`), and the fixture leaves Dagda's
 upkeep off, so nothing brought a returned node level (`dagda/node.cpp:648`). It is now two tests with
 the upkeep on, as deployed, and the first asks more: the writer is stopped, and the record must be on
-the node left. **Not yet built**; a queue wait for one core on any Pi is out (`build/wait-green.log`).
+the node left. **Not yet run**; a queue wait for one core on any Pi is out (`build/wait-green.log`).
 Left:
 1. The prefix, on a Pi without it (node-b has it): `build/stack-090/prefix.sh <address> 31dd64440 63dd57a`.
-2. `MajorityTest.*` once, then the majority's commit, with its README text.
-3. Settling's store side, tests first, in the four slices of `2026-12-24-settling-records.md`, "The
-   port and the store". Slice 1's red run can share the majority's build.
-   The majority's own four files are copied to `build/majority-commit/` (not in git), so its commit
-   can be made from there once slice 1's edits are in the same files.
-   **Slice 1 so far, in the working tree, not built:** the shapes in `store.h`, `register_space.h`
-   and `runtime/driver.h`, stubs of the three calls in both stores, and the fakes complete. Next its
-   red tests (`store_test.cpp`, `store_dagda_test.cpp`, `store_dagda_space_test.cpp`), then the code.
-   Asked of Dagda (2026-12-24), no answer yet: `unsettled` on `Context::Registers`, which only
-   slice 1's load of a removal above a live version needs.
+2. **Slice 1 of settling's store side** (`2026-12-24-settling-records.md`, "The port and the store") is
+   written whole in the working tree and has never been compiled: the shapes (`store.h`,
+   `register_space.h`, `runtime/driver.h`), the fakes, the tests, and the code of the space and both
+   stores. The red run comes first: copy `build/slice1-stubs/*` over `louhi/store/` (after copying the
+   code of those six files to `build/slice1-code/`), build, run `MajorityTest.*:MemoryStore.*:DagdaStoreTest.*:CommitAnswerTest.*`
+   once, see the new tests fail and the two majority tests pass; then put the code back, build, and run the same once.
+3. The majority's commit, with its README text, from the copies in `build/majority-commit/` (not in
+   git: its four files before slice 1's edits); then slice 1's commit.
+4. Slices 2 to 4, each red first.
+Dagda's `list` gives a removal above a live version (its answer, 2026-12-24, checked in its code), so
+nothing here waits on Dagda but the 0.9.0 tag.
 
 - The settling rule (`louhi/model/settle.{h,cpp}`, `louhi/test/model_settle_test.cpp`) needs nothing of
   Dagda's: given the versions of a project, a quota or a task stop, the one Louhi keeps by itself, or

@@ -79,12 +79,10 @@ The shapes (2026-12-24, from Dagda `31dd64440`'s `heads/register_map.h`):
   arriving write would, for the tests of what stands on the store.
 
 Found by reading Dagda `31dd64440` for slice 1 (2026-12-24):
-- `RegisterMap::list` passes over a key whose first version is a removal, a live one beside it or
-  not (`heads/register_map.h:500-505`), so a load by `list` alone would miss that conflict, while
-  `changed` gives it. The load must read `RegisterMap::unsettled` at the same head as well.
-  `Context::Registers` does not offer that read at `31dd64440` (`dagda/context.h:965-1075`): asked of
-  Dagda 2026-12-24, as `unsettled` and `unsettled_at`, before the 0.9.0 tag. Until it is there the
-  load misses that one case, and its test on a real node waits; the rest of slice 1 does not.
+- `RegisterMap::list` gives a key whose first version is a removal when a live one is beside it, with
+  its siblings (`heads/register_map.cpp:1836`), and `Context::Registers` passes that on, so a load by
+  `list` sees every conflict. The header's comment says otherwise (`heads/register_map.h:500-505`);
+  Dagda is correcting it. Nothing more is asked of Dagda for slice 1.
 - Dagda's evidence names a key in `conflict` when its condition failed. A plain write of Louhi's has
   no condition of its own, so `refused` with a key named is `conflicted`, and `refused` with none
   stays `refused`: `CommitAnswerTest.RefusedOverAKeyNamesIt` changes with it.

@@ -27,10 +27,12 @@ changes for these until the coordinator has sequenced them.** It takes the order
 then C to the maintainer, with whether an upgrade may stop the whole cluster. The gaps:
 - A. An acknowledged write can be lost with its node: `louhi/store/dagda_space.cpp:78` does not set
   `RegisterOptions::majority` (new in Dagda 0.9.0). Suggested with the 0.9.0 move.
-  **Not to be fixed until Dagda answers the coordinator (2026-12-24):** its guide
-  (`docs/guide/registers.md:269-273` at `cbe0fbf78`) counts a majority of the *active* nodes, a node
-  alone being its own, so a cut-off node could still answer a write as finished and the option
-  alone would not close this.
+  Released by the coordinator (2026-12-24): on Dagda's `feature/keep-both` the option counts the
+  agreed members, so a cut-off node never confirms alone (its `CHANGELOG.md:313-316`). At
+  `cbe0fbf78`, which the prefix here has, it still counts the active nodes: so it is done with
+  settling, once keep-both is on Dagda's `develop`, the test first (a cut-off node's write is
+  answered as may-yet-land, not done). It makes B matter more: with one of two nodes lost, no write
+  is confirmed until the lost one is retired, which today means stopping the node left.
 - B. `--retire` runs with the node stopped, on each node in turn (`tools/louhi_node.cpp:42-51, 352`).
   Wants a retire on the running node; waits on Dannan 0.16.0's kit.
 - C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`). A full copy is a

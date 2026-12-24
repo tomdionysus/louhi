@@ -124,6 +124,6 @@ Accepted by the coordinating session; no code yet. All that Louhi asked for is i
 - Founding or reforming is refused, retryably, until every agreed member has said it reads the new
   form (`form_not_read`). `DagdaSpace::open` throws on any refusal today, which would stop the node's
   start: it must say who is not heard and try again. The open's answer will carry `form_not_read` as a
-  value, with those members (Dagda, 2026-12-24). Proposed by Dagda, not yet accepted: a member that
-  shows no Dagda does not block. Louhi asked that one not yet heard still does.
+  value, with those members (Dagda, 2026-12-24). A member not yet heard
+  blocks until heard or retired; one heard that shows no Dagda does not (Dagda, `120f85cf6`).
 - Louhi's tombstones are never swept, so the held sweep does not touch it.

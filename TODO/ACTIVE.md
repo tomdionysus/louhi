@@ -36,6 +36,9 @@ Left:
    port and the store". Slice 1's red run can share the majority's build.
    The majority's own four files are copied to `build/majority-commit/` (not in git), so its commit
    can be made from there once slice 1's edits are in the same files.
+   **Slice 1 so far, in the working tree, not built:** the shapes in `store.h`, `register_space.h`
+   and `runtime/driver.h`, stubs of the three calls in both stores, and the fakes complete. Next its
+   red tests (`store_test.cpp`, `store_dagda_test.cpp`, `store_dagda_space_test.cpp`), then the code.
    Asked of Dagda (2026-12-24), no answer yet: `unsettled` on `Context::Registers`, which only
    slice 1's load of a removal above a live version needs.
 

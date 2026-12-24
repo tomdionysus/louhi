@@ -34,9 +34,10 @@ Left:
 2. **Slice 1 of settling's store side** (`2026-12-24-settling-records.md`, "The port and the store") is
    written whole in the working tree and has never been compiled: the shapes (`store.h`,
    `register_space.h`, `runtime/driver.h`), the fakes, the tests, and the code of the space and both
-   stores. The red run comes first: copy `build/slice1-stubs/*` over `louhi/store/` (after copying the
-   code of those six files to `build/slice1-code/`), build, run `MajorityTest.*:MemoryStore.*:DagdaStoreTest.*:CommitAnswerTest.*`
-   once, see the new tests fail and the two majority tests pass; then put the code back, build, and run the same once.
+   stores. The red run comes first, from `build/red-tree`
+   (this tree with the stubs in it; `LOUHI_TOP=/Users/tom/devroot/louhi/build/red-tree` to `build/pi.sh`):
+   `MajorityTest.*:MemoryStore.*:DagdaStoreTest.*:CommitAnswerTest.*` once, the new tests to fail and the
+   three older majority tests to pass. Then the same once from the working tree, all to pass.
 3. The majority's commit, with its README text, from the copies in `build/majority-commit/` (not in
    git: its four files before slice 1's edits); then slice 1's commit.
 4. Slices 2 to 4, each red first.

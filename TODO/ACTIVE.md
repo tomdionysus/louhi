@@ -33,6 +33,9 @@ then C to the maintainer, with whether an upgrade may stop the whole cluster. Th
   settling, once keep-both is on Dagda's `develop`, the test first (a cut-off node's write is
   answered as may-yet-land, not done). It makes B matter more: with one of two nodes lost, no write
   is confirmed until the lost one is retired, which today means stopping the node left.
+  So **A and B land in the same release** (the coordinating session, 2026-12-24), tests first for
+  both, started once keep-both is on Dagda's `develop`. That release waits on Dannan 0.16.0, which now waits on
+  Dannan's placement design (the maintainer's ruling, by way of the coordinating session).
 - B. `--retire` runs with the node stopped, on each node in turn (`tools/louhi_node.cpp:42-51, 352`).
   Wants a retire on the running node; waits on Dannan 0.16.0's kit.
 - C. Every node holds and mirrors every record (`louhi/store/dagda_store.h:26-46`). A full copy is a

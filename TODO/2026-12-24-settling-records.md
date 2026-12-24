@@ -116,6 +116,25 @@ Slice 2's shape (2026-12-24, from reading the agent, the reporter and the root):
 - Both write by `store::replace` (`louhi/store/replace.{h,cpp}`): a put, or a settle naming every
   version held when the key is unsettled. It is only for a key one node alone writes.
 
+Slice 3's shape (2026-12-24, from reading every place that reads a task's definition):
+- One lookup by task, `store::read_definition(store, task)` in `louhi/store/tasks.{h,cpp}`: the
+  definition, or why there is none. `StoreDesired::assignments`, `Api::usage`, `Api::node_usage`, a
+  repeated run and `get_task_logs` use it; today each reads by revision alone.
+- A task that names no digest is read as today, by the value at its revision. One that names a digest
+  takes whichever version at its revision has it, the value or one kept aside.
+- If none there has it, the definition may have been moved to another number. Each version of the
+  family's other revisions is read with `revision` set back to the task's, encoded again, and its digest
+  compared. A match is returned as it stood at the task's revision, so a running task's containers see
+  no change. No record's format changes: encoding a decoded record gives its bytes back (`codec.h`).
+- A new run from a revision with versions kept aside, named or the highest, is refused with 409
+  `conflict` before anything is made. A repeat with a client token is not a new run: its tasks name
+  their digest, so it is looked up by task.
+- Admission says in the log why it did not find a task's definition (a missing one was silent), and
+  counts the task without CPU or memory, as today. Logs answer 404 with the reason.
+- `Settler` watches `taskdef/` too: it warns once for each set of versions, and writes nothing.
+- The commit that settles a revision and registers the moved one is not built here: its only caller is
+  the settling route, which waits for the kit. Until then `Store` has no commit of several keys.
+
 ## The API and `louhi-ctl`
 
 - A read of a conflicted record answers the value, with a `conflict` member listing every version

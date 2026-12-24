@@ -15,7 +15,7 @@ API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's se
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
 **State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
-skipped) and is built next for the work in hand, below. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+skipped), and with slice 2 in, on one Pi, 554 passed and 3 skipped of 557. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
@@ -24,7 +24,10 @@ update), the maintainer's ruling on a cluster of one applied.
 0.15.0. The rule, the majority (gap A) and slices 1 and 2 are committed (`COMPLETED.md`). Next, each red first
 (`2026-12-24-settling-records.md`, "The port and the store"):
 1. Slice 3: the agent takes the version whose digest its task names; a run from an unsettled revision
-   is refused.
+   is refused. Its shape is written there ("Slice 3's shape"); no test or code yet. Order: the lookup's
+   declaration and a stub, tests (`store_tasks_test`, `agent_store_bindings_test`, `api_test`,
+   `node_settler_test`), red, code, green, the rest of the suite once, `check`; `README.md`'s RunTask
+   refusals gain 409 `conflict`. Then tell the coordinating session slices 2 and 3 are in.
 2. Slice 4: the log and the answer name the members not heard.
 Then the branch's gate once, clang and tidy with it (neither has run on this code). Node-a and node-b have
 the prefix; another Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
@@ -41,7 +44,7 @@ Dagda's 0.9.0 tag.
   on, a retire on a running node. The README is written for A. B's route waits for the kit.
 - Keep-both is on Dagda's `develop` at `31dd64440` (2026-12-24, 18:55Z), so A and B are built against
   that commit from the start. The rest of settling's store side (`2026-12-24-settling-records.md`)
-  can now be written, tests first; its routes wait for the kit. A space founded from here on keeps
+  is written slice by slice, above; its routes wait for the kit. A space founded from here on keeps
   both by default, and its founding is refused while a member has not said it reads that form.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
@@ -119,7 +122,7 @@ definitions", over the stored value alone; the versions kept aside come with Dag
 Two register writes that had not seen each other will both be kept, and a plain write to such a key
 refused until it is settled. Louhi has to settle projects, quotas, definitions, stops and its own
 statuses: `2026-12-24-settling-records.md`, its four questions answered. Dagda's
-API for it is there now, so its store side is next, tests first, after the work in hand; its
+API for it is there now and its store side is the work in hand, above; its
 routes wait for Dannan 0.16.0's kit, and **Louhi does not release on Dagda 0.9.0 before them**. Found
 on the way: two sides of a split can both make revision N of a family; a task is now started only
 from its own.
@@ -424,7 +427,8 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 - **Records two nodes wrote at once** (the maintainer, 2026-12-24; `2026-12-24-settling-records.md`):
   Louhi settles by itself only versions that mean the same (two stops of a task, records alike but for
   their times), and a person settles the rest. A task names its definition's digest, so it never starts
-  from another side's contents. While a quota is unsettled the later one is used. Settling is served on
+  from another side's contents. Louhi moves no revision by itself: a moved definition is made only by the
+  person's settling, and a task finds it by its digest taken at its own revision, so no record changes form. While a quota is unsettled the later one is used. Settling is served on
   Dannan 0.16.0's kit only, never in `/v1`, and no release on Dagda 0.9.0 comes before it.
 - **Building ahead of a release** (the maintainer, "Ok, do this please", by way of the
   coordinating session, 2026-12-23): while an upstream release is awaited, build and test against

@@ -2,7 +2,7 @@
 
 Status: draft 1 with the maintainer's answers, 2026-12-24, before any code. Written from Dagda's draft 1 of keep-both
 (its `TODO/2026-12-23-keep-both-design.md` at `9a556af4e`) and Louhi's code at `0e93a6d`, both by
-reading. Dagda's draft 2 can move the calls named here, so nothing is built until its API stands.
+reading. Dagda's keep-both is on its `develop` since `31dd64440` (2026-12-24); the last section says what it gives.
 
 ## What binds it (the maintainer, 2026-12-23, by way of the coordinating session)
 
@@ -122,8 +122,10 @@ Accepted by the coordinating session; no code yet. All that Louhi asked for is i
 - **Louhi asks for the reform only in a release that serves settling.** Whether the node or an
   operator asks for it is Louhi's to choose, and open.
 - Founding or reforming is refused, retryably, until every agreed member has said it reads the new
-  form (`form_not_read`). `DagdaSpace::open` throws on any refusal today, which would stop the node's
-  start: it must say who is not heard and try again. The open's answer will carry `form_not_read` as a
-  value, with those members (Dagda, 2026-12-24). A member not yet heard
-  blocks until heard or retired; one heard that shows no Dagda does not (Dagda, `120f85cf6`).
+  form. **As built (Dagda `31dd64440`, read 2026-12-24)** the open is not refused: `SpaceOpened` has
+  `opened` set and names the members in `form_not_read`, so `DagdaSpace::open` does not throw and the
+  node starts. The first commit into the new space is refused, nothing written, its evidence naming
+  the same members, and `commit_answer` already makes that `refused`, a caller's `not_written`. Still
+  wanted: the node's log and the answer name who is not heard. A member not yet heard blocks until
+  heard or retired; one heard that shows no Dagda does not.
 - Louhi's tombstones are never swept, so the held sweep does not touch it.

@@ -28,7 +28,7 @@ and Decided 1). Projects alike but for `created_unix_ms` keep the earliest; quot
 `updated_unix_ms` the latest; stops always the earliest, a tie broken the same way on every node. The
 answer must not depend on the order the versions come in. The header,
 the tests and a stub that settles nothing are in the working tree, not committed; next, on one core
-of node-b (a queue wait is out): the red run (`Settle.*`), the rule itself, then the suite once. The rest of
+of whichever Pi comes free, built cold (a queue wait is out): the red run (`Settle.*`), the rule itself, then the suite once. The rest of
 settling (store port, API) and the audit's A and B wait for Dagda's keep-both on its `develop`, which
 at 17:00Z on 2026-12-24 it was not.
 

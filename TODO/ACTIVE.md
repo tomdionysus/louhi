@@ -33,13 +33,13 @@ update), the maintainer's ruling on a cluster of one applied.
    processes on loopback on one claimed Pi, under `/root/louhi-work`, removed afterwards. It makes two
    writes of one key unseen by each other and sees them settled; kills one node with SIGKILL mid-run,
    the log and the error naming it; starts it again and sees settling resume.
-3. At the 0.9.0 repin: `form_not_read` names members that have not said they read the form, not one that is
-   simply away. Check which field of Dagda's converged-read evidence (not yet written) names an away
-   member, and test that case, red first.
-
-A write short of its majority carries only counts in Dagda's evidence (`held`, `needed`, `members`), so
-its error cannot name who is away until Dagda gives it: asked of Dagda by the coordinating session,
-2026-12-24. Until then the run reports exactly what the error says.
+3. At the 0.9.0 repin, red first: a write short of its majority names the members not seen to hold it.
+   Dagda's `MutationEvidence` gains two lists for it, filled with `short_of_majority` (the
+   coordinating session, 2026-12-24): `not_offered`, members inactive in the writer's roster, and
+   `unconfirmed`, offered with no confirmation in time. Neither proves a node down, so
+   `commit_answer`'s words are "not seen to hold it". Until then that error has only Dagda's counts,
+   and the cluster run reports exactly what it says. (`form_not_read` is another matter: members
+   that have not said they read the form.)
 
 The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates

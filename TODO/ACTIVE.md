@@ -14,8 +14,9 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**State (2026-12-24):** `develop` is at `47d7e5f`, its hosted run green, and this branch has it
-merged in and passes whole (512 passed, 3 skipped). Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+**State (2026-12-24):** `develop` is at `1e76987` (the agent's warnings, the last item the custody
+run left) and is merged in here; this branch last passed whole before that merge (512 passed, 3
+skipped) and is next built when Dagda's or Lugh's tag gives it a reason. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
@@ -76,14 +77,6 @@ settle before the agent uses them: proxy ARP answers are delayed at random by up
 traffic between tasks on a real node, which a private namespace cannot show; `louhi-node` runs as
 `louhi`, and its unit grants CAP_SYS_ADMIN but not CAP_NET_ADMIN, which `ip` and `nft` need. The
 VRF attach has not run on a kernel. The two runs approved are spent: another needs the maintainer's yes.
-
-**In progress, on `feature/quiet-agent` off `develop`** (cut 2026-12-24, nothing written yet): with
-no Docker socket the agent logs five warnings a second. Read in `agent/agent.cpp`: two one-second
-loops run at once, the lost event stream's (`watch`, one warning and a pass) and the failed list's
-(`pass`, `wake_at`), and each pass logs both "cannot describe" and "cannot list". The mend is under
-Decisions (2026-12-24, "A runtime that does not answer"). Steps: a test in `test/agent_test.cpp`
-with a log sink that keeps its lines and `FakeDriver` failing, red once; the mend; the gate once;
-land on `develop`; take it in here.
 
 Owed to Louhi on its return (the coordinating session, 2026-12-23), for the record: Dagda 0.9.0
 is DurableStore on Dannan 0.15.0 and 0.10.0 is v20 with P0 stages 2 to 4 on Dannan 0.16.0, both
@@ -250,7 +243,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
-| Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress |
+| Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | B3 principal events | none | no |
 
@@ -568,9 +561,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     the API's form of a task does not change before Dannan 0.16.0's kit.
   - The node's status counts such a task but not its CPU and memory, which only the definition
     says: a small undercount while it lasts.
-- 2026-12-24 (this session's): **A runtime that does not answer is logged when it starts, when the
-  error changes, and once when it answers again**, for each of the event stream, describe, list and
-  volumes. The retries stay at one a second: the socket is local and cheap to ask, and a slower
-  retry would leave tasks unwatched for longer after a Docker restart. A list that works does not
-  prove the stream does, so a stream that keeps dropping is told apart from one lost again after a
-  long life by how long it lasted, not by the list.
+- 2026-12-24 (this session's): **A runtime that does not answer is warned of when a call begins to
+  fail and when its error changes; each further try is logged at debug.** That containers or volumes
+  are listed again is said once; a description that works logs the runtime's own line; nothing says
+  a stream was taken up, so a stream lost within the longest backoff of being asked for is the same
+  outage, and one that lasted longer a new one. The retries stay at one a second: the socket is
+  local and cheap to ask, and a slower retry would leave tasks unwatched for longer after a Docker
+  restart.

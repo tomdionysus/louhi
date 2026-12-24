@@ -46,6 +46,16 @@ class FakeDriver final : public runtime::Driver {
     std::lock_guard<std::mutex> lock(_mutex);
     _failures[operation] = std::move(error);
   }
+  // Every call of `operation` fails so until mend(), as when the runtime is
+  // not there. "watch" loses each stream as soon as it is asked for.
+  void fail_every(const std::string& operation, runtime::Error error) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _lasting[operation] = std::move(error);
+  }
+  void mend() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _lasting.clear();
+  }
   // Every resolve() from now on is answered only by release_resolves().
   void hold_resolves() {
     std::lock_guard<std::mutex> lock(_mutex);
@@ -310,6 +320,10 @@ class FakeDriver final : public runtime::Driver {
     std::lock_guard<std::mutex> lock(_mutex);
     _calls.push_back("watch");
     const uint64_t id = ++_next_watch;
+    if (const auto failing = _lasting.find("watch"); failing != _lasting.end()) {
+      boost::asio::post(executor, [lost = std::move(lost), error = failing->second] { lost(error); });
+      return id;
+    }
     _watchers[id] = Watcher{std::move(executor), std::move(event), std::move(lost)};
     return id;
   }
@@ -329,6 +343,7 @@ class FakeDriver final : public runtime::Driver {
   std::optional<runtime::Error> take(const std::string& operation, const std::string& subject) {
     std::lock_guard<std::mutex> lock(_mutex);
     _calls.push_back(subject.empty() ? operation : operation + " " + subject);
+    if (const auto lasting = _lasting.find(operation); lasting != _lasting.end()) return lasting->second;
     const auto found = _failures.find(operation);
     if (found == _failures.end()) return std::nullopt;
     auto error = found->second;
@@ -361,6 +376,7 @@ class FakeDriver final : public runtime::Driver {
   std::map<std::string, runtime::VolumeSpec> _volumes;
   std::map<std::string, std::vector<runtime::LogLine>> _logs;
   std::map<std::string, runtime::Error> _failures;
+  std::map<std::string, runtime::Error> _lasting;
   std::set<std::string> _refused_images;
   std::map<uint64_t, Watcher> _watchers;
   std::vector<std::string> _calls;

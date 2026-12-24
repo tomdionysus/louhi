@@ -152,6 +152,11 @@ class Agent : public std::enable_shared_from_this<Agent> {
   void finish_pass();
   void with_runtime(std::function<void()> then);
   void watch();
+  // A call of the runtime failed: warned of when it begins to fail or its
+  // error changes, at debug for each try after that.
+  void failing(const std::string& what, const std::string& error);
+  // It answered: said once if it was failing.
+  void answered(const std::string& what, const std::string& now);
   std::vector<Step> plan(const std::vector<Assignment>& assignments, const std::vector<runtime::ContainerInfo>& containers,
                          const std::vector<runtime::VolumeInfo>& volumes);
   Step handle(const Assignment& assignment, std::vector<runtime::ContainerInfo> observed, std::vector<std::string> volumes);
@@ -184,6 +189,10 @@ class Agent : public std::enable_shared_from_this<Agent> {
   bool _stopping = false;
   std::optional<TimePoint> _wake;
   std::optional<uint64_t> _watch;
+  // When the event stream was last asked for.
+  TimePoint _watched_at{};
+  // What of the runtime is failing, each with the error last warned of.
+  std::map<std::string, std::string> _failing;
   std::vector<std::function<void()>> _on_stopped;
 
   std::atomic<uint64_t> _passes{0};

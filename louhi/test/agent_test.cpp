@@ -25,6 +25,8 @@
 // - a pass that cannot describe the runtime, or list its containers or
 //   volumes, launches nothing and tries again after the backoff;
 // - runtime events only prompt a pass; a lost event stream is watched again;
+// - a runtime that does not answer is tried again every backoff, and warned of
+//   when it stops answering or its error changes, not at every try;
 // - a status is reported only when it changes, each with a higher sequence.
 // Driven by a fake runtime and stepped clocks: no sleep anywhere.
 
@@ -82,6 +84,32 @@ class RecordedReports final : public Reports {
   std::vector<model::TaskStatus> _all;
 };
 
+// Every line logged, with its level.
+class RecordedLog final : public dannan::status::LogSink {
+ public:
+  bool enabled(dannan::status::LogLevel) const noexcept override { return true; }
+  void write(dannan::status::LogLevel level, std::string_view, std::string_view message) override {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _lines.emplace_back(level, message);
+  }
+  std::vector<std::string> at(dannan::status::LogLevel level) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    std::vector<std::string> out;
+    for (const auto& [l, message] : _lines)
+      if (l == level) out.push_back(message);
+    return out;
+  }
+  std::vector<std::string> warnings() { return at(dannan::status::LogLevel::warn); }
+  void clear() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _lines.clear();
+  }
+
+ private:
+  std::mutex _mutex;
+  std::vector<std::pair<dannan::status::LogLevel, std::string>> _lines;
+};
+
 const model::NodeId self_node = test::node_id(0x22);
 
 Assignment assignment(uint8_t id, std::string service = "frontend") {
@@ -97,6 +125,7 @@ struct AgentTest : ::testing::Test {
   test::FakeDriver driver;
   test::FakeDesired desired;
   RecordedReports reports;
+  std::shared_ptr<RecordedLog> log = std::make_shared<RecordedLog>();
   dannan::test::SteppedTime time;
   dannan::test::SteppedWall wall;
   test::Timers timers{time};
@@ -112,8 +141,7 @@ struct AgentTest : ::testing::Test {
 
   void make_agent() {
     Clock clock{&time, &wall, [this](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); }};
-    agent = std::make_shared<Agent>(driver, desired, reports, self_node, clock, io.get_executor(),
-                                    dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "agent"), policy);
+    agent = std::make_shared<Agent>(driver, desired, reports, self_node, clock, io.get_executor(), dannan::status::ScopedLogger(log, "agent"), policy);
   }
   // Runs everything ready, until nothing is.
   void settle() {
@@ -668,6 +696,61 @@ TEST_F(AgentTest, APassThatCannotListVolumesTriesAgainAfterTheBackoff) {
   EXPECT_TRUE(reports.all().empty());
   advance(seconds(1));
   EXPECT_EQ(reports.last().state, model::TaskState::running);
+}
+
+TEST_F(AgentTest, ARuntimeThatIsNotThereIsWarnedOfOnceAndTriedUntilItIs) {
+  const runtime::Error gone{runtime::Error::Kind::unavailable, "the socket is not there"};
+  for (const char* operation : {"watch", "describe", "list"}) driver.fail_every(operation, gone);
+  desired.set({assignment(1)});
+  start();
+  EXPECT_EQ(log->warnings().size(), 3u) << "the stream, the description and the list, once each";
+  driver.clear_calls();
+  log->clear();
+  for (int i = 0; i < 10; ++i) advance(seconds(1));
+  EXPECT_EQ(log->warnings(), std::vector<std::string>{});
+  const auto calls = driver.calls();
+  EXPECT_EQ(std::count(calls.begin(), calls.end(), "watch"), 10) << "still tried every backoff";
+
+  // It answers: said once, and the task launched within a backoff.
+  driver.mend();
+  advance(seconds(1));
+  EXPECT_EQ(reports.last().state, model::TaskState::running);
+  const auto told = log->at(dannan::status::LogLevel::info);
+  EXPECT_EQ(std::count(told.begin(), told.end(), "the runtime lists containers again"), 1);
+
+  // Gone again, with the same error: a new outage, so warned of again.
+  log->clear();
+  driver.fail_every("list", gone);
+  pass();
+  pass();
+  EXPECT_EQ(log->warnings().size(), 1u);
+}
+
+TEST_F(AgentTest, ARuntimeWhoseErrorChangesIsWarnedOfAgain) {
+  driver.fail_every("list", {runtime::Error::Kind::unavailable, "the socket is not there"});
+  start();
+  log->clear();
+  driver.fail_every("list", {runtime::Error::Kind::refused, "permission denied"});
+  advance(seconds(1));
+  advance(seconds(1));
+  ASSERT_EQ(log->warnings().size(), 1u);
+  EXPECT_NE(log->warnings()[0].find("permission denied"), std::string::npos);
+}
+
+TEST_F(AgentTest, AStreamThatKeepsDroppingIsWarnedOfOnceAndOneLostAfterLastingAgain) {
+  start();
+  for (int i = 0; i < 5; ++i) {
+    driver.lose_watchers();
+    settle();
+    advance(seconds(1));
+    ASSERT_EQ(driver.watchers(), 1u);
+  }
+  EXPECT_EQ(log->warnings().size(), 1u);
+  // This one outlasts the longest backoff before it is lost.
+  advance(policy.restarts.max_backoff);
+  driver.lose_watchers();
+  settle();
+  EXPECT_EQ(log->warnings().size(), 2u);
 }
 
 TEST_F(AgentTest, APassBeforeALaunchsBackoffWaitsSayingWhy) {

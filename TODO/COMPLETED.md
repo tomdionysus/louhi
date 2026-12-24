@@ -4,6 +4,17 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The agent warns once of a runtime that does not answer (2026-12-24)
+
+Left by the custody run: with no Docker socket the agent logged five warnings a second, two retry
+loops at once (the lost event stream's, and the failed list's) and two warnings a pass. It now warns
+when a call of the runtime begins to fail and when its error changes, logs each further try at debug,
+and says once that containers or volumes are listed again. It still tries every second. A stream
+that is lost again within the longest backoff (a minute) is the same outage, since nothing says that
+a stream was taken up. Three tests red on the old code, one run, then green. Gate on node-b, one
+core, one run of each: g++ and clang 505 passed, 3 skipped (project quotas twice, the network
+drivers' kernel test); check and tidy clean. Not run: a node whose Docker is really stopped.
+
 ## A task names its definition's digest (2026-12-24)
 
 Found by reading, while designing how records two nodes wrote at once are settled: both sides of a

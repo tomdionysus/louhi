@@ -573,6 +573,12 @@ without one.
 | `GET /v1/status` | (none) | any `louhi:` scope; this node's view, its detail for `louhi:admin` only |
 | `GET /v1/openapi.json` | (none) | any `louhi:` scope; the OpenAPI 3.1 document, written from the route table |
 
+The table is `/v1`, which stays for one release once `/api/v1` ships. `/api/v1` is the form Tir Admin reads, built
+on Dannan's admin kit, and its table is the README's ("The API is also served under `/api/v1`"), the one copy. Where the two
+differ (2026-12-25): a project is made by `POST` and changed by `PUT`, and a change names the version read;
+definitions are one list of every revision; nodes need `louhi:read`, not `louhi:admin`; errors are nested,
+`{"error": {"code", "message"}}`; a refused token is not told why.
+
 - The actions are `read`, `register` and `run` (the maintainer, 2026-11-15);
   `louhi:admin` grants everything and `louhi:{project}:*` every action in
   one project. A scope that does not parse is skipped, as Lir skips one.

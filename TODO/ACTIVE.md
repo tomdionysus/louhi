@@ -29,7 +29,8 @@ dashboard settings, the users and the page is under no test and is to be seen th
    - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
      build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
      real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
-     Tir Admin to mount. It is left alone until Tir Admin says the trial ends; then, on node-b,
+     Tir Admin, which has it mounted through its three proxies (2026-12-25; the screens not yet seen in its
+     console). It is left alone until Tir Admin says the trial ends; then, on node-b,
      `trial-start-remote.sh remove` (in `/root/louhi-work`; here in `build/`), the light claim `trial-node` released
      (renewed until then), and `/root/louhi-work/trial` removed. After a reboot of node-b the same script starts it. No
      containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Not yet seen: `louhi:admin`
@@ -44,9 +45,13 @@ dashboard settings, the users and the page is under no test and is to be seen th
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
      as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none
      is addressed. Only a service's task parks and there are no services yet, so it may follow the rest.
-2. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `louhi-ctl`
-   for what it assumes of `/v1`, and the design's endpoint table. Each section
-   of the page names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.
+2. Tell Tir Admin, with the scope form and that a project is made by `POST`. Each section of the page names its
+   own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.
+3. `louhi-ctl` onto `/api/v1`, before the release that drops `/v1`: every command calls `/v1` today (`command()`,
+   `louhi/ctl/ctl.cpp:552`), so nothing breaks while both are served. Not one for one: `put-project` makes or changes, where
+   `/api/v1` makes by `POST` and changes by `PUT` with the version read; `put-quota` likewise needs the version;
+   `list-task-definition-families` and `list-task-definitions` have no route of their own, only one list of every
+   revision. Its settling commands need `/api/v1` in any case, so they come with this move.
 
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
@@ -373,12 +378,11 @@ elsewhere.
 
 ## Decisions
 
+All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
+
 - **The trial's idle node runs as a transient systemd unit** (the maintainer, 2026-12-25), not an installed one: it
   outlives a session and leaves nothing on the machine. For this trial only. It logs at `warn`, because an unfounded
   cluster logs two INFO lines a second.
-
-All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
-
 - **How `/api/v1` is built** (this session's, 2026-12-25; the scope form is for the maintainer to confirm
   before the merge):
   - Scopes: the kit takes one fixed scope for a route and Louhi's name a project. So Louhi's verifier gives

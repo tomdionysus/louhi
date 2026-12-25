@@ -15,6 +15,7 @@ add_executable(louhi_tests
   api_admin_auth_test.cpp
   api_admin_errors_test.cpp
   api_admin_projects_test.cpp
+  api_admin_tasks_test.cpp
   api_auth_test.cpp
   api_http_test.cpp
   api_json_test.cpp

@@ -19,6 +19,7 @@ add_library(louhi STATIC
   api/admin_auth.cpp
   api/admin_errors.cpp
   api/admin_routes.cpp
+  api/admin_task_routes.cpp
   api/api.cpp
   api/auth.cpp
   api/client.cpp

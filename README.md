@@ -485,8 +485,8 @@ token with none of them is refused on every route (403).
 | `POST /v1/projects/{project}/tasks/{task}/stop` | StopTask | `louhi:{project}:run` |
 | `GET /v1/projects/{project}/tasks/{task}/logs` | GetTaskLogs | `louhi:{project}:read` |
 
-Projects and quotas are also served under `/api/v1`, in the form Tir Admin reads; the rest
-follows there, and `/v1` stays for a release beside it.
+The API is also served under `/api/v1`, in the form Tir Admin reads, and `/v1` stays for a
+release beside it.
 
 | Method and path | Does | Scope |
 |---|---|---|
@@ -496,6 +496,15 @@ follows there, and `/v1` stays for a release beside it.
 | `PUT /api/v1/projects/{project}` | changes it; makes none | `louhi:admin` |
 | `GET /api/v1/projects/{project}/quota` | what it may use at once: zeros where none is set | `louhi:{project}:read` |
 | `PUT /api/v1/projects/{project}/quota` | sets that | `louhi:admin` |
+| `GET /api/v1/projects/{project}/task-definitions` | every revision of every family, one list | `louhi:{project}:read` |
+| `POST /api/v1/projects/{project}/task-definitions` | registers a family's next revision | `louhi:{project}:register` |
+| `GET /api/v1/projects/{project}/task-definitions/{family}/{revision}` | one revision | `louhi:{project}:read` |
+| `GET /api/v1/projects/{project}/tasks` | the project's tasks | `louhi:{project}:read` |
+| `POST /api/v1/projects/{project}/tasks` | runs tasks | `louhi:{project}:run` |
+| `GET /api/v1/projects/{project}/tasks/{task}` | the task, and its status as each node reported it | `louhi:{project}:read` |
+| `POST /api/v1/projects/{project}/tasks/{task}/stop` | stops it | `louhi:{project}:run` |
+| `GET /api/v1/projects/{project}/tasks/{task}/logs` | what one of its containers wrote | `louhi:{project}:read` |
+| `GET /api/v1/nodes` | the cluster's nodes, as each last reported itself | `louhi:read` |
 
 There, a list is `{"items": [...], "next": cursor or null}`, taking `limit`, `cursor`, `sort`,
 `q` and `filter[field]`. A `PUT` carries the `ETag` it was read with in `If-Match`: without

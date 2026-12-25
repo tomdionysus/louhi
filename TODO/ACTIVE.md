@@ -24,12 +24,20 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 the dashboard settings is under no test and is to be seen there. Next, in order:
 1. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
-   session is one node's memory: a request that lands on another node signs on again. Read for, nothing
-   written yet. To write, tests first: the users' setting (`admin.users`, a `Kind::node`, file and
-   `secrets.yaml` only) behind the kit's `UserStore`; a worker pool of the program's own, stopped before the
-   sign-on is destroyed; `password` in the manifest; the page at `/` through `beside`, without
-   taking the API's own 404s; `parse()` letting users stand in for an issuer (Decisions, 2026-12-25); the
-   page's sign-in form (`dashboard/app/main.tsx` has none); README, man page and example configuration.
+   session is one node's memory: a request that lands on another node signs on again. All reading is done
+   and nothing is written. Tests first, then:
+   - The users (`admin.users`, a `Kind::node`, file and `secrets.yaml` only) behind the kit's `UserStore`,
+     in an adapter of Louhi's that puts each one's scopes through `Grant` and `scopes_in_force`, as
+     `AdminVerifier` does a token's: without it a user with a project's scope alone lacks what the
+     project routes ask for.
+   - The page after every other route, since its `/{path...}` answers the index for any path without an
+     extension and the first route that matches wins. `HttpServer`'s `beside` moves after `/v1`, and GET
+     and HEAD on `/api/{path...}` go before the page to answer the kit's own 404.
+   - In the program: a hashing pool of its own, stopped before the sign-on is destroyed; an `EvpHash` of
+     SHA3-256 for the sign-on, as the suite's hash is SHA-384; `password` in the manifest; `parse()`
+     letting users stand in for an issuer (Decisions, 2026-12-25), with a `TokenVerifier` that refuses all
+     for `/v1` when there is none.
+   - The page's sign-in form (`dashboard/app/main.tsx` has none), README, man page, example configuration.
 2. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
 3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
    client for what they assume of `/v1`, and the design's endpoint table. Each section

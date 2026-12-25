@@ -94,11 +94,11 @@ update), the maintainer's ruling on a cluster of one applied.
      3. Red: `LOUHI_TOP=<repo>/build/red-160` with `build/pi.sh`, `LOUHI_PI_DIR=/root/louhi-work/d160`,
         filter `ScopesInForce*:AdminSignin*:AdminErrors*`. Then green from the tree itself, then the
         whole suite once. Commit, push to both.
-     4. The routes under `/api/v1`, projects and quotas first. The tests are written, in no build
-        yet and not run: `louhi/test/api_admin_projects_test.cpp` (`AdminProjects`, 13). They name what
-        is still to be written: `api::AdminRoutes(store, wall, hash, executor, logger)` in
-        `api/admin_routes.h` with `add(dannan::admin::Api&)`, and a last parameter of `HttpServer`, the
-        kit's `Api*`, none by default. See them red over empty bodies first, as the others.
+     4. The routes under `/api/v1`, projects and quotas first. Tests and code are written, neither
+        compiled nor run: `louhi/test/api_admin_projects_test.cpp` (`AdminProjects`, 14),
+        `api/admin_routes.h` (`api::AdminRoutes`) and `HttpServer`'s last parameter, the kit's `Api*`,
+        none by default. The red run is `build/red-160/`: no routes, and `/v1`'s body bounded by the
+        core. The node's root does not make the kit's `Api` yet. Then definitions, tasks and nodes.
    - **How `/api/v1` differs from `/v1`, from the contract** (its `PUT` always needs `If-Match`):
      - A project is made by `POST /api/v1/projects` (201; 409 `duplicate` when the name is taken) and
        only changed by `PUT`, which answers 404 for one that is not there.
@@ -106,8 +106,8 @@ update), the maintainer's ruling on a cluster of one applied.
        allows none and a project with no quota may run nothing, so it says the same, and its first
        quota has something to match.
      - The `ETag` is the kit's `etag_of` over the JSON answered. `If-Match` is judged on this node's
-       copy. Two changes on one node at once must not both pass it: owed a test with a store that
-       holds its writes, and the second refused `busy`.
+       copy. Two changes to one record on one node at once must not both pass it: the second is
+       refused `busy` while the first is being written.
      - The kit's routes go on the router first, then `/v1`. Dannan's server has one error body for the
        whole server and is not told the path, so with the kit it is the nested one; `/v1` answers its
        own 413 and unknown methods, to stay flat for its one release. A malformed or late head has no

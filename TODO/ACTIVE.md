@@ -68,7 +68,8 @@ dashboard settings, the users and the page is under no test and is to be seen th
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
 
-**The private prefix** for this branch is on node-a, node-b and node-c, the same files on each, `/root/louhi-work/stack-160/root/usr`, built by
+**The private prefix** for this branch is on node-a, node-b, node-c and node-e (copied there for the trial,
+2026-12-25), the same files on each, `/root/louhi-work/stack-160/root/usr`, built by
 `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`; on another Pi it
 is built again. The set compiles; the three libraries' own tests were not run on it. Louhi's runs use
 `build/pi.sh` with `LOUHI_PI_DIR=/root/louhi-work/d160` and `LOUHI_PI_PREFIX` that prefix.

@@ -206,6 +206,17 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    an option with a documented default and never zero; an idle node gives background work all; a
    share that rises with the backlog; a test for each kind of progress under sustained API load.
    After the plugin's server side (in hand), which the maintainer puts first.
+13. **Room for Lugh's post-quantum tokens** (Tir Admin and the coordinating session, 2026-12-25): about 5 KiB
+   each, and over 12 with a proof beside them. After item 12 unless Lugh's change comes first.
+   - The whole request head is held to 16 KiB (`HttpConfig::maximum_header`, `louhi/api/http.h:63`). At least
+     16 KiB of headers is asked for; proposed: 64 KiB, Dannan's default, so that the services agree. At 256
+     connections a listener that is at most 16 MiB of heads. Red first: a request with 20 KiB of headers is
+     answered, on `/v1` and `/api/v1`. A token itself is held to 16 KiB (`max_token`,
+     `louhi/api/auth.cpp:21`), which is enough for those sizes.
+   - A token bound to a key (`cnf`) is refused on `/v1` and `/api/v1` alike, by design, since Louhi cannot
+     check the binding (`louhi/api/auth.cpp:113`). If Lugh's tokens come bound, with a proof in the request,
+     Louhi must check the proof before it can take them; the check belongs once, in Lugh's client or
+     Dannan's kit (stack rule 3). Asked of Tir Admin: whether the console's tokens are bound.
 
 ## Waiting on others
 

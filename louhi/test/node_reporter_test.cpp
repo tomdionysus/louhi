@@ -217,7 +217,7 @@ TEST_F(NodeReporter, AStoreNotYetWholeDegradesTheNode) {
   store.unready = true;
   start();
   EXPECT_EQ(check("louhi.store").health, Health::degraded);
-  EXPECT_EQ(check("louhi.store").reason, "the store holds only what was declared since this node started");
+  EXPECT_EQ(check("louhi.store").reason, "the store may lack records that the cluster holds");
   EXPECT_EQ(check("louhi.runtime").health, Health::ready);
 
   store.unready = false;

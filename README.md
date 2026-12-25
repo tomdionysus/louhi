@@ -169,8 +169,10 @@ every `--node-status-ms` when that is given (none otherwise), and logs through
 read, is kept up to date every 10 seconds whatever is printed. The same facts are two checks in
 the node's `health`, which its peers also see: `louhi.runtime`, `not_ready` when no task can
 be launched here and `degraded` when tasks run without a limit the runtime should enforce,
-and `louhi.store`, `degraded` while the store holds only what was declared since the node
-started. A check not renewed for 30 seconds reads as `not_ready`. It runs until SIGTERM or
+and `louhi.store`, `degraded` while the store may lack records that the cluster holds: until
+a node has caught up with its peers, and always with `--store-memory`. A node that cannot catch
+up logs the ids of the members it has not heard, each time its question of up to 30 seconds ends.
+A check not renewed for 30 seconds reads as `not_ready`. It runs until SIGTERM or
 SIGINT (or for `--node-seconds`), then lets the pass in hand finish for up to
 `--node-drain-ms`; a second signal stops it at once. Stopping it leaves the tasks running;
 started again, it adopts them.

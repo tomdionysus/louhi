@@ -281,5 +281,5 @@ TEST(NodeStatus, AStoreThatIsNotWholeIsNotTheRuntimesFault) {
   EXPECT_EQ(checks[0].reason, "");
   EXPECT_EQ(checks[1].name, "louhi.store");
   EXPECT_EQ(checks[1].health, dannan::status::Health::degraded);
-  EXPECT_EQ(checks[1].reason, "the store holds only what was declared since this node started");
+  EXPECT_EQ(checks[1].reason, "the store may lack records that the cluster holds");
 }

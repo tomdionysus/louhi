@@ -17,7 +17,7 @@ namespace louhi::node {
 
 namespace {
 
-constexpr const char* kStoreNotWhole = "the store holds only what was declared since this node started";
+constexpr const char* kStoreNotWhole = "the store may lack records that the cluster holds";
 
 // Text from outside, cut to `maximum` bytes and stopped at any NUL.
 std::string bounded(const std::string& text, size_t maximum) {

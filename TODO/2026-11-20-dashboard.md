@@ -106,8 +106,9 @@ its own screen.
    the members, Lir's connection and the runtime's limits wait for an
    interface the Api is given. Still to do: `/v1/nodes/{node}`, task
    events, unpark (no dependency).
-3. Password sign-in, taken with Dannan 0.16.0's admin kit; none of it is written here.
+3. Password sign-in, taken with Dannan 0.16.0's admin kit; none of it is written here. In hand
+   from 2026-12-25, built ahead on Dannan's `develop`, merged after the tag.
 4. Done (2026-12-23), ahead of 3 and the rest of 2: the screens, on `tir-admin-ui`,
    with both entries, written against `/v1` as it stands,
    and tested against a stand-in of it (`dashboard/`).
-5. Static serving and the SPA fallback, on Dannan's HTTP core (Q1).
+5. Static serving and the SPA fallback, on Dannan's HTTP core (Q1). In hand with 3.

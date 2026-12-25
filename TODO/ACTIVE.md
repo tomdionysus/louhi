@@ -47,8 +47,13 @@ update), the maintainer's ruling on a cluster of one applied.
    the maintainer's higher priority). This plan had it blocked on Dannan 0.16.0, wrongly: the kit,
    `dannan::admin`, is on Dannan's `develop` (`docs/guide/admin.md` there). On `feature/admin-kit`, to be cut
    from this branch; merged only after the tags of Dannan 0.16.0 and Dagda 0.9.0, nothing packaged on it.
-   - The pair to build on: Dannan `5ad4c7ea` with Dagda `c32134309`, which Fintan's suite passed on
-     (the coordinating session). Dagda 0.9.0 will itself repin onto Dannan 0.16.0: one rebuild then.
+   - What to build on: Dannan `develop` at `c5f15a453`, with Dagda `31dd64440` merged with its
+     `feature/dannan-0160` (`48b105b7c`) in a private clone, `build/dagda-trial.git`, tag `trial-160`
+     (`017b76403`). It merges with no text conflict; whether it compiles is not known yet. The pair the
+     coordinating session named (Dannan `5ad4c7ea`, Dagda `c32134309`) does not serve: that Dagda is from
+     before keep-both, that Dannan from before the kit's password sign-on. Dagda has been asked for a
+     commit of its own with both; if it names one, take that. The trial tree is never pinned or published.
+     Dagda 0.9.0 will itself repin onto Dannan 0.16.0: one rebuild then.
    - Steps: (a) a private prefix of the pair, with Lugh's client on the same Dannan, on any free Pi, and
      Louhi's suite as it stands; (b) `/api/v1` through `admin::Api`, nested errors, `/v1` kept as it is
      for one release; (c) `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and
@@ -71,8 +76,8 @@ Dagda's 0.9.0 tag.
   `updated_unix_ms` the latest; stops always the earliest, a tie broken alike on every node. The
   answer does not depend on the order the versions come in.
 - Gap A's tests are `MajorityTest.*` in `louhi/test/store_dagda_space_test.cpp`; one shows what B rests
-  on, a retire on a running node. The README is written for A. B's route waits for the kit.
-- A space founded from here on keeps both by default. Settling's routes wait for the kit.
+  on, a retire on a running node. The README is written for A. B's route comes with item 4.
+- A space founded from here on keeps both by default. Settling's routes come with item 4.
 
 **The node audit is answered (2026-12-24)**, on paper, against the order the coordinator relays as the
 maintainer's: any number of nodes; nodes come and go; nodes add redundancy and capacity; no node
@@ -105,7 +110,7 @@ Item 5 must run `agree::Admission` from the start, or the genesis set holds the 
 **The Tir Admin plugin's screens are done** (`COMPLETED.md`; its server side is item 4 above); Tir Admin has mounted the
 built module in its console, and will again once Louhi serves it. What is left of it,
 with its CI job done:
-1. With Dannan 0.16.0's kit (Next, item 10): Louhi serves the manifest and module and answers
+1. In hand, item 4 above: Louhi serves the manifest and module and answers
    CORS, and the standalone page signs in. `whoami`, `cluster` and `dannan/*` come then too: each
    section then names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as
    granted and `louhi:admin` includes every other (Tir Admin, 2026-12-23). Until then no section
@@ -315,7 +320,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
    Louhi's already, which had to come first. Left: CORS from Dannan's HTTP core (0.16.0),
    never written here: the origins configured, none by default.
 10. **The dashboard, served by Louhi** (`2026-11-20-dashboard.md`): the manifest, the module, the
-   standalone page's files and its sign-in, on Dannan 0.16.0's kit, after 9. The screens
+   standalone page's files and its sign-in, on Dannan 0.16.0's kit, after 9 (both in hand, item 4 above). The screens
    themselves are item 1 and do not wait.
 11. **The IoC check onto Dannan's mechanism**, at the repin that has it
    (0.16.0 is asked for), with the one IoC finding left (below).

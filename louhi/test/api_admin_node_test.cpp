@@ -115,10 +115,18 @@ TEST(AdminNode, AMemberHasItsAddressAndVersionWhereTheyAreKnown) {
 }
 
 TEST(AdminNode, TheManifestIsServedAsItsBuildWroteIt) {
-  const auto found = api::admin_manifest(R"({"contract":1,"version":"0.4.0","entry":"/assets/plugin-a1.js","later":true})", "/assets/");
+  const auto found = api::admin_manifest(R"({"contract":1,"version":"0.4.0","entry":"/assets/plugin-a1.js","later":true})", "/assets/", "");
   ASSERT_TRUE(found.contains("entry"));
   EXPECT_EQ(found.at("entry"), "/assets/plugin-a1.js");
   EXPECT_TRUE(found.contains("later"));
+}
+
+TEST(AdminNode, TheManifestSaysWhereAPasswordSignsOnAsTheNodeKnowsIt) {
+  const char* text = R"({"contract":1,"version":"0.4.0","entry":"/assets/p.js","password":"/other"})";
+  const auto with = api::admin_manifest(text, "/assets/", "/session");
+  ASSERT_TRUE(with.contains("password"));
+  EXPECT_EQ(with.at("password"), "/session");
+  EXPECT_FALSE(api::admin_manifest(text, "/assets/", "").contains("password"));
 }
 
 TEST(AdminNode, AManifestTheConsoleCouldNotUseIsRefused) {
@@ -127,7 +135,7 @@ TEST(AdminNode, AManifestTheConsoleCouldNotUseIsRefused) {
         R"({"contract":1,"version":"","entry":"/assets/p.js"})", R"({"contract":1,"entry":"/assets/p.js"})", R"({"contract":1,"version":"1"})",
         R"({"contract":1,"version":"1","entry":"/other/p.js"})", R"({"contract":1,"version":"1","entry":"/assets/"})",
         R"({"contract":1,"version":"1","entry":"/assets/../p.js"})", R"({"contract":1,"version":"1","entry":"https://elsewhere/assets/p.js"})"})
-    EXPECT_THROW(api::admin_manifest(text, "/assets/"), std::invalid_argument) << text;
+    EXPECT_THROW(api::admin_manifest(text, "/assets/", ""), std::invalid_argument) << text;
 }
 
 }  // namespace louhi::test

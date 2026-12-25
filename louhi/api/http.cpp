@@ -188,10 +188,11 @@ http::Router HttpServer::State::routes() {
     // Its fallback answers what neither has. The methods no route of the Api
     // takes are given to the Api too, which refuses them in /v1's shape.
     admin->install(router);
-    if (beside) beside(router);
     for (const auto method :
          {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_, http::Verb::patch, http::Verb::head, http::Verb::options})
       router.add(method, "/v1/{path...}", handler, bounds);
+    // Last: the page takes every path no route before it has.
+    if (beside) beside(router);
     return router;
   }
   for (const auto method : {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_}) router.add(method, "/{path...}", handler, bounds);

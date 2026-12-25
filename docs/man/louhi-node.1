@@ -153,8 +153,18 @@ An origin whose pages may call the admin API, as a browser names it; may be
 repeated. None by default.
 .TP
 .B \-\-dashboard
-Serve the admin console's plugin, its manifest and module, on the API's listeners, from
-.BR \-\-dashboard-root .
+Serve the dashboard on the API's listeners, from
+.BR \-\-dashboard-root :
+its page, and the admin console's plugin, its manifest and module. The page's own
+addresses answer with the page unless
+.B dashboard.spa
+is false. Users who sign on with a password are listed under
+.B admin.users
+in
+.IR secrets.yaml ,
+each as
+.B dannan-admin user
+prints it; with one, the API needs no Lugh issuer.
 .TP
 .BI \-\-retire " NODE_ID"
 Take a node that has left for good out of this node's agreed roster, with this

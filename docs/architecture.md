@@ -101,8 +101,9 @@ Lir only an MQTT broker.
   table that the dispatch, the scope checks and the OpenAPI document are all read from.
   RunTask is admitted against the project's quota (tasks, CPU, memory) and takes a client
   token so a retry does not run twice.
-- **Sign-in.** Lugh access tokens only, verified offline against each trusted issuer's
-  keys, with no anonymous mode. What a token may do is its own claims: `louhi` among its
+- **Sign-in.** Lugh access tokens, verified offline against each trusted issuer's keys, with no
+  anonymous mode. `/api/v1` also takes the session a user configured on the node gets for a
+  password, for the dashboard's own page where there is no Lugh; `/v1` does not. What a token may do is its own claims: `louhi` among its
   audiences, and its scopes, until it expires. With no scope of Louhi's it is refused on
   every route.
 - **Admission registers.** The revision and quota registers on Dannan's agreement

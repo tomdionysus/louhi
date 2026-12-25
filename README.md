@@ -203,8 +203,10 @@ The settings, by key and flag (`louhi-node --help` lists every one):
 | `lugh.issuer` | `--lugh-issuer` | A trusted Lugh, as its tokens name it; a list |
 | `lugh.ca` | `--lugh-ca` | The roots the issuers' HTTPS chains to; the system's when absent |
 | `admin.cors_origins` | `--admin-cors-origin` | An origin whose pages may call `/api/v1`, as a browser names it (`https://admin.example`); a list, none by default |
-| `dashboard.enabled` | `--dashboard` | Serve the console plugin's manifest and module on the API's listeners (off) |
+| `admin.users` | none | Who signs on to `/api/v1` with a password, below; keep in `secrets.yaml` |
+| `dashboard.enabled` | `--dashboard` | Serve the dashboard on the API's listeners: its page at `/`, and the console plugin's manifest and module (off) |
 | `dashboard.root` | `--dashboard-root` | The built dashboard's directory (default `<prefix>/share/louhi/dashboard`): `tir-admin.json` and `assets/`. A node asked to serve one it cannot read does not start |
+| `dashboard.spa` | `--dashboard-spa` | Answer the page's own addresses with the page, so that one can be opened directly (on) |
 | `lir.enabled` | `--lir` | Publish events to Lir (a build with `LOUHI_BUILD_LIR` only) |
 | `lir.tls`, `lir.tls_trust` | `--lir-tls`, `--lir-tls-trust` | Reach Lir over TLS, and the roots its certificate chains to |
 | `lir.client_id` | `--lir-client-id` | This node's Lugh client, for its token to Lir |
@@ -253,8 +255,9 @@ runs on the node whose API took it (see Status).
 
 ### The API's listeners and Lugh issuers
 
-The API is served when at least one Lugh issuer and at least one listener are given; there
-is no anonymous sign-in, so a listener without an issuer is refused. For HTTPS, set
+The API is served when a listener is given and someone may sign in: at least one Lugh issuer, or
+at least one user in `admin.users`. There is no anonymous sign-in, so a listener with neither is
+refused. For HTTPS, set
 `api.https` with `api.tls_chain` and `api.tls_key`; HTTP and HTTPS may both be served. The
 chain must be ECDSA or Ed25519 throughout: one with an RSA certificate in it is refused. Keys
 are agreed by the post-quantum hybrid X25519MLKEM768 with every caller that has it, and by
@@ -277,6 +280,23 @@ tls:
 
 A token is accepted from any issuer listed in `lugh.issuer`, when `louhi` is among its
 audiences.
+
+A configured user signs on to `/api/v1`, and to the dashboard's page, with a password and no
+Lugh. `dannan-admin user NAME --scope louhi:admin`, from `dannan-tools`, asks for the password
+and prints the entry to put in `secrets.yaml`, which holds the password's Argon2id form and is a
+secret:
+
+```yaml
+admin:
+  users:
+    - {username: ada, argon2id: "$argon2id$...", scopes: [louhi:admin]}
+```
+
+`POST /session` answers a user name and password with a token, sent as any other is; `DELETE
+/session` ends it. A session lasts 12 hours, or 30 minutes unused, and is held in the memory of
+the node that gave it: another node, or that one restarted, asks for the password again. `/v1`
+takes an issuer's tokens only, so with no issuer it answers 401 to everything. A password sent to
+`api.http` is sent in clear, which the node warns of: use `api.https`.
 
 ### Events on Lir
 
@@ -511,7 +531,9 @@ release beside it.
 | `GET /health` | that the node answers | none |
 | `GET /ready` | whether it takes work: 503 while it does not, naming the checks and not their reasons | none |
 | `GET /.well-known/tir-admin.json` | the console plugin's manifest; 404 with no dashboard | none |
-| `GET /assets/{file}` | the plugin's module | none |
+| `GET /assets/{file}` | the plugin's module and the page's files | none |
+| `GET /` | the dashboard's page; 404 with no dashboard | none |
+| `POST /session`, `DELETE /session` | signs a configured user on and out; 404 with no `admin.users` | none |
 | `GET /api/v1/whoami` | who the token is, and its scopes | `louhi:read` |
 | `GET /api/v1/cluster` | the agreed roster: each node's address, state and version | `louhi:read` |
 | `GET /api/v1/node` | this node, and its checks with their reasons | `louhi:read` |

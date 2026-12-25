@@ -34,7 +34,7 @@
 //              [--registry DOMAIN]... [--registry-credential DOMAIN=USER:PASSWORD]...
 //              [--api-http HOST:PORT] [--api-https HOST:PORT --api-tls-chain FILE --api-tls-key FILE]
 //              [--lugh-issuer URL]... [--lugh-ca FILE]
-//              [--admin-cors-origin ORIGIN]... [--dashboard [--dashboard-root DIR]]
+//              [--admin-cors-origin ORIGIN]... [--dashboard [--dashboard-root DIR] [--dashboard-spa false]]
 //              [--lir [--lir-tls [--lir-tls-trust FILE]]
 //               [--lir-client-id ID (--lir-client-key DER --lir-client-kid KID | --lir-client-secret S)]]
 //   louhi-node --version | --help
@@ -56,10 +56,11 @@
 // token from the Lugh issuers, by the client-credentials grant, trying each in
 // turn (Lugh's TokenSource); without it, with no password.
 //
-// The API (design, "API and sign-on") is served when at least one Lugh
-// issuer and at least one of --api-http and --api-https are given; sign-in
-// is by the Lugh plugin only, so without an issuer there is no API. A build
-// without the plugin (LOUHI_BUILD_LUGH off) serves none.
+// The API (design, "API and sign-on") is served when at least one of
+// --api-http and --api-https is given, and someone may sign in: at least one
+// Lugh issuer, or at least one user in the file's admin.users, who signs on to
+// the admin API with a password. /v1 takes an issuer's tokens only. A build
+// without the Lugh plugin (LOUHI_BUILD_LUGH off) serves no API.
 //
 // Images come only from the registries listed (--registry, by domain;
 // docker.io for Docker Hub): none listed allows none. A tag is resolved to a
@@ -73,6 +74,7 @@
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
+#include <boost/asio/thread_pool.hpp>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -93,9 +95,11 @@
 #include "dannan/admin/api.h"
 #include "dannan/admin/common.h"
 #include "dannan/admin/dannan_routes.h"
+#include "dannan/admin/sign_on.h"
 #include "dannan/config/config.h"
 #include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/adapters.h"
 #include "dannan/crypto/openssl/standard.h"
 #include "dannan/crypto/relaxation.h"
 #include "dannan/http/static_site.h"
@@ -110,6 +114,7 @@
 #include "louhi/agent/store_bindings.h"
 #include "louhi/api/admin_auth.h"
 #include "louhi/api/admin_node.h"
+#include "louhi/api/admin_page.h"
 #include "louhi/api/admin_routes.h"
 #include "louhi/api/admin_task_routes.h"
 #include "louhi/api/api.h"
@@ -199,8 +204,11 @@ struct Options {
   std::vector<std::string> lugh_issuers;
   std::string lugh_ca;
   std::vector<std::string> admin_cors_origins;
+  // Each holds a password's stored form, a secret.
+  std::vector<dannan::admin::User> admin_users;
   bool dashboard = false;
   std::filesystem::path dashboard_root = LOUHI_DEFAULT_DASHBOARD;
+  bool dashboard_spa = true;
   // Dannan's, as it reads it, for what the admin API says of the clock.
   std::chrono::milliseconds clock_offset_bound{0};
   bool lir = false;
@@ -257,8 +265,14 @@ void add_settings(dannan::config::Reader& out) {
   add("lugh.ca", Kind::value, "--lugh-ca", "the roots the issuers' HTTPS chains to; the system's when absent");
   add("admin.cors_origins", Kind::list, "--admin-cors-origin",
       "an origin whose pages may call the admin API, as a browser names it (https://admin.example); a list, none by default");
-  add("dashboard.enabled", Kind::toggle, "--dashboard", "serve the console plugin's manifest and module on the API's listeners");
+  // A list of maps, so it has neither flag nor variable.
+  out.settings.push_back(
+      {"admin.users", Kind::node, "", "",
+       "who signs on to the admin API with a password: a list of {username, argon2id, scopes}, each as dannan-admin user prints it; keep it in "
+       "secrets.yaml"});
+  add("dashboard.enabled", Kind::toggle, "--dashboard", "serve the dashboard on the API's listeners: the page, and the console plugin's manifest and module");
   add("dashboard.root", Kind::value, "--dashboard-root", "the built dashboard's directory; <prefix>/share/louhi/dashboard when absent");
+  add("dashboard.spa", Kind::toggle, "--dashboard-spa", "answer the page's own addresses with the page, so that one can be opened directly; on when absent");
   add("lir.enabled", Kind::toggle, "--lir", "publish events to Lir, its nodes found in Dannan's roster");
   add("lir.tls", Kind::toggle, "--lir-tls", "connect to Lir over TLS");
   add("lir.tls_trust", Kind::value, "--lir-tls-trust", "the roots Lir's certificate chains to, PEM; the system's when absent");
@@ -343,8 +357,14 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
   out.lugh_issuers = settings.list("lugh.issuer");
   out.lugh_ca = settings.path_of("lugh.ca").value_or("");
   out.admin_cors_origins = settings.list("admin.cors_origins");
+  try {
+    out.admin_users = dannan::admin::users_from(settings.node("admin.users"));
+  } catch (const std::invalid_argument& bad) {
+    throw std::runtime_error(std::string("admin.users: ") + bad.what());
+  }
   out.dashboard = settings.toggle("dashboard.enabled").value_or(false);
   out.dashboard_root = settings.path_of("dashboard.root").value_or(out.dashboard_root);
+  out.dashboard_spa = settings.toggle("dashboard.spa").value_or(true);
   out.clock_offset_bound = node.clock_offset_bound;
   out.lir = settings.toggle("lir.enabled").value_or(false);
   out.lir_tls = settings.toggle("lir.tls").value_or(false);
@@ -360,7 +380,8 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
     if (!out.lir_client_key.empty() && out.lir_client_kid.empty()) throw std::runtime_error("--lir-client-key needs --lir-client-kid");
   }
   if (out.api_https && (out.api_tls_chain.empty() || out.api_tls_key.empty())) throw std::runtime_error("--api-https needs --api-tls-chain and --api-tls-key");
-  if ((out.api_http || out.api_https) && out.lugh_issuers.empty()) throw std::runtime_error("the API needs a --lugh-issuer: there is no anonymous sign-in");
+  if ((out.api_http || out.api_https) && out.lugh_issuers.empty() && out.admin_users.empty())
+    throw std::runtime_error("the API needs a --lugh-issuer or a user in admin.users: there is no anonymous sign-in");
   if (out.dashboard && !out.api_http && !out.api_https) throw std::runtime_error("--dashboard needs --api-http or --api-https to be served on");
   return out;
 }
@@ -486,6 +507,11 @@ class Hosted {
                                                       [agent = _agent] { agent->poke(); });
 
     _api.emplace(_store, _host.wall, _self, _driver, _io.executor(), _context.logger("louhi.api"), louhi::store::Deadline(10'000), _events.get());
+  }
+  // A password being hashed names the sign-on, so the last one ends first; the
+  // threads of `io`, which post them, have ended.
+  ~Hosted() {
+    if (_hashing) _hashing->join();
   }
   Hosted(const Hosted&) = delete;
   Hosted& operator=(const Hosted&) = delete;
@@ -631,17 +657,20 @@ class Hosted {
     return louhi::api::outbound_tuning(_host.suite, _context.logger("louhi.tls"), _options.outbound_groups, _options.outbound_peer);
   }
 
-  // The API, when an issuer and a listener are given.
+  // The API, when a listener is given; parse() has seen that someone may sign in.
   void serve() {
     if (!_options.api_http && !_options.api_https) return;
 #ifdef LOUHI_WITH_LUGH
-    louhi::auth::LughConfig lugh_config;
-    lugh_config.issuers = _options.lugh_issuers;
-    lugh_config.ca_path = _options.lugh_ca;
-    lugh_config.tls = outbound();
-    _lugh = std::make_unique<louhi::auth::LughPlugin>(_io.context(), std::move(lugh_config), _host.steady, _host.wall, _host.environment);
-    _lugh->start();
-    _authenticator = std::make_unique<louhi::api::Authenticator>(_lugh->verifier(), _host.wall);
+    if (!_options.lugh_issuers.empty()) {
+      louhi::auth::LughConfig lugh_config;
+      lugh_config.issuers = _options.lugh_issuers;
+      lugh_config.ca_path = _options.lugh_ca;
+      lugh_config.tls = outbound();
+      _lugh = std::make_unique<louhi::auth::LughPlugin>(_io.context(), std::move(lugh_config), _host.steady, _host.wall, _host.environment);
+      _lugh->start();
+    }
+    const louhi::api::TokenVerifier& tokens = _lugh ? static_cast<const louhi::api::TokenVerifier&>(_lugh->verifier()) : _no_issuer;
+    _authenticator = std::make_unique<louhi::api::Authenticator>(tokens, _host.wall);
     louhi::api::HttpConfig http;
     if (_options.api_http) http.plain = louhi::api::HttpListen{_options.api_http->host, _options.api_http->port};
     if (_options.api_https) {
@@ -654,18 +683,24 @@ class Hosted {
       http.tls = std::move(https);
     }
     _admin_verifier = std::make_unique<louhi::api::AdminVerifier>(*_authenticator);
+    if (!_options.admin_users.empty()) make_sign_on();
+    dannan::admin::Verifier& verifier = _verifiers ? static_cast<dannan::admin::Verifier&>(*_verifiers) : *_admin_verifier;
     dannan::admin::ApiOptions admin;
     admin.service = "louhi";
     admin.version = louhi::kVersion;
     admin.cors_origins = _options.admin_cors_origins;
-    _admin = std::make_unique<dannan::admin::Api>(std::move(admin), *_admin_verifier, _host.steady, _host.wall, _io.executor(), _context.logger("louhi.admin"));
+    _admin = std::make_unique<dannan::admin::Api>(std::move(admin), verifier, _host.steady, _host.wall, _io.executor(), _context.logger("louhi.admin"));
     _admin_routes = std::make_unique<louhi::api::AdminRoutes>(_store, _host.wall, _host.suite.hash, _io.executor(), _context.logger("louhi.admin"));
     _admin_routes->add(*_admin);
     _admin_task_routes = std::make_unique<louhi::api::AdminTaskRoutes>(_store, *_api, _context.logger("louhi.admin"));
     _admin_task_routes->add(*_admin);
+    if (_sign_on) _sign_on->add_routes(*_admin);
     add_fixed_routes();
     _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, _host.steady, std::move(http), _context.logger("louhi.http"),
-                                                       _admin.get(), [this](dannan::http::Router& router) { _admin_common->install(router); });
+                                                       _admin.get(), [this](dannan::http::Router& router) {
+                                                         _admin_common->install(router);
+                                                         if (_page) louhi::api::add_admin_page(router, *_admin, *_page);
+                                                       });
     _server->start();
     dannan::json::object line;
     line["event"] = "api";
@@ -678,7 +713,22 @@ class Hosted {
   }
 
 #ifdef LOUHI_WITH_LUGH
-  // The routes every service answers alike, and the console plugin's module.
+  // The configured users' password sign-on, beside the issuers' tokens. Hashes
+  // one password, on this thread.
+  void make_sign_on() {
+    _admin_users = std::make_unique<louhi::api::AdminUsers>(_options.admin_users);
+    for (const auto& user : _admin_users->users())
+      if (user.scopes.empty()) _logger.warn("admin.users: " + user.username + " holds no scope of Louhi's, so may sign on and read nothing");
+    if (_options.api_http) _logger.warn("admin.users: a password sent to api.http is sent in clear");
+    _hashing.emplace(1);
+    _sign_on = std::make_unique<dannan::admin::PasswordSignOn>(dannan::admin::SignOnOptions(), *_admin_users, _host.suite.passwords, _session_hash,
+                                                               _host.suite.entropy, _host.steady, _host.wall, _hashing->get_executor(),
+                                                               _context.logger("louhi.sign_on"));
+    _verifiers = std::make_unique<dannan::admin::FirstOf>(
+        std::vector<dannan::admin::FirstOf::Entry>{{*_sign_on, std::string(dannan::admin::session_prefix)}, {*_admin_verifier, {}}});
+  }
+
+  // The routes every service answers alike, the page, and the console plugin's module.
   // Throws when the dashboard asked for cannot be read or is malformed.
   void add_fixed_routes() {
     _dannan_routes = std::make_unique<dannan::admin::DannanRoutes>(
@@ -693,7 +743,7 @@ class Hosted {
     if (_options.dashboard) {
       const auto manifest = _options.dashboard_root / "tir-admin.json";
       try {
-        common.manifest = louhi::api::admin_manifest(read_file(manifest.string()), common.module_prefix);
+        common.manifest = louhi::api::admin_manifest(read_file(manifest.string()), common.module_prefix, _sign_on ? "/session" : "");
       } catch (const std::invalid_argument& bad) {
         throw std::runtime_error(manifest.string() + ": " + bad.what());
       }
@@ -702,6 +752,11 @@ class Hosted {
       // The site's own paths: the build names every file there by its content.
       site.immutable_prefix = "/";
       _plugin_module = std::make_unique<dannan::http::StaticSite>(std::move(site), _host.files);
+      dannan::http::StaticSiteOptions page;
+      page.root = _options.dashboard_root;
+      page.immutable_prefix = common.module_prefix;
+      page.spa_fallback = _options.dashboard_spa;
+      _page = std::make_unique<dannan::http::StaticSite>(std::move(page), _host.files);
     }
     _admin_common = std::make_unique<dannan::admin::Common>(
         std::move(common), *_admin, _host.steady, [this] { return louhi::api::admin_readiness(_context.readiness().health(), _context.readiness().checks()); },
@@ -755,9 +810,16 @@ class Hosted {
   std::vector<uint64_t> _watches;
   std::optional<louhi::api::Api> _api;
 #ifdef LOUHI_WITH_LUGH
+  const louhi::api::NoIssuer _no_issuer{};
   std::unique_ptr<louhi::auth::LughPlugin> _lugh;
   std::unique_ptr<louhi::api::Authenticator> _authenticator;
   std::unique_ptr<louhi::api::AdminVerifier> _admin_verifier;
+  const dannan::crypto::openssl::EvpHash _session_hash{dannan::crypto::algorithm::sha3_256};
+  std::unique_ptr<louhi::api::AdminUsers> _admin_users;
+  // Its own thread: a hash takes a core for a while, which no io thread has to give.
+  std::optional<asio::thread_pool> _hashing;
+  std::unique_ptr<dannan::admin::PasswordSignOn> _sign_on;
+  std::unique_ptr<dannan::admin::FirstOf> _verifiers;
   // The routes go after the kit's Api, whose handlers name them.
   std::unique_ptr<louhi::api::AdminRoutes> _admin_routes;
   std::unique_ptr<louhi::api::AdminTaskRoutes> _admin_task_routes;
@@ -765,6 +827,7 @@ class Hosted {
   const dannan::admin::ListSpec<dannan::admin::ClusterMember> _cluster_spec = dannan::admin::cluster_spec();
   std::unique_ptr<dannan::admin::VectorSource<dannan::admin::ClusterMember>> _cluster_members;
   std::unique_ptr<dannan::http::StaticSite> _plugin_module;
+  std::unique_ptr<dannan::http::StaticSite> _page;
   std::unique_ptr<dannan::admin::Common> _admin_common;
   std::unique_ptr<dannan::admin::Api> _admin;
 #endif

@@ -54,6 +54,7 @@ class NamedTokens final : public api::TokenVerifier {
 struct Reply {
   unsigned status = 0;
   std::string head;
+  std::string text;
   json::value body;
 
   std::string header(const std::string& name) const {
@@ -66,8 +67,8 @@ struct Reply {
     const auto* outer = body.if_object();
     const auto* error = outer ? outer->if_contains("error") : nullptr;
     const auto* inner = error ? error->if_object() : nullptr;
-    const auto* text = inner ? inner->if_contains("code") : nullptr;
-    return text && text->is_string() ? std::string(text->as_string()) : std::string();
+    const auto* named = inner ? inner->if_contains("code") : nullptr;
+    return named && named->is_string() ? std::string(named->as_string()) : std::string();
   }
   json::value at(const std::string& name) const {
     const auto* object = body.if_object();
@@ -108,12 +109,13 @@ struct AdminServer : ::testing::Test {
   std::unique_ptr<api::HttpServer> server;
   std::thread runner;
 
-  void start(api::Api& v1, std::function<void(dannan::http::Router&)> beside = {}) {
+  // `kit` is a test's own admin Api, in place of `admin`.
+  void start(api::Api& v1, std::function<void(dannan::http::Router&)> beside = {}, const dannan::admin::Api* kit = nullptr) {
     runner = std::thread([this] { io.run(); });
     api::HttpConfig config;
     config.plain = api::HttpListen{"127.0.0.1", 0};
     config.maximum_body = 1024;
-    server = std::make_unique<api::HttpServer>(io, v1, authenticator, steady, config, logger, &admin, std::move(beside));
+    server = std::make_unique<api::HttpServer>(io, v1, authenticator, steady, config, logger, kit ? kit : &admin, std::move(beside));
     server->start();
   }
   void stop() {
@@ -145,8 +147,8 @@ struct AdminServer : ::testing::Test {
     if (raw.size() < 12 || end == std::string::npos) return out;
     out.status = static_cast<unsigned>(std::stoi(raw.substr(9, 3)));
     out.head = raw.substr(0, end + 2);
-    const std::string text = raw.substr(end + 4);
-    if (!text.empty()) out.body = json::parse(text, ec);
+    out.text = raw.substr(end + 4);
+    if (!out.text.empty()) out.body = json::parse(out.text, ec);
     return out;
   }
 };

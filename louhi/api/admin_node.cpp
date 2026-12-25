@@ -84,7 +84,7 @@ std::vector<admin::ClusterMember> admin_cluster(const std::vector<admin::DannanM
   return out;
 }
 
-json::object admin_manifest(std::string_view text, std::string_view module_prefix) {
+json::object admin_manifest(std::string_view text, std::string_view module_prefix, std::string_view password) {
   if (text.size() > max_manifest) throw std::invalid_argument("the manifest is over 16 KiB");
   std::string why;
   auto parsed = json::parse(text, &why);
@@ -97,6 +97,8 @@ json::object admin_manifest(std::string_view text, std::string_view module_prefi
   const auto entry = text_of(manifest, "entry");
   if (!entry.starts_with(module_prefix) || entry.size() == module_prefix.size() || entry.find('/', module_prefix.size()) != std::string::npos)
     throw std::invalid_argument("the manifest's entry is not a file in " + std::string(module_prefix));
+  manifest.erase("password");
+  if (!password.empty()) manifest["password"] = json::string(password);
   return std::move(manifest);
 }
 

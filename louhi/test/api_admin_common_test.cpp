@@ -64,7 +64,7 @@ struct AdminCommon : test::AdminServer {
     options.node_id = dannan::identity::to_string(self);
     options.version = "0.4.0";
     options.module_prefix = "/assets/";
-    options.manifest = api::admin_manifest(R"({"contract":1,"version":"0.4.0","entry":"/assets/plugin-a1.js"})", options.module_prefix);
+    options.manifest = api::admin_manifest(R"({"contract":1,"version":"0.4.0","entry":"/assets/plugin-a1.js"})", options.module_prefix, "");
     common = std::make_unique<dannan::admin::Common>(
         std::move(options), admin, steady,
         [this] {

@@ -39,7 +39,9 @@ std::vector<dannan::admin::ClusterMember> admin_cluster(const std::vector<dannan
 
 // The console plugin's manifest, from the text its build wrote.
 // Throws std::invalid_argument, saying why, unless it is contract 1 with a
-// version and an entry that is a file straight under `module_prefix`.
-dannan::json::object admin_manifest(std::string_view text, std::string_view module_prefix);
+// version and an entry that is a file straight under `module_prefix`. `password`
+// is where a password signs on, or empty for nowhere: the node knows, not the
+// build, so what the text says of it is left out.
+dannan::json::object admin_manifest(std::string_view text, std::string_view module_prefix, std::string_view password);
 
 }  // namespace louhi::api

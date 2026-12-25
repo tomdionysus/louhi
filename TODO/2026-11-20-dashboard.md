@@ -39,6 +39,10 @@ standalone host for every project, which signs on and then calls the plugin's ow
 page moves to it when it exists; until then `dashboard/app/standalone.tsx` stays as it is, and
 Louhi writes no shell of its own.
 
+It works under any path prefix as well as at the root of a host name, and is dark and light (the
+maintainer, 2026-12-25); both are the library's to provide, and what Louhi then changes is in
+`ACTIVE.md`, Next, item 15.
+
 ## Configuration
 
 In `config.yaml`, through Dannan's config reader:

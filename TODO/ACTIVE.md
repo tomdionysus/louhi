@@ -261,6 +261,16 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
+   - **Under any path prefix**, as at the root of a host name (Decisions, 2026-12-25), at the library tag that finds the
+     base path at run time; tests first. Read 2026-12-25: the plugin already routes under `host.basePath` and calls
+     `host.apiBase`, and links go through the router. What assumes the root: the page's built asset paths (no
+     `base` in `dashboard/vite.config.ts`), its router and API client (`main.tsx`, `standalone.tsx`) and its
+     manifest path, which go to the shared host but for the first; the manifest's `entry` (`vite.plugin.config.ts`,
+     and `admin_manifest()`, `louhi/api/admin_node.cpp:98`, which refuses one outside `/assets/`) and its
+     `password` (`tools/louhi_node.cpp:746`). The two manifest fields wait for Tir Admin's contract to say what
+     a relative one is resolved against: asked of the coordinating session.
+   - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
+     to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
    - Sign-in's Origin check is the kit's: a 403 for an `Origin` that is neither the listener's own nor a configured
      one, a candidate for Dannan 0.17.0 (the coordinating session, 2026-12-25). Louhi writes none. Until then
@@ -290,7 +300,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | B3 principal events | none | no |
 | Dannan | the kit's own Origin check on sign-in (item 15) | 0.17.0 candidate | no: for the maintainer's round |
 | Tir Admin | `tir-admin-ui`: the standalone host, `whenMs()` exported, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |
-| The maintainer | item 15: links relative to the origin only, or a path prefix too (recommended: the origin); a light theme, or dark only | none | the coordinating session asks (2026-12-25) |
+| Tir Admin | item 15: the base path found at run time, dark and light, and the manifest contract's rule for a relative `entry` and `password` | a `tir-admin-ui` tag, not named | the first two are the maintainer's order; the rule is asked (2026-12-25) |
 
 ## Audits (2026-12-07, read only)
 
@@ -501,6 +511,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   token." (the maintainer, 2026-12-13, by way of the coordinating session). Configured tokens are for programs
   calling the API. Louhi's page has no token field. Configured console origins and issuer URLs are
   allowed, and the audience names the service. No app is chosen by `Host`.
+- 2026-12-25 (the maintainer's, by the coordinating session's question): an admin works under any path prefix as
+  well as at the root of a host name: "run-time base path handling and that should be in the common lib". Its
+  theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
+  amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
   It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.

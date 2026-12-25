@@ -24,6 +24,15 @@ sign-on with a password (`api/admin_page`, `dashboard/app/standalone.tsx`); the 
 tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes, the
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
+   No code yet; the first slice is `GET nodes/{node}`, tests first. Shapes, from reading (2026-12-25):
+   - `nodes/{node}`: the record as `GET nodes` lists it, with `running`: the tasks placed there, only those
+     in projects the caller may read, since `louhi:read` gives no project. Unknown or malformed: 404.
+   - `tasks/{task}/events`: the store keeps only each node's last status, so it can give the run, the stop
+     asked for, and each node's started, stopped or parked with its time, named as `events/events.cpp` names
+     them. A full history would be a new record and is not assumed.
+   - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
+     as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none
+     is addressed. Only a service's task parks and there are no services yet, so it may follow the rest.
 2. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `louhi-ctl`
    for what it assumes of `/v1`, and the design's endpoint table. Each section
    of the page names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.

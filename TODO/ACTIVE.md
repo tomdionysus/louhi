@@ -27,16 +27,13 @@ dashboard settings, the users and the page is under no test and is to be seen th
    are done (`COMPLETED.md`).
    Two cores of node-b are waited for (`build/wait.log`); the steps from settling on are for that claim.
    - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
-     build Pis; it ranks after Dannan's and Dagda's work). The prefix is on its three machines and the first
-     run passed (`COMPLETED.md`); Tir Admin has the commit, paths, sha256s and start command. Left:
-     1. A real token from Lugh. Lugh enrols first and writes; Louhi then runs `build/trial-verify-remote.sh`
-        with `build/trial-louhi.yaml` on node-b, answers "waiting" at its READY, and Lugh makes the
-        token, which lives five minutes. Do not restart it before Lugh writes.
-     2. The node left running until Tir Admin says the trial ends, on 127.0.0.1:18472, as a transient systemd unit
-        (`louhi-trial`, nothing installed, not back after a reboot), state and passphrase root-only. It outlives a
-        session on a shared machine, so it **waits on the maintainer's yes**. Then tell Tir Admin, which mounts it.
-     No tasks, so no containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Names and
-     addresses are in `build/trial-settings.md`, out of git.
+     build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
+     real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
+     Tir Admin to mount. It is left alone until Tir Admin says the trial ends; then, on node-b,
+     `trial-start-remote.sh remove` (in `/root/louhi-work`; here in `build/`), the light claim `trial-node` released
+     (renewed until then), and `/root/louhi-work/trial` removed. After a reboot of node-b the same script starts it. No
+     containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Not yet seen: `louhi:admin`
+     and `louhi:trial:read` from the issuer, which the console's operators will be first to use.
    - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
      compiled (2026-12-25). Its tests, in `api_admin_projects_test.cpp`, are frozen over the old code in
      `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
@@ -169,6 +166,9 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    A value it hands over, or a notice or a repair does, may be a transaction's intent:
    check `agree::is_intent()` before taking it as a value, and keep its version (Dannan,
    2026-12-11). A transaction's own records are not handed over from 0.15.0.
+   From Dannan 0.16.0 a cluster given no genesis set runs unfounded until something calls
+   `Context::founding().found()` (its `docs/guide/founding.md`). Louhi never does; seen on the trial's node, which
+   logs two INFO lines a second, by that reading. Nothing Louhi does today uses agreement. Placement does.
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
@@ -252,11 +252,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
 | Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | on its `develop` at `92b859af`, final shape (the coordinating session, 2026-12-25) |
+| Dannan | who founds a cluster's agreement (Next, item 5), and whether an unfounded node is meant to log every second | 0.16.0 | asked 2026-12-25 |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
-| Lugh | for the trial: a test token, `louhi:read` only, no `cnf`, good for five minutes, as a root-only file on node-b. Louhi tells Lugh when its node is up on the real issuer; Lugh makes it then | the trial | agreed (Lugh by way of Tir Admin, 2026-12-25); the console's tokens carry no `cnf` either |
-| The maintainer | whether the trial's idle node may stay running on node-b, as a transient systemd unit | the trial | to be asked (2026-12-25) |
 | The maintainer | item 14: whether `louhi-ctl` refuses a server's classical certificate by default (recommended: accept, with the WARN) | the next release | the coordinating session asks, in its next round (2026-12-25) |
 | Lugh | B3 principal events | none | no |
 
@@ -373,6 +372,10 @@ elsewhere.
   without a claim, no lock.
 
 ## Decisions
+
+- **The trial's idle node runs as a transient systemd unit** (the maintainer, 2026-12-25), not an installed one: it
+  outlives a session and leaves nothing on the machine. For this trial only. It logs at `warn`, because an unfounded
+  cluster logs two INFO lines a second.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 

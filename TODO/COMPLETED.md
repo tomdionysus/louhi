@@ -14,7 +14,10 @@ throwaway cluster and no Docker. No test suite was run for this.
   password, a wrong one refused, signing out; cluster, node, nodes, projects, members; a project created, read
   and changed, and its quota; CORS for the named origin and no other; `/ready` 503 with no Docker; a clean stop.
 - Second run, on the trial's settings: the node fetched the real issuer's keys over TLS with classical
-  algorithms refused. **Not yet seen: a real token accepted** (`ACTIVE.md`).
+  algorithms refused, and took a real token of its own making (`louhi:read`): `whoami`, `cluster`, `node` and `nodes`
+  200, `projects` 403, the token with one character of its signature changed 401. No check wrong.
+- Then left running for the trial as the transient unit `louhi-trial` (`build/trial-start-remote.sh`): health and
+  manifest 200, `whoami` 401 without a token; state, key and passphrase readable by root only.
 
 ## A node's page and a task's events (2026-12-25)
 

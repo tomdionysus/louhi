@@ -36,13 +36,18 @@ dashboard settings, the users and the page is under no test and is to be seen th
      containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Not yet seen: `louhi:admin`
      and `louhi:trial:read` from the issuer, which the console's operators will be first to use.
    - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
-     compiled (2026-12-25). Its tests, in `api_admin_projects_test.cpp`, are frozen over the old code in
-     `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
-     README's rows (written, in the tree).
-   - Then a definition's revision, by the shape in `2026-12-24-settling-records.md`, "Settling a revision"
-     (the store's part and its tests are set out there; nothing is written), and `louhi-ctl` showing and settling.
-     The store's part may be written while the claim is waited for: it shares no file with the uncompiled code
-     but `api_admin_projects_test.cpp`.
+     compiled (2026-12-25). Its tests are in `api_admin_projects_test.cpp`; README's rows are in the tree.
+   - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
+     never compiled (2026-12-25), with five tests: two `MemoryStore`, two `DagdaStoreTest`, and
+     `MajorityTest.AKeyIsSettledAndAnotherMadeInOneCommitOrNeitherIs` on real nodes.
+   - To do for both, on one claim: `build/red-160` holds both sets of tests over the old code (the new call there
+     settles and makes nothing). Red there with
+     `AdminProjects.*:MemoryStore.*:DagdaStoreTest.Settling*:MajorityTest.AKeyIsSettled*`; then green, the suite
+     once (652 expected, the one known red), the record, and two commits: the store's files with the wrapper in
+     `api_admin_projects_test.cpp`, then the rest.
+   - Then the revision's routes, by the shape in `2026-12-24-settling-records.md`, "Settling a revision", and
+     `louhi-ctl` showing and settling. Not begun before the two above are committed: they are more of
+     `api/admin_routes`, which would tie three changes into one.
    - A write's answer saying how many nodes hold it: with Dagda 0.9.0's evidence lists.
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
      as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none

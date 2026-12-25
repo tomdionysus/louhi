@@ -199,6 +199,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    Dannan has no command or route for it (Dannan, 2026-12-25). Nothing Louhi does today uses agreement; placement
    does, so this step brings the founding. Proposed: an operator's act, through a route any node takes, not each node's
    first start, since nodes that found before they have met make two clusters that refuse each other.
+   Not settled: Dannan and Dagda are answering who should found, for every hosted system (the coordinating
+   session, 2026-12-25). Build nothing of it before that answer.
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".

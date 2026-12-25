@@ -440,6 +440,18 @@ there); tidy and check clean.
   were signalled before the handler was installed). No unit test holds it: it is the
   root's order, and the root is run by hand until the two-node run is a script.
 
+The rules it keeps, moved here from the plan (2026-12-25):
+- Dagda's node is made in `prepare` with `OpenLater` and opened in `host`: a failed start destroys
+  Dannan's node first, and only an unopened Dagda node touches no context as it goes.
+- What is freed goes in this order: Louhi's threads, the hosted objects, Dagda's node, Louhi's io context.
+  Dagda's workers hold the last completions, and strands of that context, until its node goes. The
+  io is Louhi's own because the helper has no hook after its own threads end.
+- `on_status` and `on_drain` reach Louhi's objects through one guarded pointer, null before they are made
+  and before they are freed: both run on the helper's io threads, and a signal may come while `host` builds.
+- `on_stop` stops the reporter before Lir's `node_gone` clears the retained status, and the agent again,
+  for a start that failed and so had no drain.
+- `dead_after` is Dannan's; the telemetry interval is the heartbeat only where `cluster.telemetry_ms` is absent.
+
 ## Dannan's command runner in place of Louhi's (2026-12-11)
 
 `feature/dannan-commands`.

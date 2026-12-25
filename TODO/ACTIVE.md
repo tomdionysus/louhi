@@ -23,14 +23,16 @@ the error table (`api/admin_errors`), projects and quotas under `/api/v1` (`api/
 verifier and the routes, made in `serve()` and handed to `HttpServer`; no CORS setting yet), and the pin at
 Dannan 0.16.0 with the documents that name it.
 The same tests over empty bodies are in `build/red-160/`. Next, in order:
-1. Two cores on any Pi: `claim-board wait` runs in the background, log `build/stack-160/wait.log`, whose
-   last `held:` line names the Pi. There, `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453
-   trial-160 d71d9ad` builds `/root/louhi-work/stack-160/root/usr`; its log ends `== exit N`. Whether the
-   trial Dagda compiles is not known; a fault goes to Dagda and the coordinating session.
-   - `c5f15a453` is Dannan's `develop`. `trial-160` (`017b76403`, in `build/dagda-trial.git`) is Dagda
-     `31dd64440` merged with its `48b105b7c`, private, never pinned or published. `d71d9ad` is Lugh's
+1. The private prefix is built on corvus-saturn (2026-12-25): `/root/louhi-work/stack-160/root/usr`, by
+   `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`. The set compiles;
+   none of the three libraries' own tests were run on it. On another Pi it must be built again.
+   - `c5f15a453` is a commit of Dannan's `develop`. `trial-160` (`017b76403`, in `build/dagda-trial.git`) is
+     Dagda `31dd64440` merged with its `48b105b7c`, private, never pinned or published. `d71d9ad` is Lugh's
      `feature/admin-verifier`; `63dd57a` refuses this Dannan.
-2. Red once: `build/pi.sh` with `LOUHI_TOP=<repo>/build/red-160`, `LOUHI_PI_DIR=/root/louhi-work/d160` and
+   - Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
+     to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
+     2026-12-25). The tests in hand finish on the present prefix.
+2. Red once (running, log `build/stack-160/red.log`): `build/pi.sh` with `LOUHI_TOP=<repo>/build/red-160`, `LOUHI_PI_DIR=/root/louhi-work/d160` and
    that prefix, filter `ScopesInForce*:AdminSignin*:AdminErrors*:AdminProjects*`. Green once from the tree
    itself. Then the whole suite once, commit, push to both.
 3. Definitions, tasks and nodes under `/api/v1`: a second commit, its files kept out of both CMake lists until
@@ -188,7 +190,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag has no date, and it will be on Dannan 0.16.0 (Dagda, 2026-12-25) |
 | Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`, on Dannan 0.15.0; the tag is still to come (2026-12-24) |
-| Dagda | a commit with keep-both on Dannan's `develop`, and a new shared pair, in place of Louhi's private trial merge | before 0.9.0 | it will name the commit once built and its suite run (Dagda, 2026-12-25) |
+| Dagda | a commit with keep-both on Dannan's `develop`, and a new shared pair, in place of Louhi's private trial merge; to carry the cancel shape of `92b859af` | before 0.9.0 | it will name the commit once built and its suite run (Dagda and the coordinating session, 2026-12-25) |
 | Dagda | the caught-up mend, for the red `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`: `8edea5f38`. `77d7a44e1` is another mend (members a converged read did not hear). Neither is taken until Dagda names the `develop` commit | before 0.9.0 | in its local stack, whole suite still to pass (Dagda, 2026-12-25) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |
@@ -196,9 +198,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
-| Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | announced (the coordinating session, 2026-12-25) |
+| Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | on its `develop` at `92b859af`, final shape (the coordinating session, 2026-12-25) |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
+| Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | asked by the coordinating session, 2026-12-25 |
 | Lugh | B3 principal events | none | no |
 
 ## Audits (2026-12-07, read only)

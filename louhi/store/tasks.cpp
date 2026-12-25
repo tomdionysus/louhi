@@ -81,6 +81,22 @@ std::vector<std::pair<std::string, model::Task>> read_tasks(const Store& store, 
   return out;
 }
 
+std::optional<model::TaskStatus> read_status_on_its_node(const Store& store, const model::Task& task, const Skipped& skipped) {
+  if (!task.node) return std::nullopt;
+  model::TaskStatus probe;
+  probe.task = task.id;
+  probe.node = *task.node;
+  const std::string key = model::key(probe);
+  const auto bytes = store.get(key);
+  if (!bytes) return std::nullopt;
+  try {
+    return model::decode_task_status(*bytes);
+  } catch (const model::DecodeError& bad) {
+    if (skipped) skipped(key, bad.what());
+    return std::nullopt;
+  }
+}
+
 DefinitionRead read_definition(const Store& store, const model::Task& task) {
   const std::string revision = "revision " + task.family + ":" + std::to_string(task.revision);
   const auto read = [&revision](const Bytes& bytes) -> DefinitionRead {

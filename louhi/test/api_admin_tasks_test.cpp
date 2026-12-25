@@ -186,3 +186,134 @@ TEST_F(AdminTasks, NodesAreShownToThoseWhoMayReadTheClusterAndNoProjectGivesThat
   EXPECT_EQ(count(send("GET", "/api/v1/nodes", "admin")), 1u);
   EXPECT_EQ(send("GET", "/api/v1/nodes", "reader").code(), "forbidden");
 }
+
+TEST_F(AdminTasks, ANodeIsReadAsItLastReportedItselfWithTheTasksPlacedOnIt) {
+  ASSERT_EQ(send("POST", definitions, "maker", definition("front")).status, 201u);
+  const std::string id = run();
+  auto elsewhere = test::task();
+  elsewhere.node = test::node_id(2);
+  store.put(model::key(elsewhere), model::encode(elsewhere), store::Deadline(1000), io.get_executor(), [](auto) {});
+
+  const auto node = send("GET", "/api/v1/nodes/" + dannan::identity::to_string(self), "admin");
+  ASSERT_EQ(node.status, 200u) << json::serialize(node.body);
+  EXPECT_EQ(node.at("node"), dannan::identity::to_string(self).c_str());
+  EXPECT_EQ(node.at("ready"), true);
+  const json::value placed = node.at("placed");
+  ASSERT_TRUE(placed.is_array());
+  ASSERT_EQ(placed.as_array().size(), 1u);
+  EXPECT_EQ(placed.as_array()[0].at("id"), id.c_str());
+}
+
+TEST_F(AdminTasks, ATaskIsOnItsNodeUntilTheNodeReportsItStopped) {
+  ASSERT_EQ(send("POST", definitions, "maker", definition("front")).status, 201u);
+  const std::string id = run();
+  const std::string path = "/api/v1/nodes/" + dannan::identity::to_string(self);
+  ASSERT_EQ(send("POST", tasks + "/" + id + "/stop", "runner", "{}").status, 200u);
+  const json::value stopping = send("GET", path, "admin").at("placed");
+  ASSERT_TRUE(stopping.is_array());
+  ASSERT_EQ(stopping.as_array().size(), 1u) << "asked to stop, and not yet stopped";
+  EXPECT_EQ(stopping.as_array()[0].at("desired"), "stopped");
+
+  auto report = test::task_status();
+  report.task = *model::TaskId::parse(id);
+  report.node = self;
+  report.state = model::TaskState::stopped;
+  store.put(model::key(report), model::encode(report), store::Deadline(1000), io.get_executor(), [](auto) {});
+  const json::value after = send("GET", path, "admin").at("placed");
+  ASSERT_TRUE(after.is_array());
+  EXPECT_TRUE(after.as_array().empty());
+}
+
+TEST_F(AdminTasks, ANodesTasksAreOnlyThoseOfProjectsTheCallerMayRead) {
+  ASSERT_EQ(send("POST", definitions, "maker", definition("front")).status, 201u);
+  ASSERT_FALSE(run().empty());
+  const std::string path = "/api/v1/nodes/" + dannan::identity::to_string(self);
+  const auto node = send("GET", path, "nodes");
+  ASSERT_EQ(node.status, 200u);
+  const json::value placed = node.at("placed");
+  ASSERT_TRUE(placed.is_array());
+  EXPECT_TRUE(placed.as_array().empty()) << "louhi:read gives no project";
+  EXPECT_EQ(send("GET", path, "reader").code(), "forbidden");
+}
+
+TEST_F(AdminTasks, ANodeThatNeverReportedOrIsNoIdIsNotFound) {
+  for (const std::string& node : {dannan::identity::to_string(test::node_id(9)), std::string("none")}) {
+    const auto reply = send("GET", "/api/v1/nodes/" + node, "nodes");
+    EXPECT_EQ(reply.status, 404u) << node;
+    EXPECT_EQ(reply.at("error").is_object() ? json::value_to<std::string>(reply.at("error").at("message")) : "", "the node does not exist") << node;
+  }
+}
+
+TEST_F(AdminTasks, ATasksEventsAreItsRunItsStopAndWhatItsNodeReportedInOrderOfTime) {
+  const auto put = [this](const auto& record) { store.put(model::key(record), model::encode(record), store::Deadline(1000), io.get_executor(), [](auto) {}); };
+  const auto task = test::task();
+  put(task);
+  model::TaskStop stop;
+  stop.task = task.id;
+  stop.project = task.project;
+  stop.reason = "enough";
+  stop.requested_by = "bob";
+  stop.requested_unix_ms = 1'700'000'000'008;
+  put(stop);
+  auto status = test::task_status();
+  status.state = model::TaskState::stopped;
+  status.reason = "exited 0";
+  status.stopped_unix_ms = 1'700'000'000'009;
+  status.observed_unix_ms = 1'700'000'000'020;
+  put(status);
+
+  const std::string node = dannan::identity::to_string(status.node);
+  const std::string path = tasks + "/" + model::to_string(task.id) + "/events";
+  const auto all = send("GET", path, "reader");
+  ASSERT_EQ(all.status, 200u) << json::serialize(all.body);
+  const json::array wanted{
+      json::object{{"event", "task.run"}, {"at", 1'700'000'000'004}, {"by", "service:frontend"}},
+      json::object{{"event", "task.started"}, {"at", 1'700'000'000'005}, {"node", node}},
+      json::object{{"event", "task.stop_requested"}, {"at", 1'700'000'000'008}, {"by", "bob"}, {"reason", "enough"}},
+      json::object{{"event", "task.stopped"}, {"at", 1'700'000'000'009}, {"node", node}, {"reason", "exited 0"}},
+  };
+  EXPECT_EQ(all.at("items"), json::value(wanted)) << json::serialize(all.body);
+
+  const auto last = send("GET", path + "?sort=-at&limit=1", "reader");
+  ASSERT_EQ(count(last), 1u);
+  EXPECT_EQ(last.at("items").as_array()[0].at("event"), "task.stopped");
+  EXPECT_TRUE(last.at("next").is_string());
+}
+
+TEST_F(AdminTasks, ATaskNotYetStartedHasOnlyItsRunAndAParkedOneSaysWhenItWasSeenParked) {
+  const auto put = [this](const auto& record) { store.put(model::key(record), model::encode(record), store::Deadline(1000), io.get_executor(), [](auto) {}); };
+  const auto task = test::task();
+  put(task);
+  auto status = test::task_status();
+  status.state = model::TaskState::pulling;
+  status.started_unix_ms = 0;
+  put(status);
+  const std::string path = tasks + "/" + model::to_string(task.id) + "/events";
+  const auto pulling = send("GET", path, "reader");
+  ASSERT_EQ(count(pulling), 1u);
+  EXPECT_EQ(pulling.at("items").as_array()[0].at("event"), "task.run");
+
+  status.sequence += 1;
+  status.state = model::TaskState::parked;
+  status.reason = "its image could not be pulled";
+  put(status);
+  const auto parked = send("GET", path, "reader");
+  ASSERT_EQ(count(parked), 2u);
+  const json::value event = parked.at("items").as_array()[1];
+  EXPECT_EQ(event.at("event"), "task.parked");
+  EXPECT_EQ(event.at("at"), 1'700'000'000'006);
+  EXPECT_EQ(event.at("reason"), "its image could not be pulled");
+}
+
+TEST_F(AdminTasks, TheEventsOfNoTaskAreNotFoundAndAnothersAreForbidden) {
+  const auto message = [](const Reply& reply) {
+    return reply.at("error").is_object() ? json::value_to<std::string>(reply.at("error").at("message")) : std::string();
+  };
+  for (const std::string& task : {model::to_string(test::task_id(9)), std::string("none")}) {
+    const auto reply = send("GET", tasks + "/" + task + "/events", "reader");
+    EXPECT_EQ(reply.status, 404u) << task;
+    EXPECT_EQ(message(reply), "the task does not exist") << task;
+  }
+  EXPECT_EQ(message(send("GET", "/api/v1/projects/none/tasks/none/events", "admin")), "the project does not exist");
+  EXPECT_EQ(send("GET", "/api/v1/projects/api/tasks/none/events", "reader").code(), "forbidden");
+}

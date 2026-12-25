@@ -161,8 +161,6 @@ class Api {
   void count(Usage& usage, const std::string& key, const model::Task& task) const;
   // Logs a record a reader skips.
   std::function<void(const std::string&, const std::string&)> skipped() const;
-  // The task's status as the node it is placed on last reported it.
-  std::optional<model::TaskStatus> status_on_its_node(const model::Task& task) const;
   // Why `count` more tasks of the definition may not run here, if they may
   // not: the project's quota or this node's capacity.
   std::optional<Response> refusal(const std::string& project, const model::TaskDefinition& definition, uint32_t count) const DANNAN_REQUIRES(_admission);

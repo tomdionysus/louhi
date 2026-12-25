@@ -443,7 +443,9 @@ Api::Usage Api::usage(const std::string& project) const {
     if (pending.task.project == project) tasks.emplace(key, pending.task);
   Usage out;
   for (const auto& [key, task] : tasks) {
-    if (!model::holds_resources(task, status_on_its_node(task))) continue;
+    // A status that does not decode counts it as unfinished: holding too much
+    // is safe, too little is not.
+    if (!model::holds_resources(task, store::read_status_on_its_node(_store, task, skipped()))) continue;
     count(out, key, task);
   }
   return out;
@@ -457,26 +459,10 @@ Api::Usage Api::node_usage() const {
     if (pending.task.node == _self) tasks.emplace(key, pending.task);
   Usage out;
   for (const auto& [key, task] : tasks) {
-    if (!model::holds_resources(task, status_on_its_node(task))) continue;
+    if (!model::holds_resources(task, store::read_status_on_its_node(_store, task, skipped()))) continue;
     count(out, key, task);
   }
   return out;
-}
-
-std::optional<model::TaskStatus> Api::status_on_its_node(const model::Task& task) const {
-  if (!task.node) return std::nullopt;
-  model::TaskStatus probe;
-  probe.task = task.id;
-  probe.node = *task.node;
-  const auto bytes = _store.get(model::key(probe));
-  if (!bytes) return std::nullopt;
-  try {
-    return model::decode_task_status(*bytes);
-  } catch (const model::DecodeError& bad) {
-    // Counted as unfinished: holding too much is safe, too little is not.
-    _logger.warn("task " + model::to_string(task.id) + ": its node's status does not decode: " + bad.what());
-    return std::nullopt;
-  }
 }
 
 void Api::forget(uint64_t now) {

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,6 +36,18 @@
 // scope their action needs in the project first, so a caller without it is
 // refused alike whether or not the project exists.
 namespace louhi::api {
+
+// Something that happened to a task, as far as the store's records of it tell,
+// named as events/events.h names it on Lir.
+struct TaskEvent {
+  std::string event;
+  uint64_t at_unix_ms = 0;
+  // The node that reported it; empty for what a caller asked.
+  std::optional<model::NodeId> node;
+  // Who asked, for what a caller asked.
+  std::string by;
+  std::string reason;
+};
 
 class AdminTaskRoutes {
  public:
@@ -63,6 +76,14 @@ class AdminTaskRoutes {
   // The records under `prefix`, one that does not decode logged and left out.
   template <class T>
   std::vector<T> records(const std::string& prefix, T (*decode)(std::span<const uint8_t>)) const;
+  // One node as it last reported itself, and as `placed` the tasks on it that
+  // the caller may read: those it has not reported stopped.
+  void node(const Call& call) const;
+  // A task's run, the stop asked for it, and from each node's last report when
+  // it started and when it stopped or was parked. The store keeps no report but
+  // the last, so an earlier start of a task relaunched is not among them.
+  void events(const Call& call) const;
+  std::vector<TaskEvent> events_of(const model::Task& task) const;
   void skipped(const std::string& key, const std::string& why) const;
 
   store::Store& _store;
@@ -71,6 +92,7 @@ class AdminTaskRoutes {
   const dannan::admin::ListSpec<model::TaskDefinition> _definitions;
   const dannan::admin::ListSpec<model::Task> _tasks;
   const dannan::admin::ListSpec<model::NodeStatus> _nodes;
+  const dannan::admin::ListSpec<TaskEvent> _events;
 };
 
 }  // namespace louhi::api

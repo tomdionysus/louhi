@@ -4,6 +4,17 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## A node's page and a task's events (2026-12-25)
+
+On `feature/admin-kit`, node-b, two cores, the same private prefix, GCC, Release. `GET /api/v1/nodes/{node}`
+answers the node's last report and, as `placed`, the tasks there not yet reported stopped, in projects the
+caller may read. `GET /api/v1/projects/{project}/tasks/{task}/events` is a kit list of the run, the stop asked
+for, and each node's last start and end. `store::read_status_on_its_node` moved out of `Api`, which both use.
+- Red over the code before it: `AdminTasks.*`, 18 run, the 7 new failed. The code was written before that run,
+  the machines being full, but the tests ran from a copy without it. Green: 18 of 18.
+- Whole suite once: 642 run, 638 passed, 3 skipped, 1 failed, Dagda's known one (below).
+- Clang, tidy, check and a running cluster are the branch's gate.
+
 ## The standalone page and its sign-on with a password (2026-12-25)
 
 On `feature/admin-kit`, node-b, the same private prefix, GCC, Release, each run once.

@@ -23,13 +23,11 @@ definitions, tasks and nodes (`6b5e47b`), then the routes every service answers 
 sign-on with a password (`api/admin_page`, `dashboard/app/standalone.tsx`); the record is in `COMPLETED.md`. Clang,
 tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes, the
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
-1. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
-   No code yet; the first slice is `GET nodes/{node}`, tests first. Shapes, from reading (2026-12-25):
-   - `nodes/{node}`: the record as `GET nodes` lists it, with `running`: the tasks placed there, only those
-     in projects the caller may read, since `louhi:read` gives no project. Unknown or malformed: 404.
-   - `tasks/{task}/events`: the store keeps only each node's last status, so it can give the run, the stop
-     asked for, and each node's started, stopped or parked with its time, named as `events/events.cpp` names
-     them. A full history would be a new record and is not assumed.
+1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
+   are done (`COMPLETED.md`).
+   - Settling's routes, tests first (Decisions, "How `/api/v1` is built"): a project's and a quota's `conflict`
+     member and `settles`, then one list of what is unsettled under `louhi:admin`, then a definition's revision
+     (one kept, the other registered as the next, in one commit, which `Store` cannot do yet).
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
      as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none
      is addressed. Only a service's task parks and there are no services yet, so it may follow the rest.
@@ -346,6 +344,12 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     good token with no scope of Louhi's is 403, not 401.
   - A project is made by `POST` and only changed by `PUT`, since the contract's `PUT` needs `If-Match`. No
     quota reads as 200 with every limit zero, which means the same and gives the first quota an `ETag`.
+  - Settling a record takes a body member, `settles`, holding the token its `conflict` member gave, beside
+    `If-Match`. The ETag of a conflicted read names the same versions, but a client that did not notice the
+    conflict would send it too and drop a version unseen; naming the token is the owner's own act. Without
+    it: 409 `louhi.conflicted`, the versions in the error's evidence. Not built yet.
+  - `placed` on a node's page leaves out projects the caller cannot read, without saying that it did, as
+    `louhi:read` gives no project. A task's stop record that does not decode is logged and is no event.
   - Definitions, runs, stops and logs are `api::Api`'s own operations, called through `handle()` with the
     answer put in the contract's form, so the two APIs have one admission and one set of client tokens. Lists
     are the kit's, read from the store. What is made is 201, a run repeated with its client token too.

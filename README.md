@@ -527,7 +527,9 @@ release beside it.
 | `GET /api/v1/projects/{project}/tasks/{task}` | the task, and its status as each node reported it | `louhi:{project}:read` |
 | `POST /api/v1/projects/{project}/tasks/{task}/stop` | stops it | `louhi:{project}:run` |
 | `GET /api/v1/projects/{project}/tasks/{task}/logs` | what one of its containers wrote | `louhi:{project}:read` |
+| `GET /api/v1/projects/{project}/tasks/{task}/events` | its run, the stop asked for it, and each node's last start and end of it, with times; no fuller history is kept | `louhi:{project}:read` |
 | `GET /api/v1/nodes` | the cluster's nodes, as each last reported itself | `louhi:read` |
+| `GET /api/v1/nodes/{node}` | one node, and as `placed` the tasks on it that it has not reported stopped, in the projects the caller may read | `louhi:read` |
 | `GET /health` | that the node answers | none |
 | `GET /ready` | whether it takes work: 503 while it does not, naming the checks and not their reasons | none |
 | `GET /.well-known/tir-admin.json` | the console plugin's manifest; 404 with no dashboard | none |

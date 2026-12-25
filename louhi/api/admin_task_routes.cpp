@@ -81,6 +81,25 @@ admin::ListSpec<model::NodeStatus> node_list() {
   return {std::move(fields), [](const T& n) { return dannan::identity::to_string(n.node); }, [](const T& n) { return json::value(to_json(n)); }};
 }
 
+json::value event_json(const TaskEvent& e) {
+  json::object out{{"event", e.event}, {"at", e.at_unix_ms}};
+  if (e.node) out["node"] = dannan::identity::to_string(*e.node);
+  if (!e.by.empty()) out["by"] = e.by;
+  if (!e.reason.empty()) out["reason"] = e.reason;
+  return out;
+}
+
+admin::ListSpec<TaskEvent> event_list() {
+  using T = TaskEvent;
+  std::vector<admin::ListSpec<T>::Field> fields;
+  fields.push_back({{"at", admin::FieldKind::time}, [](const T& e) { return time_of(e.at_unix_ms); }});
+  fields.push_back({{"event", admin::FieldKind::enumeration, {"task.run", "task.stop_requested", "task.started", "task.stopped", "task.parked"}},
+                    [](const T& e) { return admin::FieldValue(e.event); }});
+  fields.push_back(
+      {{"node", admin::FieldKind::string}, [](const T& e) { return e.node ? admin::FieldValue(dannan::identity::to_string(*e.node)) : admin::FieldValue(); }});
+  return {std::move(fields), [](const T& e) { return e.event + "/" + (e.node ? dannan::identity::to_string(*e.node) : std::string()); }, event_json, "at"};
+}
+
 admin::RouteOptions summary(std::string text) {
   admin::RouteOptions out;
   out.summary = std::move(text);
@@ -92,7 +111,13 @@ const std::string& project_of(const admin::Call& call) { return call.exchange()-
 }  // namespace
 
 AdminTaskRoutes::AdminTaskRoutes(store::Store& store, Api& operations, dannan::status::ScopedLogger logger)
-    : _store(store), _operations(operations), _logger(std::move(logger)), _definitions(definition_list()), _tasks(task_list()), _nodes(node_list()) {}
+    : _store(store),
+      _operations(operations),
+      _logger(std::move(logger)),
+      _definitions(definition_list()),
+      _tasks(task_list()),
+      _nodes(node_list()),
+      _events(event_list()) {}
 
 void AdminTaskRoutes::add(admin::Api& api) {
   const std::string in_some_project(projects_scope);
@@ -176,11 +201,97 @@ void AdminTaskRoutes::add(admin::Api& api) {
       },
       std::move(logs));
 
+  auto events_options = summary("What happened to a task, as its records tell: its run, its stop, and each node's last start and end of it");
+  events_options.list = _events.schema();
+  api.add(
+      http::Verb::get, project + "/tasks/{task}/events", in_some_project,
+      [this](Call call) {
+        if (listable(call)) events(call);
+      },
+      std::move(events_options));
+
   auto nodes = summary("The cluster's nodes, as each last reported itself");
   nodes.list = _nodes.schema();
   api.add(
       http::Verb::get, std::string(kit_prefix) + "/nodes", "louhi:read",
       [this](Call call) { list<model::NodeStatus>(call, _nodes, [this] { return records("node/", &model::decode_node_status); }); }, std::move(nodes));
+
+  api.add(
+      http::Verb::get, std::string(kit_prefix) + "/nodes/{node}", "louhi:read", [this](Call call) { node(call); },
+      summary("A node as it last reported itself, and the tasks placed on it in the projects the caller may read"));
+}
+
+void AdminTaskRoutes::node(const Call& call) const {
+  const auto id = model::NodeId::parse(call->exchange()->parameters().at("node"));
+  std::optional<store::Bytes> bytes;
+  if (id) {
+    model::NodeStatus probe;
+    probe.node = *id;
+    bytes = _store.get(model::key(probe));
+  }
+  if (!bytes) {
+    call->refuse(admin::Code::not_found(), "the node does not exist");
+    return;
+  }
+  json::object out;
+  try {
+    out = to_json(model::decode_node_status(*bytes));
+  } catch (const model::DecodeError& bad) {
+    _logger.warn("node " + dannan::identity::to_string(*id) + ": its status does not decode: " + bad.what());
+    call->refuse(admin::Code::unavailable(), "the node's status could not be read");
+    return;
+  }
+  const store::Skipped skip = [this](const std::string& key, const std::string& why) { skipped(key, why); };
+  json::array placed;
+  for (const auto& [key, task] : store::read_tasks(_store, "", skip)) {
+    if (task.node != id || !call->has_scope(scope_text(Scope::read, task.project))) continue;
+    const auto status = store::read_status_on_its_node(_store, task, skip);
+    if (!status || status->state != model::TaskState::stopped) placed.push_back(to_json(task));
+  }
+  out["placed"] = std::move(placed);
+  call->respond(http::Status::ok, out);
+}
+
+void AdminTaskRoutes::events(const Call& call) const {
+  const auto id = model::TaskId::parse(call->exchange()->parameters().at("task"));
+  std::optional<model::Task> task;
+  try {
+    if (id) task = store::read_task(_store, project_of(*call), *id);
+  } catch (const model::DecodeError& bad) {
+    _logger.warn("task " + model::to_string(*id) + " does not decode: " + bad.what());
+    call->refuse(admin::Code::unavailable(), "the task could not be read");
+    return;
+  }
+  if (!task) {
+    call->refuse(admin::Code::not_found(), "the task does not exist");
+    return;
+  }
+  list<TaskEvent>(call, _events, [this, task = std::move(*task)] { return events_of(task); });
+}
+
+std::vector<TaskEvent> AdminTaskRoutes::events_of(const model::Task& task) const {
+  std::vector<TaskEvent> out{{"task.run", task.created_unix_ms, std::nullopt, task.started_by, ""}};
+  model::TaskStop probe;
+  probe.task = task.id;
+  probe.project = task.project;
+  const std::string stop_key = model::key(probe);
+  if (const auto bytes = _store.get(stop_key)) {
+    try {
+      const auto stop = model::decode_task_stop(*bytes);
+      out.push_back({"task.stop_requested", stop.requested_unix_ms, std::nullopt, stop.requested_by, stop.reason});
+    } catch (const model::DecodeError& bad) {
+      skipped(stop_key, bad.what());
+    }
+  }
+  for (const auto& status : records(model::task_statuses_prefix(task.id), &model::decode_task_status)) {
+    if (status.started_unix_ms != 0) out.push_back({"task.started", status.started_unix_ms, status.node, "", ""});
+    const bool parked = status.state == model::TaskState::parked;
+    if (!parked && status.state != model::TaskState::stopped) continue;
+    // One that never started has no time of stopping but the report's.
+    const uint64_t at = status.stopped_unix_ms != 0 ? status.stopped_unix_ms : status.observed_unix_ms;
+    out.push_back({parked ? "task.parked" : "task.stopped", at, status.node, "", status.reason});
+  }
+  return out;
 }
 
 void AdminTaskRoutes::operate(const Call& call, std::string_view method, std::string body, http::Status success) {

@@ -35,6 +35,11 @@ std::optional<model::Task> read_task(const Store& store, const std::string& proj
 // its stop applied; a record that does not decode is skipped and told.
 std::vector<std::pair<std::string, model::Task>> read_tasks(const Store& store, std::string_view project, const Skipped& skipped);
 
+// `task`'s status as the node it is placed on last reported it; nothing where
+// it is not placed, has not been reported, or the report does not decode, which
+// is told.
+std::optional<model::TaskStatus> read_status_on_its_node(const Store& store, const model::Task& task, const Skipped& skipped);
+
 // A task's definition, or why there is none.
 struct DefinitionRead {
   std::optional<model::TaskDefinition> definition;

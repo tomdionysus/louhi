@@ -18,25 +18,17 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 
 **In hand: the Tir Admin plugin's server side** (the maintainer's higher priority), on `feature/admin-kit`.
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
-definitions, tasks and nodes (`api/admin_task_routes`); the record is in `COMPLETED.md`. Clang, tidy and a
-running cluster are owed to the branch's gate. Next, in order:
-1. **The fixed routes**, through `admin::Common` and `admin::DannanRoutes`. Written, not yet built or
-   committed: `api/admin_node.h/.cpp` (what Louhi says on them), `HttpServer`'s `beside` (puts the plugin
-   module's routes on the router), and their tests, `api_admin_node_test.cpp` (the functions) and
-   `api_admin_common_test.cpp` (over HTTP). What each answers is in `admin_node.h`.
-   - Now: queued for 2 cores on node-b, where the trial prefix is. Red run first, from `build/red-160` (the
-     same tree with empty bodies and `beside` not called) by `LOUHI_TOP`; then green, then the suite once.
-   - The program is written too, unbuilt: `add_fixed_routes()` in `tools/louhi_node.cpp`, with the settings
-     `admin.cors_origins`, `dashboard.enabled` and `dashboard.root`, the README, the man page and the example
-     configuration. No test covers the program: it is seen on a running cluster at the branch's gate.
-   - Each section of the page then names its own scope and `louhi:admin` as a list, since `whoami` answers
-     scopes as granted.
-2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
+definitions, tasks and nodes (`6b5e47b`), then the routes every service answers alike and the plugin's module
+(`api/admin_node`, `add_fixed_routes()` in `tools/louhi_node.cpp`); the record is in `COMPLETED.md`. Clang,
+tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes and
+the dashboard settings is under no test and is to be seen there. Next, in order:
+1. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
    session is one node's memory: a request that lands on another node signs on again.
-3. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
-4. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
-   client for what they assume of `/v1`, and the design's endpoint table.
+2. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
+3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
+   client for what they assume of `/v1`, and the design's endpoint table. Each section
+   of the page names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.
 
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).

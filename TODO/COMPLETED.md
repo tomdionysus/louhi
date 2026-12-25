@@ -4,6 +4,19 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The routes every service answers alike, and the plugin's module (2026-12-25)
+
+On `feature/admin-kit`, node-b, two cores, the same private prefix, GCC, Release. `/health`, `/ready`, `whoami`,
+`cluster`, `node`, Dannan's own routes, the plugin's manifest and its module, with CORS for the origins an
+operator names; `louhi-node` serves them, by `admin.cors_origins`, `dashboard.enabled` and `dashboard.root`.
+- Red, over empty bodies: 11 of 12 failed; the twelfth is satisfied by an empty answer. One of the 11,
+  the CORS test, failed for a fault of its own: it asked for `/api/v1/nodes`, which its server does not
+  have. So it was never seen red for the right reason: Dannan's kit answers it without Louhi's code.
+- With the code: 11 of 12, the same test failing alike; it was mended to ask for `/api/v1/node`.
+- Whole suite once, with it mended: 628 run, 624 passed, 3 skipped, 1 failed, Dagda's known one (below).
+- `louhi-node` was built, not run: no test covers its wiring of these. Clang, tidy, check and a running
+  cluster are the branch's gate.
+
 ## Projects, quotas, definitions, tasks and nodes under `/api/v1` (2026-12-25)
 
 On `feature/admin-kit`, on Dannan's admin kit; the README's table has the routes, and `/v1` answers beside

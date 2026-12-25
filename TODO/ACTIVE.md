@@ -229,20 +229,19 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      not need it: the console sends plain bearer tokens (Tir Admin, 2026-12-25).
 14. **Classical TLS refused by default** (agreed with the coordinating session, 2026-12-25; no code yet). After
    the plugin's server side. When it lands it replaces the 2026-12-23 and 2026-12-11 decisions below, both this
-   session's. `louhi-ctl`'s `outbound.peer` stays as it is until the maintainer answers.
+   session's, except `louhi-ctl`'s `outbound.peer`, which stays as it is by the maintainer's answer (Decisions).
    - Why: the maintainer's rule is that anything but post-quantum is for external systems only, and an issuer
      or a node is the stack's own. Mimir refuses by default already.
    - Refused when unset, admitted by `refuse: false` with the WARN per use kept: `outbound.groups` and
      `outbound.peer` in `louhi-node`; `api.groups`; `outbound.groups` in `louhi-ctl`.
    - Accepted still, with its WARN: `api.certificate`, by the maintainer's ruling of 2026-12-07 (Dannan's plan:
-     no public CA issues ML-DSA, so a listener for browsers serves ECDSA). Proposed the same for
-     `outbound.peer` in `louhi-ctl`, which calls public names; that one the coordinating session
-     takes to the maintainer.
+     no public CA issues ML-DSA, so a listener for browsers serves ECDSA); and
+     `outbound.peer` in `louhi-ctl`, which calls public names, by the maintainer's answer of 2026-12-25.
    - How: the names stay. `Settings::toggle()` tells unset from `false`, so one helper in `louhi/api/tls`, used by
      both roots, reads each case with its own default. Dannan's `relaxation_setting` has one default, accept,
      and its `--help` text says so; Louhi's text has to say its own.
    - Red first: unset refuses each of the four; `refuse: false` admits it and WARNs; unset `api.certificate` still
-     serves; an unreadable value stops the start; `louhi-ctl login` keeps a `refuse: false` it was given (it now
+     serves, and unset `outbound.peer` in `louhi-ctl` still accepts, each with its WARN; an unreadable value stops the start; `louhi-ctl login` keeps a `refuse: false` it was given (it now
      writes only `true`); a refusal names the setting that admits it.
    - With it, outgoing trust: Dannan refuses a connection that names none (0.15.0). Every client built today names
      one (read 2026-12-25), and a real HTTPS call with a CA file is tested. Two tests are missing: a call
@@ -270,7 +269,6 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
-| The maintainer | item 14: whether `louhi-ctl` refuses a server's classical certificate by default (recommended: accept, with the WARN) | the next release | the coordinating session asks, in its next round (2026-12-25) |
 | Lugh | B3 principal events | none | no |
 
 ## Audits (2026-12-07, read only)
@@ -472,6 +470,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.
 - 2026-12-23 (this session's): **the custody steps name the `dannan-tools` minor the package is
   built on**: the newest tool writes a custody an older node refuses.
+- 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
+  **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
+  It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.
 - 2026-12-23 (this session's), `louhi-ctl`'s TLS: it takes two of the same refusals, under Lugh's
   names (`outbound.groups`, `outbound.peer`), and `login` keeps them, because it replaces the
   configuration whole and would otherwise undo a refusal unsaid. Both roots build their lists

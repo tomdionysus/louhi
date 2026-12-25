@@ -250,11 +250,14 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
 15. **The admin's shape** (the maintainer's ruling and the coordinating session's answers, both 2026-12-25, under
    Decisions):
-   - Now, with the plugin work, tests first: times by the library's `when()`, not `toLocaleString`.
+   - Times: `at()` in `dashboard/app/screens.tsx` draws exactly what the library's `when()` and `whenMs()` do
+     (`toLocaleString()`), so nothing differs on screen and no test could be red first. `when()` takes RFC 3339,
+     and turning Louhi's milliseconds into it throws on one out of range. The library has `whenMs()` and
+     does not export it (`develop`, `937f0d0`, 2026-12-25): asked for; `at()` calls it at the tag that does.
    - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
-   - Asked of the library, by the coordinating session: the page heading and the log view.
+   - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
    - Sign-in's Origin rule, on each listener: `Origin` is `https://` and the `Host` it was asked by. Dannan's kit
      does not compare them (read at `c5f15a453`, 2026-12-25): `POST /session` takes `application/json` only, and a
      preflight allows the configured origins alone, so a browser does not send another site's sign-on. Whether the
@@ -281,7 +284,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | B3 principal events | none | no |
-| Tir Admin | `tir-admin-ui`: the standalone host, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |
+| Tir Admin | `tir-admin-ui`: the standalone host, `whenMs()` exported, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |
 | The maintainer | item 15: links relative to the origin only, or a path prefix too (recommended: the origin); a light theme, or dark only | none | the coordinating session asks (2026-12-25) |
 
 ## Audits (2026-12-07, read only)

@@ -4,6 +4,24 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The standalone page and its sign-on with a password (2026-12-25)
+
+On `feature/admin-kit`, node-b, the same private prefix, GCC, Release, each run once.
+- **The node's half** (`api/admin_page`, two cores): the kit's `PasswordSignOn` over `admin.users`, each user's scopes put in
+  force as a token's are; the page after every other route; `password` in the manifest; users standing in
+  for an issuer. This code was written before its tests were seen to fail; they were then run over stubs.
+  Of the 19 tests named, 5 failed over the stubs. Two page tests passed there and so were never seen
+  red: the page's own addresses, which the stub served, and an issuer's token beside a session, which is Dannan's
+  `FirstOf`. One of the 5 failed for a fault of its own: it tried a wrong password first, and the kit then
+  has the address wait a second (429). It was put last, and the test seen red again over the stubs for the right reason
+  (403). Whole suite: 635 run, 631 passed, 3 skipped, 1 failed, Dagda's known one (below).
+- **The dashboard** (one core): the client moved from `/v1` to `/api/v1`, the library's overview and Dannan
+  screens, the sign-in form. With the old client under the new tests and stand-in, all 23 tests of the screens and the
+  page failed, and the stand-in's own 19 passed (they were not seen red). With the code: typecheck
+  clean, 42 of 42 passed, both entries built.
+- `louhi-node` was built, not run: no test covers its wiring of the users and the page, and the page
+  has been seen only against the stand-in. That, clang, tidy and check are the branch's gate.
+
 ## The routes every service answers alike, and the plugin's module (2026-12-25)
 
 On `feature/admin-kit`, node-b, two cores, the same private prefix, GCC, Release. `/health`, `/ready`, `whoami`,

@@ -19,22 +19,12 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 **In hand: the Tir Admin plugin's server side** (the maintainer's higher priority), on `feature/admin-kit`.
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
 definitions, tasks and nodes (`6b5e47b`), then the routes every service answers alike and the plugin's module
-(`api/admin_node`, `add_fixed_routes()` in `tools/louhi_node.cpp`); the record is in `COMPLETED.md`. Clang,
-tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes and
-the dashboard settings is under no test and is to be seen there. Next, in order:
-1. **The standalone page and its sign-on, written in full, nothing built or run yet** (2026-12-25), the
-   working tree uncommitted. The library half (`api/admin_page`), the program's wiring, README, man page;
-   and the dashboard: the client on `/api/v1`, the library's overview and Dannan screens, the sign-in form
-   (`app/standalone.tsx`), the stand-in with its tests. Left:
-   - The C++ half: `build/red-160` (stubs, filter `AdminPage.*:NoIssuer.*:AdminNode.*:AdminCommon.*`) red
-     once, the tree green, the suite once (only the known red expected), `louhi-node` built. Two cores;
-     Louhi is in line (`build/stack-160/wait4.log`).
-   - The dashboard half, on node-a, which has the browser, one core: from `build/red-dash`,
-     `sh build/dashboard-pi.sh <address> red` (the old client under the new tests and stand-in; copy the
-     script there or name it by its path), then `sh build/dashboard-pi.sh <address>` from here.
-   - Two commits, pushed to both remotes; the record to `COMPLETED.md` with the counts.
-2. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
-3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `louhi-ctl`
+(`api/admin_node`, `add_fixed_routes()` in `tools/louhi_node.cpp`), then the standalone page and its
+sign-on with a password (`api/admin_page`, `dashboard/app/standalone.tsx`); the record is in `COMPLETED.md`. Clang,
+tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes, the
+dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
+1. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
+2. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `louhi-ctl`
    for what it assumes of `/v1`, and the design's endpoint table. Each section
    of the page names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.
 

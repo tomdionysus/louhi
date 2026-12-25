@@ -20,22 +20,21 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
 definitions, tasks and nodes (`api/admin_task_routes`); the record is in `COMPLETED.md`. Clang, tidy and a
 running cluster are owed to the branch's gate. Next, in order:
-1. **The fixed routes** (designed; `api/admin_node`'s tests written over empty bodies, the red run waiting for cores), through `admin::Common` and `admin::DannanRoutes`, made
-   in `tools/louhi_node.cpp` beside `_admin_routes`. The kit writes the routes; Louhi's part is one file of
-   plain functions, `api/admin_node.h/.cpp`, its tests first and seen red:
-   - `/ready` and `node`'s checks, both from `Context::readiness()`. Ready is `ready` or `degraded`;
-     draining or not ready is 503. `/ready` takes no credential, so its sentence names the checks and never
-     their reasons, which may hold a path (`dannan/status/readiness.h`); `node` gives the reasons.
-   - `cluster`'s members from `DannanRoutes::members()`: `present` is `up`, `draining` is `leaving`, `silent`
-     and `departed` are `down` (the contract). The address is the roster record's `host:port`, the version the
-     node's own `NodeStatus` record's; empty where not known.
-   - The manifest, read from the dashboard's built `tir-admin.json` and refused at start if it is not
-     contract 1 with an entry under `/assets/`. The module is a `StaticSite` over the build's `assets/` at
-     `/assets/`, immutable, so step 2's page can take `/`. With no dashboard the manifest is the kit's 404.
-   - Settings: `admin.cors_origins` (none by default), `dashboard.enabled` (off) and `dashboard.root`.
-   Still to look up: `Node::votes()` and `NodeConfig::clock_offset_bound` from the program, and how options are
-   read (`tools/louhi_node.cpp`, near lines 160 and 320). Each section of the page then names its own scope
-   and `louhi:admin` as a list, since `whoami` answers scopes as granted.
+1. **The fixed routes**, through `admin::Common` and `admin::DannanRoutes`. Written, not yet built or
+   committed: `api/admin_node.h/.cpp` (what Louhi says on them), `HttpServer`'s `beside` (puts the plugin
+   module's routes on the router), and their tests, `api_admin_node_test.cpp` (the functions) and
+   `api_admin_common_test.cpp` (over HTTP). What each answers is in `admin_node.h`.
+   - Now: queued for 2 cores on node-b, where the trial prefix is. Red run first, from `build/red-160` (the
+     same tree with empty bodies and `beside` not called) by `LOUHI_TOP`; then green, then the suite once.
+   - Then the program, `tools/louhi_node.cpp`, in `serve()` beside `_admin_routes`: `Common` and
+     `DannanRoutes`, made before `HttpServer`. Readiness and checks from `Context::readiness()`; members from
+     `DannanRoutes::members()`, addresses from `nodes().snapshot()`, versions from the `node/` records. The
+     module is a `StaticSite` over the built dashboard's `assets/`, served at `/assets/`, its
+     `immutable_prefix` `/`, so step 2's page can take `/`. The manifest is `tir-admin.json` at the build's
+     root, refused at start when malformed; with no dashboard it is the kit's 404.
+   - Settings: `admin.cors_origins` (none by default), `dashboard.enabled` (off) and `dashboard.root`, in
+     `add_settings` and `parse`, the README and the example configuration.
+   - Still to look up: `Node::votes()` and `NodeConfig::clock_offset_bound` from the program.
 2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
    session is one node's memory: a request that lands on another node signs on again.

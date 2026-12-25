@@ -265,22 +265,28 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
-   - **Real paths under an injected base** (Decisions, 2026-12-25). Louhi's gaps went to the coordinating session on
-     2026-12-25; nothing shipped changes before it accepts the plan, and nothing in the trial changes. Read, not run:
+   - **Real paths under an injected base** (Decisions, 2026-12-25). Louhi's plan and order were accepted by the
+     coordinating session on 2026-12-25; nothing in the trial changes. Read, not run:
      - Already so: no hash or query routes; the plugin routes under `host.basePath` and calls `host.apiBase`; the node
        answers the page for a deep address; an unknown screen says so.
      - A revision opened in a family is component state: it becomes a screen of its own,
-       `.../definitions/:family/:revision`, with the settling routes.
+       `.../definitions/:family/:revision`, with the settling routes. A container's log gets a path too, as
+       `.../tasks/:task/containers/:container/log`. A list's page, filter and sort may be a query on the list's own
+       path; a query never chooses the screen or the resource.
      - The page: router and API client with no base (`main.tsx`, `standalone.tsx`), a fixed manifest path, Vite's
        default `base`, `/app/main.tsx` in `index.html`. The shared host replaces it.
      - The manifest's `entry` (`vite.plugin.config.ts`; `admin_manifest()`, `louhi/api/admin_node.cpp:98`, refuses one
        outside `/assets/`) and `password` (`tools/louhi_node.cpp:746`): by the coming design's entry form.
      - The node mounts everything at its own root: the design says who strips the base.
-     - `dashboard.spa` can turn hard links off: proposed that the setting goes.
+     - `dashboard.spa` can turn hard links off: the setting goes, and the page always answers; red first.
      - Three browser tests of the built admin under a base that is not "/", red first: a hard link to a deep screen,
        a refresh on one, a link that keeps the base. No admin work merges without them and the library's source check.
-     - Asked: whether that check tells a router's target ("/projects") from a fixed address; whether a refresh may
-       ask for the sign-on again; one test harness in the library.
+     - Router targets ("/projects") and API paths joined to `host.apiBase` are allowed: the library's check tells them
+       from fixed addresses. The library is asked to ship the three tests as one harness; use it, write none.
+     - The shared host keeps the sign-on over a refresh ("Survive reload, tab only", the maintainer's: `sessionStorage`),
+       and Lugh's sign-on returns to the deep address, by the coming design.
+     - Order: the revision and log screens with the settling routes; the rest once the design is accepted, the library
+       tagged and the trial over.
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.

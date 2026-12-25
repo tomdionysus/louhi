@@ -30,7 +30,9 @@ taken at a tag. What that asks of Louhi:
 - Every route wants a `louhi:` scope (done).
 - In the plugin the token is the console's. Standalone, the page holds a bearer token
   in memory, from the kit's `POST /session` (settled 2026-12-25: that is what the kit
-  answers, and no cookie means no CSRF token). Reloading the page asks for the password again.
+  answers, and no cookie means no CSRF token). Reloading the page asks for the password again,
+  until the shared host, which keeps the sign-on for the tab alone (`sessionStorage`, the
+  maintainer's: "Survive reload, tab only").
 
 **Since 2026-12-25 the standalone page is only the plugin's host.** The maintainer: "the individual
 admin interfaces should really be just containers for the admin plugin for that system". The

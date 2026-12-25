@@ -24,8 +24,16 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 the dashboard settings is under no test and is to be seen there. Next, in order:
 1. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
-   session is one node's memory: a request that lands on another node signs on again. All reading is done
-   and nothing is written. Tests first, then:
+   session is one node's memory: a request that lands on another node signs on again. The library
+   half (`api/admin_page`), the program's wiring, README and man page are written with their tests
+   (`api_admin_page_test.cpp`), not yet built or run (2026-12-25). Left after them: the
+   form, and before it `dashboard/app/api.ts` moved from `/v1` to `/api/v1`, since a session is taken
+   on `/api/v1` alone and a page signed on with a password could read nothing (found 2026-12-25; it was
+   step 3's). Louhi is in line for two cores (`build/stack-160/wait4.log`); on the grant: the new
+   tests red against stubs in `build/red-160`, then green, then the suite once and `louhi-node` built,
+   then commit. For the client: `/api/v1` lists every revision of every family in one list, so the
+   screen of families changes; a quota never set reads as zeros, not 404; `If-Match` on changes; the
+   stand-in and its check against `openapi.json` move with it. The design:
    - The users (`admin.users`, a `Kind::node`, file and `secrets.yaml` only) behind the kit's `UserStore`,
      in an adapter of Louhi's that puts each one's scopes through `Grant` and `scopes_in_force`, as
      `AdminVerifier` does a token's: without it a user with a project's scope alone lacks what the
@@ -335,6 +343,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     are added at it, and the handler demands `louhi:<project>:<action>` before it says anything of the
     project. A project's scope never gives `louhi:read`, which shows the nodes' addresses, so a console
     user of one project needs that granted beside it. `louhi:read` alone shows no project.
+  - The dashboard's page is served whenever `dashboard.enabled` is on, users or none; the manifest names
+    `/session` only where there are users, which is how the page knows whether to offer a form.
+    `dashboard.spa` (on) governs only the page's own addresses. A password over `api.http` is taken and
+    warned of, not refused, as the rest of the plain listener is: the operator chose it.
   - Errors: the contract's own code where it says the same, else `louhi.<code>` at the same status.
     `not_confirmed` is `timed_out` (it may still be made); `not_written` and `runtime` are `unavailable`. A
     good token with no scope of Louhi's is 403, not 401.

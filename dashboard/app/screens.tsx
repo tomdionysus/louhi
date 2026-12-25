@@ -6,20 +6,29 @@
 //
 
 // The dashboard's screens, one route table for the standalone page and the console's plugin: the
-// cluster, the projects, one project, a family's revisions, and one task. They ask the library's
-// contexts for the API and so do not know how it is reached. A part the token may not read says so
+// library's overview and Dannan screens, the nodes, the projects, one project, a family's revisions, and
+// one task. They ask the library's contexts for the API and so do not know how it is reached. A part the token may not read says so
 // alone, and the rest of its screen stands.
 
-import { useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { Link, Outlet, type RouteObject, useNavigate, useParams } from "react-router";
-import { AdminShell, ApiError, type Column, DataTable, DetailPanel, errorOf, Messages, StatusPill, type Tone, useAct, useApi, useConfirm, useCursorPages, useLoad } from "tir-admin-ui";
+import { AdminShell, type Column, copyText, dannanRoutes, dannanSections, DataTable, DetailPanel, errorOf, Messages, Overview, type Section, StatusPill, type Tone, useAct, useApi, useConfirm, useCursorPages, useLoad } from "tir-admin-ui";
 
-import type { Container, ContainerStatus, LouhiApi, NodeStatus, Project, Task, TaskDefinition, TaskStatus } from "./api";
+import type { Container, ContainerStatus, LouhiApi, NodeStatus, Project, Task, TaskDefinition, TaskStatus, Whoami } from "./api";
 
-const sections = [
-	{ to: "/", label: "Cluster" },
+// A section that names scopes is shown to who holds any of them. Projects names none: its list is of
+// those the token holds a scope in.
+const sections: Section[] = [
+	{ to: "/", label: "Overview" },
 	{ to: "/projects", label: "Projects" },
+	{ to: "/nodes", label: "Nodes", scope: ["louhi:read", "louhi:admin"] },
+	...dannanSections("louhi"),
 ];
+
+// What the standalone page adds, having signed the person on itself: who they are, the way out, and
+// what to tell them above every screen. In the console there is none of it.
+export type SignedOn = { who: Whoami; sign_out: () => void; notice?: ReactNode };
+export const SignedOnContext = createContext<SignedOn | undefined>(undefined);
 
 const task_tones: Record<string, Tone> = { pending: "warn", pulling: "warn", starting: "warn", running: "good", stopping: "warn", parked: "bad" };
 const container_tones: Record<string, Tone> = { running: "good", created: "warn" };
@@ -41,7 +50,7 @@ function Ready({ ready }: { ready: boolean }) {
 	return <StatusPill state={ready ? "ready" : "not ready"} tones={ready_tones} />;
 }
 
-function Screen({ title, actions, children }: { title: string; actions?: React.ReactNode; children?: React.ReactNode }) {
+function Screen({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
 	return (
 		<div className="page">
 			<div className="page-header">
@@ -69,32 +78,18 @@ const node_columns: Column<NodeStatus>[] = [
 	{ key: "observed", label: "Reported", render: node => at(node.observed_unix_ms) },
 ];
 
-function Cluster() {
+function Nodes() {
 	const api = useLouhi();
-	const status = useLoad(() => api.status(), [api]);
-	const nodes = useCursorPages((next, _, signal) => api.nodes(next, signal), [api]);
+	const nodes = useCursorPages((cursor, _, signal) => api.nodes(cursor, signal), [api]);
 	return (
 		<Screen
-			title="Cluster"
+			title="Nodes"
 			actions={
-				<button type="button" className="btn" disabled={nodes.busy} onClick={() => void Promise.all([status.reload(), nodes.reload()])}>
+				<button type="button" className="btn" disabled={nodes.busy} onClick={() => void nodes.reload()}>
 					Read again
 				</button>
 			}
 		>
-			<Failed error={status.error} />
-			{status.value && (
-				<DetailPanel
-					title="This node"
-					details={[
-						{ label: "Id", value: status.value.node, mono: true },
-						{ label: "Version", value: status.value.version },
-						{ label: "Node", value: <Ready ready={status.value.ready} /> },
-						{ label: "Store", value: <Ready ready={status.value.store.ready} /> },
-					]}
-				/>
-			)}
-			<h3>Nodes</h3>
 			<Failed error={nodes.error} />
 			{(nodes.items || !nodes.error) && <DataTable label="Nodes" columns={node_columns} rows={nodes.items} rowKey={node => node.node} paging={nodes} busy={nodes.busy} />}
 		</Screen>
@@ -110,7 +105,7 @@ const project_columns: Column<Project>[] = [
 function Projects() {
 	const api = useLouhi();
 	const go = useNavigate();
-	const pages = useCursorPages((next, _, signal) => api.projects(next, signal), [api]);
+	const pages = useCursorPages((cursor, _, signal) => api.projects(cursor, signal), [api]);
 	return (
 		<Screen title="Projects">
 			<Failed error={pages.error} />
@@ -119,20 +114,12 @@ function Projects() {
 	);
 }
 
-// A project without a quota is answered 404, and may run nothing: said, not shown as a failure.
 function QuotaPanel({ project }: { project: string }) {
 	const api = useLouhi();
-	const { value, error } = useLoad(async () => {
-		try {
-			return await api.quota(project);
-		} catch (cause) {
-			if (cause instanceof ApiError && cause.status === 404) return null;
-			throw cause;
-		}
-	}, [api, project]);
+	const { value, error } = useLoad(() => api.quota(project), [api, project]);
 	if (error !== undefined) return <Failed error={error} />;
 	if (value === undefined) return null;
-	if (value === null) return <p className="notice warn">This project has no quota, so it may run nothing.</p>;
+	if (value.max_tasks === 0) return <p className="notice warn">This project has no quota, so it may run nothing.</p>;
 	return (
 		<DetailPanel
 			title="Quota"
@@ -157,12 +144,14 @@ const task_columns: Column<Task>[] = [
 	{ key: "created", label: "Created", render: task => at(task.created_unix_ms), sortBy: task => task.created_unix_ms },
 ];
 
+const name_of = (definition: TaskDefinition) => `${definition.family}:${definition.revision}`;
+
 function OneProject({ project }: { project: string }) {
 	const api = useLouhi();
 	const go = useNavigate();
 	const about = useLoad(() => api.project(project), [api, project]);
-	const families = useCursorPages((next, _, signal) => api.families(project, next, signal), [api, project]);
-	const tasks = useCursorPages((next, _, signal) => api.tasks(project, next, signal), [api, project]);
+	const definitions = useCursorPages((cursor, _, signal) => api.definitions(project, undefined, cursor, signal), [api, project]);
+	const tasks = useCursorPages((cursor, _, signal) => api.tasks(project, cursor, signal), [api, project]);
 	if (about.error !== undefined && !about.value)
 		return (
 			<Screen title={project}>
@@ -177,15 +166,15 @@ function OneProject({ project }: { project: string }) {
 			<Failed error={tasks.error} />
 			<DataTable label="Tasks" columns={task_columns} rows={tasks.items} rowKey={task => task.id} onRowClick={task => go(task_to(task))} paging={tasks} busy={tasks.busy} />
 			<h3>Task definitions</h3>
-			<Failed error={families.error} />
+			<Failed error={definitions.error} />
 			<DataTable
 				label="Task definitions"
-				columns={[{ key: "family", label: "Family", render: (family: string) => family }]}
-				rows={families.items}
-				rowKey={family => family}
-				onRowClick={family => go(family_to(project, family))}
-				paging={families}
-				busy={families.busy}
+				columns={[{ key: "family", label: "Definition", render: name_of, sortBy: definition => definition.family }, ...definition_columns.slice(1)]}
+				rows={definitions.items}
+				rowKey={name_of}
+				onRowClick={({ family }) => go(family_to(project, family))}
+				paging={definitions}
+				busy={definitions.busy}
 			/>
 		</Screen>
 	);
@@ -199,7 +188,7 @@ const container_columns: Column<Container>[] = [
 ];
 
 const Containers = ({ definition }: { definition: TaskDefinition }) => (
-	<DataTable label={`Containers of ${definition.family}:${definition.revision}`} columns={container_columns} rows={definition.containers} rowKey={container => container.name} />
+	<DataTable label={`Containers of ${name_of(definition)}`} columns={container_columns} rows={definition.containers} rowKey={container => container.name} />
 );
 
 const definition_columns: Column<TaskDefinition>[] = [
@@ -213,7 +202,7 @@ const definition_columns: Column<TaskDefinition>[] = [
 function Family({ project, family }: { project: string; family: string }) {
 	const api = useLouhi();
 	const [open, set_open] = useState<number>();
-	const pages = useCursorPages((next, _, signal) => api.definitions(project, family, next, signal), [api, project, family]);
+	const pages = useCursorPages((cursor, _, signal) => api.definitions(project, family, cursor, signal), [api, project, family]);
 	return (
 		<Screen title={family} actions={<Link to={project_to(project)}>{project}</Link>}>
 			<Failed error={pages.error} />
@@ -363,20 +352,28 @@ function TaskRoute() {
 	return <OneTask key={`${project}/${task}`} project={project} id={task} />;
 }
 
-// Louhi does not say who is asking (that comes with the common admin API), so no section is hidden:
-// what the token may not read is refused where it is asked for.
-const Layout = ({ embedded }: { embedded: boolean }) => (
-	<AdminShell embedded={embedded} brand="Louhi" sections={sections} scopes={[]} account={{ name: "Signed in" }}>
-		<Outlet />
-	</AdminShell>
-);
+// Who is asking is known from the sign-on, or else asked of Louhi, which refuses it to a token of
+// projects alone: such a one holds no scope that any section names.
+function Layout({ embedded }: { embedded: boolean }) {
+	const api = useLouhi();
+	const signed_on = useContext(SignedOnContext);
+	const { value } = useLoad(async () => signed_on?.who ?? (await api.whoami()), [api, signed_on?.who]);
+	const account = value ? { name: value.name ?? value.subject, title: value.subject } : { name: "Signed in" };
+	return (
+		<AdminShell embedded={embedded} brand="Louhi" sections={sections} scopes={value?.scopes ?? []} account={account} {...(signed_on && { signOut: { onSignOut: signed_on.sign_out }, notice: signed_on.notice })}>
+			<Outlet />
+		</AdminShell>
+	);
+}
 
 export function screens(embedded: boolean): RouteObject[] {
 	return [
 		{
 			element: <Layout embedded={embedded} />,
 			children: [
-				{ index: true, element: <Cluster /> },
+				{ index: true, element: <Overview service="louhi" copy={copyText} dannan /> },
+				{ path: "nodes", element: <Nodes /> },
+				...dannanRoutes("louhi", { copy: copyText }),
 				{ path: "projects", element: <Projects /> },
 				{ path: "projects/:project", element: <ProjectRoute /> },
 				{ path: "projects/:project/definitions/:family", element: <FamilyRoute /> },

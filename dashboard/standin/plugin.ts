@@ -6,16 +6,14 @@
 //
 
 // The stand-in under `npm run dev`: Node's requests handed to a StandIn, held in memory and lost when
-// Vite stops, and never built into the dashboard. The page sends no credential, so such a request is
-// taken as its session, with louhi:admin; a bearer token is refused, there being none to resolve.
+// Vite stops, and never built into the dashboard. Its one user signs on as "dev" with the password "dev".
 
 import type { IncomingMessage } from "node:http";
 import type { Plugin } from "vite";
 
-import document from "../../docs/openapi.json";
-import { admin_scope, body_max_bytes, StandIn } from "./standin";
+import { admin_scope, body_max_bytes, manifest_path, session_path, StandIn } from "./standin";
 
-const routed = (url: string) => url.startsWith("/v1/");
+const routed = (url: string) => url.startsWith("/api/") || url === session_path || url === manifest_path;
 
 // The body, read no further than one byte past what the stand-in takes, so that it refuses it.
 async function body_of(request: IncomingMessage) {
@@ -34,7 +32,7 @@ export function standin(): Plugin {
 		name: "louhi-standin",
 		apply: "serve",
 		configureServer(server) {
-			const answering = new StandIn({ tokens: {}, session: [admin_scope], document });
+			const answering = new StandIn({ users: { dev: { password: "dev", name: "Developer", scopes: [admin_scope] } } });
 			server.middlewares.use((request, response, next) => {
 				const url = request.url ?? "/";
 				if (!routed(url.split("?")[0]!)) return next();
@@ -45,7 +43,7 @@ export function standin(): Plugin {
 						const answer = answering.answer({ method: request.method ?? "GET", url, headers, body });
 						response.statusCode = answer.status;
 						for (const [name, value] of Object.entries(answer.headers)) response.setHeader(name, value);
-						response.end(answer.body ?? undefined);
+						response.end(answer.body);
 					})
 					.catch(next);
 			});

@@ -19,5 +19,5 @@ export default defineConfig(({ command }) => ({
 	plugins: node ? [] : [standin()],
 	resolve: command === "build" ? { alias: production_router } : {},
 	build: { outDir: "build/client", emptyOutDir: true },
-	server: node ? { proxy: { "/v1": { target: node, secure: false, changeOrigin: false } } } : {},
+	server: node ? { proxy: Object.fromEntries(["/api", "/session", "/.well-known"].map(path => [path, { target: node, secure: false, changeOrigin: false }])) } : {},
 }));

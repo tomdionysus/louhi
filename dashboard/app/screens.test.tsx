@@ -5,8 +5,8 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The screens in a real browser against a fresh stand-in each: the cluster and what a token without
-// louhi:admin sees of it; the projects and one of them, its quota or the lack of one; a list read on
+// The screens in a real browser against a fresh stand-in each: the overview and the nodes, and what a token of
+// one project sees of them; the projects and one of them, its quota or the lack of one; a list read on
 // past its first page; a family's revisions; a task, what its nodes report, its log, and stopping
 // it; Louhi's own words for a refusal; and the plugin mounted in a shadow root and taken away.
 
@@ -15,7 +15,6 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { ApiContext } from "tir-admin-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import document_json from "../../docs/openapi.json";
 import { admin_scope, far_task, other_node, parked_task, StandIn, standin_fetch, this_node, web_task } from "../standin/standin";
 import { LouhiApi } from "./api";
 import plugin from "./plugin";
@@ -29,7 +28,7 @@ afterEach(() => {
 // No test steps time, so no request is given up.
 const never = { after: () => () => {} };
 
-const fresh = () => new StandIn({ tokens: { admin: [admin_scope], reader: ["louhi:shop:read"] }, document: document_json });
+const fresh = () => new StandIn({ tokens: { admin: [admin_scope], reader: ["louhi:shop:read"] } });
 
 function dashboard(standin: StandIn, at: string, token = "admin") {
 	const router = createMemoryRouter(screens(false), { initialEntries: [at] });
@@ -44,9 +43,34 @@ function dashboard(standin: StandIn, at: string, token = "admin") {
 const table = (name: string) => screen.findByRole("table", { name });
 const row = async (name: string, text: string) => (await within(await table(name)).findByText(text)).closest("tr")!;
 
-describe("The cluster", () => {
-	it("shows this node, and every node with its room and its conditions", async () => {
+describe("The overview", () => {
+	it("shows who asks, this node, the cluster and Dannan's reading of it", async () => {
 		dashboard(fresh(), "/");
+		expect((await screen.findByRole("region", { name: "You" })).textContent).toContain("You");
+		expect(await screen.findByText("store")).toBeTruthy();
+		expect((await row("Members", other_node)).textContent).toContain("node-2.test:7440");
+		expect(await screen.findByText("Issues timestamps")).toBeTruthy();
+	});
+
+	it("opens Dannan's members from the bar", async () => {
+		const router = dashboard(fresh(), "/projects");
+		fireEvent.click(await screen.findByRole("link", { name: "Members" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/dannan/members"));
+		expect(await row("Members", other_node)).toBeTruthy();
+	});
+
+	it("offers a token of one project the projects alone, and says what the overview needs", async () => {
+		dashboard(fresh(), "/", "reader");
+		expect(await screen.findByText(/include neither louhi:read nor louhi:admin, one of which reading this node needs/)).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
+		expect(screen.queryByRole("link", { name: "Nodes" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Members" })).toBeNull();
+	});
+});
+
+describe("The nodes", () => {
+	it("shows every node with its room and its conditions", async () => {
+		dashboard(fresh(), "/nodes");
 		const mine = await row("Nodes", this_node);
 		expect(mine.textContent).toContain("0.5 CPU of 4 CPU");
 		expect(mine.textContent).toContain("256 MiB of 8192 MiB");
@@ -55,10 +79,9 @@ describe("The cluster", () => {
 		expect(other.textContent).toContain("runtime_unreachable");
 	});
 
-	it("shows this node to a token that may not list the nodes, and says what that needs", async () => {
-		dashboard(fresh(), "/", "reader");
-		expect(await screen.findByText(this_node)).toBeTruthy();
-		expect(await screen.findByText(/this needs the scope louhi:admin/)).toBeTruthy();
+	it("are refused to a token of one project, saying what they need", async () => {
+		dashboard(fresh(), "/nodes", "reader");
+		expect(await screen.findByText(/lacks the scope louhi:read/)).toBeTruthy();
 		expect(screen.queryByRole("table", { name: "Nodes" })).toBeNull();
 	});
 });
@@ -98,9 +121,11 @@ describe("The projects", () => {
 
 	it("opens a family's revision on its containers", async () => {
 		const router = dashboard(fresh(), "/projects/shop");
-		fireEvent.click(await row("Task definitions", "web"));
+		fireEvent.click(await row("Task definitions", "web:1"));
 		await waitFor(() => expect(router.state.location.pathname).toBe("/projects/shop/definitions/web"));
-		fireEvent.click(await row("Revisions", "1"));
+		const first = await row("Revisions", "1");
+		expect(within(await table("Revisions")).getAllByRole("row")).toHaveLength(3);
+		fireEvent.click(first);
 		expect((await table("Containers of web:1")).textContent).toContain("registry.test/proxy:1");
 	});
 });
@@ -130,7 +155,7 @@ describe("A task", () => {
 		dashboard(standin, `/projects/shop/tasks/${web_task}`, "reader");
 		fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
 		fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Stop" }));
-		expect(await screen.findByText(/this needs the scope louhi:shop:run/)).toBeTruthy();
+		expect(await screen.findByText(/lacks the scope louhi:shop:run/)).toBeTruthy();
 		expect(standin.tasks[0]!.desired).toBe("running");
 	});
 
@@ -160,7 +185,7 @@ describe("The plugin", () => {
 		const here = location.pathname;
 		const undo = plugin.mount(root, { apiBase: "https://louhi.test", basePath: here.replace(/\/$/, ""), accessToken: async () => "admin", reauthenticate: () => {} } as unknown as Parameters<typeof plugin.mount>[1]);
 		await waitFor(() => expect(root.textContent).toContain(other_node));
-		expect(asked).toContain("https://louhi.test/v1/status Bearer admin");
+		expect(asked).toContain("https://louhi.test/api/v1/whoami Bearer admin");
 		undo();
 		expect(root.childElementCount).toBe(0);
 		holder.remove();

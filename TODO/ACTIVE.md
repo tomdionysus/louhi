@@ -216,16 +216,19 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - A token bound to a key (`cnf`) is refused on `/v1` and `/api/v1` alike, by design, since Louhi cannot
      check the binding (`louhi/api/auth.cpp:113`). If Lugh's tokens come bound, with a proof in the request,
      Louhi must check the proof before it can take them; the check belongs once, in Lugh's client or
-     Dannan's kit (stack rule 3). Asked of Tir Admin: whether the console's tokens are bound.
-14. **Classical TLS refused by default** (asked for by the coordinating session, 2026-12-25). Proposed, not
-   agreed, no code; it would replace the 2026-12-23 and 2026-12-11 decisions below, both this session's.
+     Dannan's kit (stack rule 3), which Tir Admin is taking to the coordinating session. The trial does
+     not need it: the console sends plain bearer tokens (Tir Admin, 2026-12-25).
+14. **Classical TLS refused by default** (agreed with the coordinating session, 2026-12-25; no code yet). After
+   the plugin's server side. When it lands it replaces the 2026-12-23 and 2026-12-11 decisions below, both this
+   session's. `louhi-ctl`'s `outbound.peer` stays as it is until the maintainer answers.
    - Why: the maintainer's rule is that anything but post-quantum is for external systems only, and an issuer
      or a node is the stack's own. Mimir refuses by default already.
    - Refused when unset, admitted by `refuse: false` with the WARN per use kept: `outbound.groups` and
      `outbound.peer` in `louhi-node`; `api.groups`; `outbound.groups` in `louhi-ctl`.
    - Accepted still, with its WARN: `api.certificate`, by the maintainer's ruling of 2026-12-07 (Dannan's plan:
      no public CA issues ML-DSA, so a listener for browsers serves ECDSA). Proposed the same for
-     `outbound.peer` in `louhi-ctl`, which calls public names; that one is for the maintainer.
+     `outbound.peer` in `louhi-ctl`, which calls public names; that one the coordinating session
+     takes to the maintainer.
    - How: the names stay. `Settings::toggle()` tells unset from `false`, so one helper in `louhi/api/tls`, used by
      both roots, reads each case with its own default. Dannan's `relaxation_setting` has one default, accept,
      and its `--help` text says so; Louhi's text has to say its own.
@@ -255,8 +258,9 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | for the trial: a token with `louhi` in its audiences, as a file on node-b, the moment to be agreed with Louhi | the trial | asked by Tir Admin, 2026-12-25 |
-| Tir Admin | whether the console's tokens are bound to a key, which Louhi refuses | the trial | asked, 2026-12-25 |
-| The coordinating session | the issuer's name resolving on node-b; an answer on item 14, with its question for the maintainer | the trial; the next release | asked, 2026-12-25 |
+| Lugh | that its application for the console, and Louhi's test token, are not bound to a key (`cnf`) | the trial | asked by Tir Admin, 2026-12-25 |
+| The coordinating session | the issuer's name resolving on node-b | the trial | asked by Tir Admin, 2026-12-25 |
+| The maintainer | item 14: whether `louhi-ctl` refuses a server's classical certificate by default (recommended: accept, with the WARN) | the next release | the coordinating session asks, in its next round (2026-12-25) |
 | Lugh | B3 principal events | none | no |
 
 ## Audits (2026-12-07, read only)

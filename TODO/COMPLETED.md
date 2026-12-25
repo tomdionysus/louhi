@@ -11,7 +11,8 @@ On `feature/admin-kit`, node-b, two cores, the same private prefix, GCC, Release
 operator names; `louhi-node` serves them, by `admin.cors_origins`, `dashboard.enabled` and `dashboard.root`.
 - Red, over empty bodies: 11 of 12 failed; the twelfth is satisfied by an empty answer. One of the 11,
   the CORS test, failed for a fault of its own: it asked for `/api/v1/nodes`, which its server does not
-  have. So it was never seen red for the right reason: Dannan's kit answers it without Louhi's code.
+  have, so its red run proves nothing. It was not run red again once mended. By reading, it would fail
+  there: `/api/v1/node` is on the router only through `beside`, which the red tree did not call.
 - With the code: 11 of 12, the same test failing alike; it was mended to ask for `/api/v1/node`.
 - Whole suite once, with it mended: 628 run, 624 passed, 3 skipped, 1 failed, Dagda's known one (below).
 - `louhi-node` was built, not run: no test covers its wiring of these. Clang, tidy, check and a running

@@ -249,7 +249,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
 15. **The admin's shape** (the maintainer's ruling of 2026-12-25, under Decisions; read against the source that
-   day). Held until the coordinating session answers the plan sent to it. The gaps:
+   day). Held until the coordinating session answers. The gaps and the two questions (B's timing, and paths) were
+   sent to it three times on 2026-12-25, each unconfirmed: send again. The gaps:
    - A: `dashboard/app/standalone.tsx` and `plugin.tsx` each wire the library's contexts; one function should.
    - B: the standalone page signs on by password only; by Lugh too was asked for on 2026-11-20. Open: who
      exchanges the code. Proposed to follow the first release.

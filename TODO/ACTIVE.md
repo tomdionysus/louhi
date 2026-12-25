@@ -30,12 +30,14 @@ dashboard settings, the users and the page is under no test and is to be seen th
    - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
      build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
      real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
-     Tir Admin, which has it mounted through its three proxies (2026-12-25; the screens not yet seen in its
-     console). It is left alone until Tir Admin says the trial ends; then, on node-b,
+     Tir Admin, which has it mounted through its three proxies. Seen in its console with a real token of the
+     issuer's, `louhi:admin` and `louhi:trial:read` among its scopes (Tir Admin, 2026-12-25, headless Chromium):
+     Overview, Projects, Nodes, Members, Peers, Partition and Clock open with no refused request and no browser
+     error, and a reload at a deep address returns to it. Not seen: the other screens, any record (Projects is
+     empty) and any change. It is left alone until Tir Admin says the trial ends; then, on node-b,
      `trial-start-remote.sh remove` (in `/root/louhi-work`; here in `build/`), the light claim `trial-node` released
      (renewed until then), and `/root/louhi-work/trial` removed. After a reboot of node-b the same script starts it. No
-     containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Not yet seen: `louhi:admin`
-     and `louhi:trial:read` from the issuer, which the console's operators will be first to use.
+     containers; `/ready` answers 503 and the runtime shows unreachable, as expected.
    - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
      compiled (2026-12-25). Its tests are in `api_admin_projects_test.cpp`; README's rows are in the tree.
    - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
@@ -310,6 +312,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        of this (Decisions, 2026-12-25).
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
+   - "You" shows the subject twice when the token carries no name (Tir Admin, 2026-12-25;
+     `dashboard/app/screens.tsx:361`): show it once, red first.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
    - Sign-in's Origin check is the kit's: a 403 for an `Origin` that is neither the listener's own nor a configured
      one, a candidate for Dannan 0.17.0 (the coordinating session, 2026-12-25). Louhi writes none. Until then

@@ -28,10 +28,10 @@ taken at a tag. What that asks of Louhi:
   errors and event streams too, with the preflight answered without a token and
   `ETag` and `WWW-Authenticate` exposed. It comes from Dannan's HTTP core.
 - Every route wants a `louhi:` scope (done).
-- In the plugin the token is the console's. Standalone, the library signs its
-  requests with a session cookie and a CSRF token, where this design has the page
-  hold a bearer token: to settle with the server's sign-in (Order, 3). The page is
-  written as the library has it, and until then works with the stand-in only.
+- In the plugin the token is the console's. Standalone, the page holds a bearer token
+  in memory, from the kit's `POST /session` (settled 2026-12-25: that is what the kit
+  answers, and no cookie means no CSRF token). The page as built still uses the library's
+  cookie form and has no sign-in, so it works with the stand-in only until Order, 3.
 
 ## Configuration
 

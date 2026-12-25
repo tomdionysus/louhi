@@ -24,7 +24,12 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 the dashboard settings is under no test and is to be seen there. Next, in order:
 1. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
-   session is one node's memory: a request that lands on another node signs on again.
+   session is one node's memory: a request that lands on another node signs on again. Read for, nothing
+   written yet. To write, tests first: the users' setting (`admin.users`, a `Kind::node`, file and
+   `secrets.yaml` only) behind the kit's `UserStore`; a worker pool of the program's own, stopped before the
+   sign-on is destroyed; `password` in the manifest; the page at `/` through `beside`, without
+   taking the API's own 404s; `parse()` letting users stand in for an issuer (Decisions, 2026-12-25); the
+   page's sign-in form (`dashboard/app/main.tsx` has none); README, man page and example configuration.
 2. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
 3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
    client for what they assume of `/v1`, and the design's endpoint table. Each section
@@ -356,6 +361,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   and the coordinating session at once. It runs behind Louhi's own critical work.
 - 2026-12-23: **the plugin goes ahead of the Dagda 0.9.0 move**: the maintainer raised it (by way
   of the coordinating session), and the move is by rule behind critical work.
+- 2026-12-25: **configured users are enough to serve the API without a Lugh issuer**, by the dashboard's
+  design ("either one enough, both off unless configured"). With neither, the API is refused as now: there
+  is still no anonymous sign-in. `/v1` takes Lugh's tokens only, so with no issuer it answers 401 to all.
+- 2026-12-25: **the standalone page holds a bearer token in memory**, not a cookie with a CSRF token: the
+  kit's `/session` answers a bearer token, and the contract has every request carry it.
 - 2026-12-23: **the username and password sign-on is Dannan's, not Louhi's**: built once, in its
   admin kit, in 0.16.0; Louhi writes none and takes it with the kit (the maintainer, by way of
   the coordinating session). Until then the page takes Lugh or a configured token; it does neither

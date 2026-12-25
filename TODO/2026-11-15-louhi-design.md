@@ -535,7 +535,9 @@ listener layer with Louhi's own HTTP on top, as the stack settled.
 Register a task definition, run a task, create or update a service, read
 and list, watch.
 
-Sign-in is by the Lugh plugin only, with no anonymous mode (the maintainer,
+Sign-in is by the Lugh plugin, and from Dannan 0.16.0 also by the admin kit's
+password sign-on under `/api/v1` (`2026-11-20-dashboard.md`); there is no
+anonymous mode (the maintainer,
 2026-11-15): `lugh_client` verifies access tokens in process, offline,
 against keys it fetches from each trusted issuer. Authorisation is from the
 verified token itself, as Lir's is (the maintainer, 2026-11-15): "louhi" among its

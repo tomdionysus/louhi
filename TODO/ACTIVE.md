@@ -267,8 +267,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      `base` in `dashboard/vite.config.ts`), its router and API client (`main.tsx`, `standalone.tsx`) and its
      manifest path, which go to the shared host but for the first; the manifest's `entry` (`vite.plugin.config.ts`,
      and `admin_manifest()`, `louhi/api/admin_node.cpp:98`, which refuses one outside `/assets/`) and its
-     `password` (`tools/louhi_node.cpp:746`). The two manifest fields wait for Tir Admin's contract to say what
-     a relative one is resolved against: asked of the coordinating session.
+     `password` (`tools/louhi_node.cpp:746`). All of it is done together at that tag, the two manifest
+     fields by the rule under Decisions (2026-12-25), which Tir Admin writes into its contract.
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
@@ -516,6 +516,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   well as at the root of a host name: "run-time base path handling and that should be in the common lib". Its
   theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
+- 2026-12-25 (the coordinating session, on Louhi's proposal and Tir Admin's own): the manifest's `entry` and
+  `password` are written without a leading slash and resolved against the service's base, the manifest's URL
+  less `/.well-known/tir-admin.json`; a leading slash keeps today's meaning. So a service names no prefix.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
   It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.

@@ -75,10 +75,16 @@ is built again. The set compiles; the three libraries' own tests were not run on
 - `c5f15a453` is a commit of Dannan's `develop`. `trial-160` (`017b76403`, in `build/dagda-trial.git`) is
   Dagda `31dd64440` merged with its `48b105b7c`, private, never pinned or published. `d71d9ad` is Lugh's
   `feature/admin-verifier`; `63dd57a` refuses this Dannan.
-- Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
-  to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
-  2026-12-25). Lugh's is `902ce5f` (`feature/admin-verifier`, on the forge, untagged), which holds `2c3dfccb1`, the
-  first to build on it. **Dagda's is awaited.**
+- **The prefix may move; all three commits are named (2026-12-25), and it has not been built.** Dannan `2cede831`,
+  Dagda `6c77b6dac` (`feature/dannan-0160`, on both its servers, a branch commit and no release; its suite there:
+  1,730 run, 1,727 passed, 3 skipped), Lugh `902ce5f` (`feature/admin-verifier`, untagged). Dagda's holds both parents
+  of `trial-160`, so replaces it; it has neither mend for an unfounded space nor the caught-up mend.
+  - When: after settling's red, green and suite on the present prefix, so that one thing changes at a time.
+  - Where: a directory of its own, or the shared install the coordinating session will name on the claim board.
+    `stack-160` stays as it is until the Tir Admin trial ends. Tell Tir Admin, Mimir, Aonbharr, Ilmarinen and
+    the coordinating session once it is moved.
+  - Build clean, with `-Werror=return-type`: `Schedule` and `Time::after` return a `contract::Cancel`, and a
+    callback or a fake clock without its `return` compiles otherwise. See whether it replaces Louhi's own `After`.
 - With `902ce5f`, a `RelyingParty` or `TokenSource` stopped with a fetch under way no longer touches what it was
   lent. The node does not meet that fault meanwhile: it joins its io threads before it frees either
   (`on_exit` in `tools/louhi_node.cpp`), and the test that starts one never runs its io context. At the move:
@@ -314,9 +320,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
 | Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag has no date, and it will be on Dannan 0.16.0 (Dagda, 2026-12-25) |
 | Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`, on Dannan 0.15.0; the tag is still to come (2026-12-24) |
-| Dagda | a commit with keep-both on Dannan's `develop`, and a new shared pair, in place of Louhi's private trial merge; to carry the cancel shape of `92b859af` | before 0.9.0 | it will name the commit once built and its suite run (Dagda and the coordinating session, 2026-12-25) |
 | Dagda | the caught-up mend, for the red `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`: `8edea5f38`. `77d7a44e1` is another mend (members a converged read did not hear). Neither is taken until Dagda names the `develop` commit | before 0.9.0 | in its local stack, whole suite still to pass (Dagda, 2026-12-25) |
-| Dagda | the mends for a space nobody has founded: `88cefefc3` (no view of one) and `5f0d17deb` (a read names the members it did not hear). Neither is in the trial merge `017b76403`, nor in the coming repin `6c77b6dac` (`feature/dannan-0160`, its suite running) | in a later commit, the 0.9.0 stack merged with the repin; Dagda names it | Louhi's own check, kept after both mends: `caught_up_answer` refuses generation 1 or 0. Without it an agent could take every task on its node for a stranger and remove it. Written with two tests, not yet built; goes in its own commit after settling's two |
+| Dagda | the mends for a space nobody has founded: `88cefefc3` (no view of one) and `5f0d17deb` (a read names the members it did not hear). Neither is in the trial merge `017b76403`, nor in the repin `6c77b6dac` | in a later commit, the 0.9.0 stack merged with the repin; Dagda names it | Louhi's own check, kept after both mends: `caught_up_answer` refuses generation 1 or 0. Without it an agent could take every task on its node for a stranger and remove it. Written with two tests, not yet built; goes in its own commit after settling's two |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |

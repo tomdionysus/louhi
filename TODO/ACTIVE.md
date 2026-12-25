@@ -26,16 +26,9 @@ running cluster are owed to the branch's gate. Next, in order:
    `api_admin_common_test.cpp` (over HTTP). What each answers is in `admin_node.h`.
    - Now: queued for 2 cores on node-b, where the trial prefix is. Red run first, from `build/red-160` (the
      same tree with empty bodies and `beside` not called) by `LOUHI_TOP`; then green, then the suite once.
-   - Then the program, `tools/louhi_node.cpp`, in `serve()` beside `_admin_routes`: `Common` and
-     `DannanRoutes`, made before `HttpServer`. Readiness and checks from `Context::readiness()`; members from
-     `DannanRoutes::members()`, addresses from `nodes().snapshot()`, versions from the `node/` records. The
-     module is a `StaticSite` over the built dashboard's `assets/`, served at `/assets/`, its
-     `immutable_prefix` `/`, so step 2's page can take `/`. The manifest is `tir-admin.json` at the build's
-     root, refused at start when malformed; with no dashboard it is the kit's 404.
-   - Settings: `admin.cors_origins` (none by default), `dashboard.enabled` (off) and `dashboard.root`, in
-     `add_settings` and `parse`, the README and the example configuration.
-   - Still to look up: `NodeConfig::clock_offset_bound` from the program (`Node::votes()` is by
-     `_program.node()`).
+   - The program is written too, unbuilt: `add_fixed_routes()` in `tools/louhi_node.cpp`, with the settings
+     `admin.cors_origins`, `dashboard.enabled` and `dashboard.root`, the README, the man page and the example
+     configuration. No test covers the program: it is seen on a running cluster at the branch's gate.
    - Each section of the page then names its own scope and `louhi:admin` as a list, since `whoami` answers
      scopes as granted.
 2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's

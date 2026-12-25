@@ -265,15 +265,22 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
-   - **No code assumes the root**, though an admin is served only at the root of its own host name (Decisions,
-     2026-12-25): a root-relative "/x" anywhere is a fault. At the library tag with the helpers for building
-     addresses; tests first. Read 2026-12-25: the plugin already routes under `host.basePath` and calls
-     `host.apiBase`, and links go through the router. What assumes the root: the page's built asset paths (no
-     `base` in `dashboard/vite.config.ts`), its router and API client (`main.tsx`, `standalone.tsx`) and its
-     manifest path, which go to the shared host but for the first; the manifest's `entry` (`vite.plugin.config.ts`,
-     and `admin_manifest()`, `louhi/api/admin_node.cpp:98`, which refuses one outside `/assets/`) and its
-     `password` (`tools/louhi_node.cpp:746`). All of it is done together at that tag, the two manifest
-     fields by the rule under Decisions (2026-12-25), which Tir Admin writes into its contract.
+   - **Real paths under an injected base** (Decisions, 2026-12-25). Louhi's gaps went to the coordinating session on
+     2026-12-25; nothing shipped changes before it accepts the plan, and nothing in the trial changes. Read, not run:
+     - Already so: no hash or query routes; the plugin routes under `host.basePath` and calls `host.apiBase`; the node
+       answers the page for a deep address; an unknown screen says so.
+     - A revision opened in a family is component state: it becomes a screen of its own,
+       `.../definitions/:family/:revision`, with the settling routes.
+     - The page: router and API client with no base (`main.tsx`, `standalone.tsx`), a fixed manifest path, Vite's
+       default `base`, `/app/main.tsx` in `index.html`. The shared host replaces it.
+     - The manifest's `entry` (`vite.plugin.config.ts`; `admin_manifest()`, `louhi/api/admin_node.cpp:98`, refuses one
+       outside `/assets/`) and `password` (`tools/louhi_node.cpp:746`): by the coming design's entry form.
+     - The node mounts everything at its own root: the design says who strips the base.
+     - `dashboard.spa` can turn hard links off: proposed that the setting goes.
+     - Three browser tests of the built admin under a base that is not "/", red first: a hard link to a deep screen,
+       a refresh on one, a link that keeps the base. No admin work merges without them and the library's source check.
+     - Asked: whether that check tells a router's target ("/projects") from a fixed address; whether a refresh may
+       ask for the sign-on again; one test harness in the library.
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
@@ -517,18 +524,17 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   token." (the maintainer, 2026-12-13, by way of the coordinating session). Configured tokens are for programs
   calling the API. Louhi's page has no token field. Configured console origins and issuer URLs are
   allowed, and the audience names the service. No app is chosen by `Host`.
-- 2026-12-25 (the maintainer's, by the coordinating session's question): an admin is served at the root of its
-  own host name and under no path prefix: "No, drop path. Just domain. But - write in such a way as the resulting
-  SPA does not assume it's under the root (relative links etc)". This replaces the same day's answer that it work
-  under any prefix. So assets resolve against the script's own address, API calls are built from `host.apiBase`,
-  links go through the router's base, and the library keeps the helpers for addresses. An admin's theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
+- 2026-12-25 (the maintainer's, by way of the coordinating session, which enforces it): "Routing for admin interfaces:
+  Proper grown up RESTful paths, no amateur-hour hash or query routing, real paths, path base injection (that's what
+  the admin shell is for), refreshes work properly, hard linking works properly. No exceptions." It replaces the same
+  day's two answers on prefixes. The shell is given its base and hands it to the plugin; every route, link, asset
+  and API address is built on it, and nothing names a fixed path. Tir Admin and the library bring one design for how
+  the shell gets its base and for the manifest's entry form, before anyone builds it. An admin's theme is "Dark and
+  light" (the maintainer), in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
 - 2026-12-25 (Louhi's, as Dagda advises): the store is whole only on a records space somebody has founded, at
   generation 2 or more, whatever Dagda's caught-up answer says; kept after Dagda's mends. An agent whose store is
   whole removes every task it does not name, so empty for want of a first write must not read as empty.
-- 2026-12-25 (the coordinating session, on Louhi's proposal and Tir Admin's own): the manifest's `entry` and
-  `password` are written without a leading slash and resolved against the service's base, the manifest's URL
-  less `/.well-known/tir-admin.json`; a leading slash keeps today's meaning. So a service names no prefix.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
   It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.

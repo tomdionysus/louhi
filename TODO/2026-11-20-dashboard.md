@@ -39,10 +39,10 @@ standalone host for every project, which signs on and then calls the plugin's ow
 page moves to it when it exists; until then `dashboard/app/standalone.tsx` stays as it is, and
 Louhi writes no shell of its own.
 
-It is served at the root of its own host name and under no path prefix, but no code in it assumes the
-root: no address is written as "/x". It is dark and light (both the maintainer's, 2026-12-25). The
-library has the helpers for addresses and the themes, and what Louhi then changes is in `ACTIVE.md`,
-Next, item 15.
+Its routes are real paths under a base the shell hands it, never hash or query routes; a refresh and a
+hard link to any screen work, and nothing names a fixed path. It is dark and light (both the
+maintainer's, 2026-12-25). How the shell gets its base is a design still to come from Tir Admin and
+the library; Louhi's gaps are in `ACTIVE.md`, Next, item 15.
 
 ## Configuration
 

@@ -265,8 +265,9 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
-   - **Under any path prefix**, as at the root of a host name (Decisions, 2026-12-25), at the library tag that finds the
-     base path at run time; tests first. Read 2026-12-25: the plugin already routes under `host.basePath` and calls
+   - **No code assumes the root**, though an admin is served only at the root of its own host name (Decisions,
+     2026-12-25): a root-relative "/x" anywhere is a fault. At the library tag with the helpers for building
+     addresses; tests first. Read 2026-12-25: the plugin already routes under `host.basePath` and calls
      `host.apiBase`, and links go through the router. What assumes the root: the page's built asset paths (no
      `base` in `dashboard/vite.config.ts`), its router and API client (`main.tsx`, `standalone.tsx`) and its
      manifest path, which go to the shared host but for the first; the manifest's `entry` (`vite.plugin.config.ts`,
@@ -516,9 +517,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   token." (the maintainer, 2026-12-13, by way of the coordinating session). Configured tokens are for programs
   calling the API. Louhi's page has no token field. Configured console origins and issuer URLs are
   allowed, and the audience names the service. No app is chosen by `Host`.
-- 2026-12-25 (the maintainer's, by the coordinating session's question): an admin works under any path prefix as
-  well as at the root of a host name: "run-time base path handling and that should be in the common lib". Its
-  theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
+- 2026-12-25 (the maintainer's, by the coordinating session's question): an admin is served at the root of its
+  own host name and under no path prefix: "No, drop path. Just domain. But - write in such a way as the resulting
+  SPA does not assume it's under the root (relative links etc)". This replaces the same day's answer that it work
+  under any prefix. So assets resolve against the script's own address, API calls are built from `host.apiBase`,
+  links go through the router's base, and the library keeps the helpers for addresses. An admin's theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
 - 2026-12-25 (Louhi's, as Dagda advises): the store is whole only on a records space somebody has founded, at
   generation 2 or more, whatever Dagda's caught-up answer says; kept after Dagda's mends. An agent whose store is

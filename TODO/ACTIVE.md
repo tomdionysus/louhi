@@ -60,9 +60,24 @@ update), the maintainer's ruling on a cluster of one applied.
      `dannan/*` through `admin::Common` and `admin::DannanRoutes`; (d) the standalone page's files and its
      sign-in, `admin::PasswordSignOn`; (e) `GET nodes/{node}`, a task's events, unpark, settling's routes,
      retire on a running node (gap B). Tests first from Tir Admin's `docs/admin-api.md`.
-   - Read so far: the kit's guide, Louhi's `api/routes.h` and `api/api.h`. Not yet: the kit's headers
-     (reading copy `build/dannan-c5f15a453/dannan/admin/`), `docs/admin-api.md`. To settle in reading: how a
-     kit scope, `<service>:read`, sits with Louhi's `louhi:<project>:read`.
+   - Read: the kit's guide, `api.h` and `common.h` (reading copy `build/dannan-c5f15a453/dannan/admin/`),
+     Tir Admin's `docs/admin-api.md`, Louhi's `api/routes`, `api.h`, `auth.h`, `http.h`. Not yet: the
+     kit's `lists.h`, `dannan_routes.h`, `sign_on.h`, `tokens.h`; Louhi's `http.cpp` and `api.cpp`.
+   - **Scopes, the form being built, for the maintainer to confirm before the merge.** `admin::Api::add` takes one
+     fixed scope for a route; Louhi's name a project. So Louhi's `admin::Verifier` (over its
+     `Authenticator`) gives any credential holding a scope in some project one more in force,
+     `louhi:projects.read`, and writes `louhi:<project>:*` out as its three actions. A project's
+     routes are added at `louhi:projects.read`, and the handler then calls
+     `Call::demand_scope("louhi:<project>:<action>")` before it says anything of the project; the kit
+     lets `louhi:admin` past both. `louhi:read` is never given by a project's scope: it opens
+     `cluster`, `node` and `dannan/*`, which show the nodes' addresses, and a project's user is not
+     shown those today. So a console user of one project needs `louhi:read` granted beside it, since
+     `whoami` asks for it by the contract. `louhi:read` alone shows no project.
+   - Next: cut `feature/admin-kit`; that verifier's tests first, seen red; the prefix once the board
+     gives 2 cores (`claim-board wait` in the background, log `build/stack-160/wait.log`; its last
+     `held:` line names the Pi). The prefix scripts for it are to be written from `build/stack-090/`'s,
+     with Dannan built from source (`-DDANNAN_BUILD_TESTING=OFF -DDANNAN_BUILD_FUZZING=OFF`), under
+     `/root/louhi-work/stack-160`, apart from the 0.15.0 prefix.
 
 The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
@@ -328,8 +343,10 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
    `docs/principles-and-laws.md`. Settling, removal and the node's report run on events and
    timers and none waits for a quiet node, but Louhi names no work class, reserves no share for
    them, has no option for one, and no test proves they progress under sustained API load.
-   Proposed: the class said where the work starts, with Dannan's work classes; the share an
-   option with a documented default, never zero; a test for each kind. After item 4's work.
+   Wanted (the coordinating session, 2026-12-25), each red first: work classes; a reserved share,
+   an option with a documented default and never zero; an idle node gives background work all; a
+   share that rises with the backlog; a test for each kind of progress under sustained API load.
+   After the plugin's server side (in hand, item 4), which the maintainer puts first.
 
 ## Waiting on others
 

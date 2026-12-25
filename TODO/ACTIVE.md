@@ -62,7 +62,7 @@ update), the maintainer's ruling on a cluster of one applied.
      retire on a running node (gap B). Tests first from Tir Admin's `docs/admin-api.md`.
    - Read: the kit's guide, `api.h` and `common.h` (reading copy `build/dannan-c5f15a453/dannan/admin/`),
      Tir Admin's `docs/admin-api.md`, Louhi's `api/routes`, `api.h`, `auth.h`, `http.h`. Not yet: the
-     kit's `lists.h`, `dannan_routes.h`, `sign_on.h`, `tokens.h`; Louhi's `http.cpp` and `api.cpp`.
+     kit's `sign_on.h` and `tokens.h`.
    - **Scopes, the form being built, for the maintainer to confirm before the merge.** `admin::Api::add` takes one
      fixed scope for a route; Louhi's name a project. So Louhi's `admin::Verifier` (over its
      `Authenticator`) gives any credential holding a scope in some project one more in force,
@@ -94,9 +94,24 @@ update), the maintainer's ruling on a cluster of one applied.
      3. Red: `LOUHI_TOP=<repo>/build/red-160` with `build/pi.sh`, `LOUHI_PI_DIR=/root/louhi-work/d160`,
         filter `ScopesInForce*:AdminSignin*:AdminErrors*`. Then green from the tree itself, then the
         whole suite once. Commit, push to both.
-     4. The routes under `/api/v1`: tests over HTTP first; lists by the kit's `ListSpec` and
-        `ListSource`; `ETag` and `If-Match` on the project and quota `PUT`s; a project's list shows only
-        the projects the caller holds a scope in.
+     4. The routes under `/api/v1`, projects and quotas first. The tests are written, in no build
+        yet and not run: `louhi/test/api_admin_projects_test.cpp` (`AdminProjects`, 13). They name what
+        is still to be written: `api::AdminRoutes(store, wall, hash, executor, logger)` in
+        `api/admin_routes.h` with `add(dannan::admin::Api&)`, and a last parameter of `HttpServer`, the
+        kit's `Api*`, none by default. See them red over empty bodies first, as the others.
+   - **How `/api/v1` differs from `/v1`, from the contract** (its `PUT` always needs `If-Match`):
+     - A project is made by `POST /api/v1/projects` (201; 409 `duplicate` when the name is taken) and
+       only changed by `PUT`, which answers 404 for one that is not there.
+     - A project with no quota answers 200 with every limit zero and an `ETag`, not 404: a zero limit
+       allows none and a project with no quota may run nothing, so it says the same, and its first
+       quota has something to match.
+     - The `ETag` is the kit's `etag_of` over the JSON answered. `If-Match` is judged on this node's
+       copy. Two changes on one node at once must not both pass it: owed a test with a store that
+       holds its writes, and the second refused `busy`.
+     - The kit's routes go on the router first, then `/v1`. Dannan's server has one error body for the
+       whole server and is not told the path, so with the kit it is the nested one; `/v1` answers its
+       own 413 and unknown methods, to stay flat for its one release. A malformed or late head has no
+       path and is nested.
 
 The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates

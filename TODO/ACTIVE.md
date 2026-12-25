@@ -25,7 +25,7 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   Two cores of node-b are waited for (`build/wait.log`); the steps from settling on are for that claim.
+   Two cores of node-a, node-b or node-c are waited for (`build/wait.log`; a cold build but on node-b); the steps from settling on are for that claim.
    - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
      build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
      real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
@@ -258,10 +258,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
      written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
-   - Sign-in's Origin rule, on each listener: `Origin` is `https://` and the `Host` it was asked by. Dannan's kit
-     does not compare them (read at `c5f15a453`, 2026-12-25): `POST /session` takes `application/json` only, and a
-     preflight allows the configured origins alone, so a browser does not send another site's sign-on. Whether the
-     kit should check it as well is the coordinating session's to settle with Dannan; Louhi writes no check.
+   - Sign-in's Origin check is the kit's: a 403 for an `Origin` that is neither the listener's own nor a configured
+     one, a candidate for Dannan 0.17.0 (the coordinating session, 2026-12-25). Louhi writes none. Until then
+     `POST /session` takes `application/json` only and a preflight allows the configured origins alone (read at
+     `c5f15a453`), so a browser does not send another site's sign-on.
 
 ## Waiting on others
 
@@ -284,6 +284,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | B3 principal events | none | no |
+| Dannan | the kit's own Origin check on sign-in (item 15) | 0.17.0 candidate | no: for the maintainer's round |
 | Tir Admin | `tir-admin-ui`: the standalone host, `whenMs()` exported, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |
 | The maintainer | item 15: links relative to the origin only, or a path prefix too (recommended: the origin); a light theme, or dark only | none | the coordinating session asks (2026-12-25) |
 
@@ -476,8 +477,7 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   kit's `/session` answers a bearer token, and the contract has every request carry it.
 - 2026-12-23: **the username and password sign-on is Dannan's, not Louhi's**: built once, in its
   admin kit, in 0.16.0; Louhi writes none and takes it with the kit (the maintainer, by way of
-  the coordinating session). Until then the page takes Lugh or a configured token; it does neither
-  yet, and no node serves it before that kit, so nothing is built for the time between.
+  the coordinating session). No node serves the page before that kit.
 - 2026-12-23 (this session's): **the plugin's screens are written against today's `/v1`**, with
   the differences held in one client class: nothing server-side is built before Dannan 0.16.0's
   kit (the maintainer, 2026-12-13), and the screens need not wait for it.
@@ -492,8 +492,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   expected to use the common component library and have compatible styling - there shouldn't be visual or
   stylistic jarring between the different system admins." Next, item 15.
 - 2026-12-25 (the coordinating session's, on that ruling; the maintainer may overrule): the standalone page is the
-  plugin's host, one for every project, written by Tir Admin in `tir-admin-ui`; it signs on by password, a
-  configured token, or Lugh where issuers are configured. Configured console origins and issuer URLs are
+  plugin's host, one for every project, written by Tir Admin in `tir-admin-ui`; it signs on by the
+  service's password, or by Lugh where issuers are configured, and by nothing else: "Nobody signs in by pasting a
+  token." (the maintainer, 2026-12-13, by way of the coordinating session). Configured tokens are for programs
+  calling the API. Louhi's page has no token field. Configured console origins and issuer URLs are
   allowed, and the audience names the service. No app is chosen by `Host`.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**

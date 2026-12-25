@@ -270,7 +270,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      - Already so: no hash or query routes; the plugin routes under `host.basePath` and calls `host.apiBase`; the node
        answers the page for a deep address; an unknown screen says so.
      - A revision opened in a family is component state: it becomes a screen of its own,
-       `.../definitions/:family/:revision`, with the settling routes. A container's log gets a path too, as
+       `.../definitions/:family/:revision`. A container's log gets a path too, as
        `.../tasks/:task/containers/:container/log`. A list's page, filter and sort may be a query on the list's own
        path; a query never chooses the screen or the resource.
      - The page: router and API client with no base (`main.tsx`, `standalone.tsx`), a fixed manifest path, Vite's
@@ -284,9 +284,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        the old form from its 0.2.0.
      - Screen paths are built with the library's helper, never by joining strings (`project_to` and the like in
        `dashboard/app/screens.tsx`). `signed-on`, `api`, `assets`, `session`, `health` and `ready` are never screens.
-     - **Open, with the coordinating session** (the design's D, as Tir Admin recommends it, and H, an admin sharing a
-       listener with an API that programs use; `/v1` stays at the listener's root meanwhile): `/v1` is not among the design's reserved names, so at base "/" an unknown `/v1`
-       path could answer the page and not its flat 404. Louhi's registered routes must come before the fallback.
+     - `/v1` is not among the design's reserved names, but a route the service has registered answers before the
+       fallback (the design's D, ruled 2026-12-25), so an unknown `/v1` path keeps its flat 404; tested.
      - `dashboard.spa` can turn hard links off: the setting goes, and the page always answers; red first.
      - The routing tests of the design's item 11, over the built admin under a base that is not "/", red first, by the
        library's `checkRouting` in Playwright Test 1.66.1. No admin work merges without them and its source check.
@@ -294,12 +293,11 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        from fixed addresses.
      - The shared host keeps the sign-on over a refresh ("Survive reload, tab only", the maintainer's: `sessionStorage`),
        and Lugh's sign-on returns to the deep address.
-     - Order: the revision and log screens with the settling routes; the rest once the trial is over, the
-       library is tagged and Dannan 0.17.0 is out.
-     - **Open, asked of the coordinating session:** the page cannot meet this before Dannan 0.17.0, while a release on
-       Dagda 0.9.0 waits only for settling's routes, on 0.16.0. Proposed: the routes merge at those tags with no
-       change to a screen, the screens and the page's move go on a branch of their own, and a release between
-       leaves the page and the plugin out.
+     - Order (the coordinating session, 2026-12-25): the API routes, settling included, merge at the Dannan 0.16.0 and
+       Dagda 0.9.0 tags with no change to a page or screen. The revision and log screens and the page's move go on a
+       branch of their own, once the trial is over, the library is tagged and Dannan 0.17.0 is out.
+     - **Open, with the maintainer by way of the coordinating session:** whether a release between those tags leaves
+       the page and the plugin out of the package (Louhi's recommendation) or carries today's unchanged.
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.

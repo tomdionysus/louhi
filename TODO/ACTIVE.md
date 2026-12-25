@@ -172,8 +172,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    check `agree::is_intent()` before taking it as a value, and keep its version (Dannan,
    2026-12-11). A transaction's own records are not handed over from 0.15.0.
    From Dannan 0.16.0 a cluster given no genesis set runs unfounded until something calls
-   `Context::founding().found()` (its `docs/guide/founding.md`). Louhi never does; seen on the trial's node, which
-   logs two INFO lines a second, by that reading. Nothing Louhi does today uses agreement. Placement does.
+   `Context::founding().found()` (its `docs/guide/founding.md`). The hosted program calls it, on any one node, and
+   Dannan has no command or route for it (Dannan, 2026-12-25). Nothing Louhi does today uses agreement; placement
+   does, so this step brings the founding. Proposed: an operator's act, through a route any node takes, not each node's
+   first start, since nodes that found before they have met make two clusters that refuse each other.
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
@@ -257,7 +259,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
 | Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | on its `develop` at `92b859af`, final shape (the coordinating session, 2026-12-25) |
-| Dannan | who founds a cluster's agreement (Next, item 5), and whether an unfounded node is meant to log every second | 0.16.0 | asked 2026-12-25 |
+| Dannan | an unfounded node logs two INFO lines a second, with an empty reason: confirmed as its faults. Proposed there: said once, again when the reason changes, naming the unfounded state | 0.16.0, if its maintainer agrees | it will say (Dannan, 2026-12-25); the trial's node logs at `warn` meanwhile |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |

@@ -20,7 +20,7 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
 definitions, tasks and nodes (`api/admin_task_routes`); the record is in `COMPLETED.md`. Clang, tidy and a
 running cluster are owed to the branch's gate. Next, in order:
-1. **The fixed routes** (read, designed, no code yet), through `admin::Common` and `admin::DannanRoutes`, made
+1. **The fixed routes** (designed; `api/admin_node`'s tests written over empty bodies, the red run waiting for cores), through `admin::Common` and `admin::DannanRoutes`, made
    in `tools/louhi_node.cpp` beside `_admin_routes`. The kit writes the routes; Louhi's part is one file of
    plain functions, `api/admin_node.h/.cpp`, its tests first and seen red:
    - `/ready` and `node`'s checks, both from `Context::readiness()`. Ready is `ready` or `degraded`;

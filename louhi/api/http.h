@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -19,6 +20,7 @@
 
 #include "dannan/admin/api.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/http/server.h"
 #include "dannan/listen/certificates.h"
 #include "dannan/status/log.h"
 #include "louhi/api/api.h"
@@ -80,9 +82,10 @@ class HttpServer {
  public:
   // The Api, the authenticator and `time`, which every deadline is kept on,
   // outlive the server and the io context's last work; so does `admin`, every
-  // route added to it, when given.
+  // route added to it, when given. `beside` puts what the kit serves on the
+  // router itself (the plugin's module) beside its routes, once, at start.
   HttpServer(boost::asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
-             dannan::status::ScopedLogger logger, const dannan::admin::Api* admin = nullptr);
+             dannan::status::ScopedLogger logger, const dannan::admin::Api* admin = nullptr, std::function<void(dannan::http::Router&)> beside = {});
   ~HttpServer();
   HttpServer(const HttpServer&) = delete;
   HttpServer& operator=(const HttpServer&) = delete;

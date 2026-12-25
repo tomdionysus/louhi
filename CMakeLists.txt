@@ -139,7 +139,8 @@ add_subdirectory(louhi)
 # the package, /usr/local/etc/louhi for a source install.
 add_executable(louhi-node tools/louhi_node.cpp)
 target_link_libraries(louhi-node PRIVATE louhi louhi_warnings)
-target_compile_definitions(louhi-node PRIVATE LOUHI_DEFAULT_CONFIG="${CMAKE_INSTALL_FULL_SYSCONFDIR}/louhi/config.yaml")
+target_compile_definitions(louhi-node PRIVATE LOUHI_DEFAULT_CONFIG="${CMAKE_INSTALL_FULL_SYSCONFDIR}/louhi/config.yaml"
+                                              LOUHI_DEFAULT_DASHBOARD="${CMAKE_INSTALL_FULL_DATADIR}/louhi/dashboard")
 install(TARGETS louhi-node RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES docs/man/louhi-node.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 

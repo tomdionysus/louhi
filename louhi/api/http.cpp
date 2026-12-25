@@ -109,8 +109,8 @@ Target parse_target(std::string_view target) {
 
 struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
   State(asio::io_context& io_context, Api& a, const Authenticator& auth, const dannan::contract::TimeSource& t, HttpConfig cfg,
-        dannan::status::ScopedLogger log, const dannan::admin::Api* kit)
-      : io(io_context), api(a), authenticator(auth), time(t), config(std::move(cfg)), logger(std::move(log)), admin(kit) {}
+        dannan::status::ScopedLogger log, const dannan::admin::Api* kit, std::function<void(http::Router&)> more)
+      : io(io_context), api(a), authenticator(auth), time(t), config(std::move(cfg)), logger(std::move(log)), admin(kit), beside(std::move(more)) {}
 
   void take(std::shared_ptr<http::Exchange> exchange);
   http::Router routes();
@@ -124,6 +124,7 @@ struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
   const HttpConfig config;
   dannan::status::ScopedLogger logger;
   const dannan::admin::Api* const admin;
+  const std::function<void(http::Router&)> beside;
   // Before the server, which goes first.
   std::unique_ptr<dannan::listen::StreamListener> plain;
   std::unique_ptr<dannan::listen::StreamListener> tls;
@@ -187,6 +188,7 @@ http::Router HttpServer::State::routes() {
     // Its fallback answers what neither has. The methods no route of the Api
     // takes are given to the Api too, which refuses them in /v1's shape.
     admin->install(router);
+    if (beside) beside(router);
     for (const auto method :
          {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_, http::Verb::patch, http::Verb::head, http::Verb::options})
       router.add(method, "/v1/{path...}", handler, bounds);
@@ -216,8 +218,8 @@ std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const 
 }
 
 HttpServer::HttpServer(asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
-                       dannan::status::ScopedLogger logger, const dannan::admin::Api* admin)
-    : _state(std::make_shared<State>(io, api, authenticator, time, std::move(config), std::move(logger), admin)) {}
+                       dannan::status::ScopedLogger logger, const dannan::admin::Api* admin, std::function<void(http::Router&)> beside)
+    : _state(std::make_shared<State>(io, api, authenticator, time, std::move(config), std::move(logger), admin, std::move(beside))) {}
 
 HttpServer::~HttpServer() {
   try {

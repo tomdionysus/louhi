@@ -14,10 +14,12 @@
 #include <boost/asio/read.hpp>
 #include <boost/asio/write.hpp>
 #include <boost/json.hpp>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <variant>
 
 #include "dannan/admin/api.h"
@@ -86,6 +88,7 @@ inline dannan::admin::ApiOptions admin_options() {
   dannan::admin::ApiOptions out;
   out.service = "louhi";
   out.version = "0";
+  out.cors_origins = {"https://console.example"};
   return out;
 }
 
@@ -105,12 +108,12 @@ struct AdminServer : ::testing::Test {
   std::unique_ptr<api::HttpServer> server;
   std::thread runner;
 
-  void start(api::Api& v1) {
+  void start(api::Api& v1, std::function<void(dannan::http::Router&)> beside = {}) {
     runner = std::thread([this] { io.run(); });
     api::HttpConfig config;
     config.plain = api::HttpListen{"127.0.0.1", 0};
     config.maximum_body = 1024;
-    server = std::make_unique<api::HttpServer>(io, v1, authenticator, steady, config, logger, &admin);
+    server = std::make_unique<api::HttpServer>(io, v1, authenticator, steady, config, logger, &admin, std::move(beside));
     server->start();
   }
   void stop() {
@@ -121,10 +124,13 @@ struct AdminServer : ::testing::Test {
     runner.join();
   }
 
-  Reply send(const std::string& method, const std::string& path, const std::string& token, const std::string& body = "", const std::string& if_match = "") {
+  Reply send(const std::string& method, const std::string& path, const std::string& token, const std::string& body = "", const std::string& if_match = "",
+             const std::string& origin = "") {
     std::string request = method + " " + path + " HTTP/1.1\r\nHost: louhi\r\nConnection: close\r\n";
     if (!token.empty()) request += "Authorization: Bearer " + token + "\r\n";
     if (!if_match.empty()) request += "If-Match: " + if_match + "\r\n";
+    if (!origin.empty()) request += "Origin: " + origin + "\r\n";
+    if (method == "OPTIONS") request += "Access-Control-Request-Method: GET\r\n";
     if (!body.empty()) request += "Content-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n";
     request += "\r\n" + body;
     asio::io_context client;

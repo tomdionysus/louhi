@@ -148,6 +148,14 @@ A trusted Lugh issuer; may be repeated.
 .B \-\-lugh-ca
 names the roots its HTTPS chains to.
 .TP
+.BI \-\-admin-cors-origin " ORIGIN"
+An origin whose pages may call the admin API, as a browser names it; may be
+repeated. None by default.
+.TP
+.B \-\-dashboard
+Serve the admin console's plugin, its manifest and module, on the API's listeners, from
+.BR \-\-dashboard-root .
+.TP
 .BI \-\-retire " NODE_ID"
 Take a node that has left for good out of this node's agreed roster, with this
 node stopped, then stop.

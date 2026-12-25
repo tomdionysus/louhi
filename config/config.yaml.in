@@ -20,6 +20,9 @@ api:
   http: 0.0.0.0:7480
 lugh:
   issuer: [https://lugh.example]
+# Where an admin console's pages are served from, to let them call /api/v1.
+# admin:
+#   cors_origins: [https://admin.example]
 # Classical TLS is accepted with a warning at each use; refuse a case here
 # (README, "The API's listeners and Lugh issuers").
 # tls:

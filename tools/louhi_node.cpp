@@ -34,6 +34,7 @@
 //              [--registry DOMAIN]... [--registry-credential DOMAIN=USER:PASSWORD]...
 //              [--api-http HOST:PORT] [--api-https HOST:PORT --api-tls-chain FILE --api-tls-key FILE]
 //              [--lugh-issuer URL]... [--lugh-ca FILE]
+//              [--admin-cors-origin ORIGIN]... [--dashboard [--dashboard-root DIR]]
 //              [--lir [--lir-tls [--lir-tls-trust FILE]]
 //               [--lir-client-id ID (--lir-client-key DER --lir-client-kid KID | --lir-client-secret S)]]
 //   louhi-node --version | --help
@@ -90,11 +91,14 @@
 #include <vector>
 
 #include "dannan/admin/api.h"
+#include "dannan/admin/common.h"
+#include "dannan/admin/dannan_routes.h"
 #include "dannan/config/config.h"
 #include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/crypto/openssl/standard.h"
 #include "dannan/crypto/relaxation.h"
+#include "dannan/http/static_site.h"
 #include "dannan/identity/cluster_key.h"
 #include "dannan/json/json.h"
 #include "dannan/node.h"
@@ -105,6 +109,7 @@
 #include "louhi/agent/agent.h"
 #include "louhi/agent/store_bindings.h"
 #include "louhi/api/admin_auth.h"
+#include "louhi/api/admin_node.h"
 #include "louhi/api/admin_routes.h"
 #include "louhi/api/admin_task_routes.h"
 #include "louhi/api/api.h"
@@ -112,6 +117,7 @@
 #include "louhi/api/http.h"
 #include "louhi/api/tls.h"
 #include "louhi/events/events.h"
+#include "louhi/model/codec.h"
 #include "louhi/model/keys.h"
 #include "louhi/model/names.h"
 #include "louhi/node/reporter.h"
@@ -192,6 +198,11 @@ struct Options {
   dannan::crypto::Relaxation outbound_peer;
   std::vector<std::string> lugh_issuers;
   std::string lugh_ca;
+  std::vector<std::string> admin_cors_origins;
+  bool dashboard = false;
+  std::filesystem::path dashboard_root = LOUHI_DEFAULT_DASHBOARD;
+  // Dannan's, as it reads it, for what the admin API says of the clock.
+  std::chrono::milliseconds clock_offset_bound{0};
   bool lir = false;
   bool lir_tls = false;
   std::string lir_tls_trust;
@@ -244,6 +255,10 @@ void add_settings(dannan::config::Reader& out) {
   add("api.tls_key", Kind::value, "--api-tls-key", "the HTTPS certificate's key, PEM");
   add("lugh.issuer", Kind::list, "--lugh-issuer", "a trusted Lugh, as its tokens name it");
   add("lugh.ca", Kind::value, "--lugh-ca", "the roots the issuers' HTTPS chains to; the system's when absent");
+  add("admin.cors_origins", Kind::list, "--admin-cors-origin",
+      "an origin whose pages may call the admin API, as a browser names it (https://admin.example); a list, none by default");
+  add("dashboard.enabled", Kind::toggle, "--dashboard", "serve the console plugin's manifest and module on the API's listeners");
+  add("dashboard.root", Kind::value, "--dashboard-root", "the built dashboard's directory; <prefix>/share/louhi/dashboard when absent");
   add("lir.enabled", Kind::toggle, "--lir", "publish events to Lir, its nodes found in Dannan's roster");
   add("lir.tls", Kind::toggle, "--lir-tls", "connect to Lir over TLS");
   add("lir.tls_trust", Kind::value, "--lir-tls-trust", "the roots Lir's certificate chains to, PEM; the system's when absent");
@@ -327,6 +342,10 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
   out.outbound_peer = relaxation(outbound_peer);
   out.lugh_issuers = settings.list("lugh.issuer");
   out.lugh_ca = settings.path_of("lugh.ca").value_or("");
+  out.admin_cors_origins = settings.list("admin.cors_origins");
+  out.dashboard = settings.toggle("dashboard.enabled").value_or(false);
+  out.dashboard_root = settings.path_of("dashboard.root").value_or(out.dashboard_root);
+  out.clock_offset_bound = node.clock_offset_bound;
   out.lir = settings.toggle("lir.enabled").value_or(false);
   out.lir_tls = settings.toggle("lir.tls").value_or(false);
   out.lir_tls_trust = settings.path_of("lir.tls_trust").value_or("");
@@ -342,6 +361,7 @@ Options parse(const dannan::config::Settings& settings, dannan::NodeConfig& node
   }
   if (out.api_https && (out.api_tls_chain.empty() || out.api_tls_key.empty())) throw std::runtime_error("--api-https needs --api-tls-chain and --api-tls-key");
   if ((out.api_http || out.api_https) && out.lugh_issuers.empty()) throw std::runtime_error("the API needs a --lugh-issuer: there is no anonymous sign-in");
+  if (out.dashboard && !out.api_http && !out.api_https) throw std::runtime_error("--dashboard needs --api-http or --api-https to be served on");
   return out;
 }
 
@@ -637,13 +657,15 @@ class Hosted {
     dannan::admin::ApiOptions admin;
     admin.service = "louhi";
     admin.version = louhi::kVersion;
+    admin.cors_origins = _options.admin_cors_origins;
     _admin = std::make_unique<dannan::admin::Api>(std::move(admin), *_admin_verifier, _host.steady, _host.wall, _io.executor(), _context.logger("louhi.admin"));
     _admin_routes = std::make_unique<louhi::api::AdminRoutes>(_store, _host.wall, _host.suite.hash, _io.executor(), _context.logger("louhi.admin"));
     _admin_routes->add(*_admin);
     _admin_task_routes = std::make_unique<louhi::api::AdminTaskRoutes>(_store, *_api, _context.logger("louhi.admin"));
     _admin_task_routes->add(*_admin);
+    add_fixed_routes();
     _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, _host.steady, std::move(http), _context.logger("louhi.http"),
-                                                       _admin.get());
+                                                       _admin.get(), [this](dannan::http::Router& router) { _admin_common->install(router); });
     _server->start();
     dannan::json::object line;
     line["event"] = "api";
@@ -654,6 +676,51 @@ class Hosted {
     throw std::runtime_error("this build has no Lugh plugin, so it serves no API");
 #endif
   }
+
+#ifdef LOUHI_WITH_LUGH
+  // The routes every service answers alike, and the console plugin's module.
+  // Throws when the dashboard asked for cannot be read or is malformed.
+  void add_fixed_routes() {
+    _dannan_routes = std::make_unique<dannan::admin::DannanRoutes>(
+        *_admin, _context.nodes(), _context.hlc(), _host.steady, _host.wall, [this] { return _program.node().votes(); }, _options.clock_offset_bound);
+    _cluster_members = std::make_unique<dannan::admin::VectorSource<dannan::admin::ClusterMember>>(
+        _cluster_spec, [this] { return louhi::api::admin_cluster(_dannan_routes->members(), _context.nodes().roster(), node_reports()); });
+    dannan::admin::CommonOptions common;
+    common.cluster_id = "louhi";
+    common.node_id = dannan::identity::to_string(_self);
+    common.version = louhi::kVersion;
+    common.module_prefix = "/assets/";
+    if (_options.dashboard) {
+      const auto manifest = _options.dashboard_root / "tir-admin.json";
+      try {
+        common.manifest = louhi::api::admin_manifest(read_file(manifest.string()), common.module_prefix);
+      } catch (const std::invalid_argument& bad) {
+        throw std::runtime_error(manifest.string() + ": " + bad.what());
+      }
+      dannan::http::StaticSiteOptions site;
+      site.root = _options.dashboard_root / "assets";
+      // The site's own paths: the build names every file there by its content.
+      site.immutable_prefix = "/";
+      _plugin_module = std::make_unique<dannan::http::StaticSite>(std::move(site), _host.files);
+    }
+    _admin_common = std::make_unique<dannan::admin::Common>(
+        std::move(common), *_admin, _host.steady, [this] { return louhi::api::admin_readiness(_context.readiness().health(), _context.readiness().checks()); },
+        [this] { return louhi::api::admin_checks(_context.readiness().checks()); }, *_cluster_members, _plugin_module.get());
+  }
+
+  // What each node last reported of itself; one that does not decode is left out.
+  std::vector<louhi::model::NodeStatus> node_reports() const {
+    std::vector<louhi::model::NodeStatus> out;
+    for (const auto& [key, bytes] : _store.list("node/")) {
+      try {
+        out.push_back(louhi::model::decode_node_status(bytes));
+      } catch (const louhi::model::DecodeError& bad) {
+        _logger.warn("skipping record " + key + ": " + bad.what());
+      }
+    }
+    return out;
+  }
+#endif
 
   dannan::supervise::Program& _program;
   const Options& _options;
@@ -694,6 +761,11 @@ class Hosted {
   // The routes go after the kit's Api, whose handlers name them.
   std::unique_ptr<louhi::api::AdminRoutes> _admin_routes;
   std::unique_ptr<louhi::api::AdminTaskRoutes> _admin_task_routes;
+  std::unique_ptr<dannan::admin::DannanRoutes> _dannan_routes;
+  const dannan::admin::ListSpec<dannan::admin::ClusterMember> _cluster_spec = dannan::admin::cluster_spec();
+  std::unique_ptr<dannan::admin::VectorSource<dannan::admin::ClusterMember>> _cluster_members;
+  std::unique_ptr<dannan::http::StaticSite> _plugin_module;
+  std::unique_ptr<dannan::admin::Common> _admin_common;
   std::unique_ptr<dannan::admin::Api> _admin;
 #endif
   std::unique_ptr<louhi::api::HttpServer> _server;

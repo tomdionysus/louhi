@@ -202,6 +202,9 @@ The settings, by key and flag (`louhi-node --help` lists every one):
 | `api.tls_chain`, `api.tls_key` | `--api-tls-chain`, `--api-tls-key` | The HTTPS certificate chain (PEM, leaf first) and key |
 | `lugh.issuer` | `--lugh-issuer` | A trusted Lugh, as its tokens name it; a list |
 | `lugh.ca` | `--lugh-ca` | The roots the issuers' HTTPS chains to; the system's when absent |
+| `admin.cors_origins` | `--admin-cors-origin` | An origin whose pages may call `/api/v1`, as a browser names it (`https://admin.example`); a list, none by default |
+| `dashboard.enabled` | `--dashboard` | Serve the console plugin's manifest and module on the API's listeners (off) |
+| `dashboard.root` | `--dashboard-root` | The built dashboard's directory (default `<prefix>/share/louhi/dashboard`): `tir-admin.json` and `assets/`. A node asked to serve one it cannot read does not start |
 | `lir.enabled` | `--lir` | Publish events to Lir (a build with `LOUHI_BUILD_LIR` only) |
 | `lir.tls`, `lir.tls_trust` | `--lir-tls`, `--lir-tls-trust` | Reach Lir over TLS, and the roots its certificate chains to |
 | `lir.client_id` | `--lir-client-id` | This node's Lugh client, for its token to Lir |
@@ -505,6 +508,14 @@ release beside it.
 | `POST /api/v1/projects/{project}/tasks/{task}/stop` | stops it | `louhi:{project}:run` |
 | `GET /api/v1/projects/{project}/tasks/{task}/logs` | what one of its containers wrote | `louhi:{project}:read` |
 | `GET /api/v1/nodes` | the cluster's nodes, as each last reported itself | `louhi:read` |
+| `GET /health` | that the node answers | none |
+| `GET /ready` | whether it takes work: 503 while it does not, naming the checks and not their reasons | none |
+| `GET /.well-known/tir-admin.json` | the console plugin's manifest; 404 with no dashboard | none |
+| `GET /assets/{file}` | the plugin's module | none |
+| `GET /api/v1/whoami` | who the token is, and its scopes | `louhi:read` |
+| `GET /api/v1/cluster` | the agreed roster: each node's address, state and version | `louhi:read` |
+| `GET /api/v1/node` | this node, and its checks with their reasons | `louhi:read` |
+| `GET /api/v1/dannan/...` | Dannan's own: `members`, `peers`, the partition and the clock | `louhi:read` |
 
 There, a list is `{"items": [...], "next": cursor or null}`, taking `limit`, `cursor`, `sort`,
 `q` and `filter[field]`. A `PUT` carries the `ETag` it was read with in `If-Match`: without

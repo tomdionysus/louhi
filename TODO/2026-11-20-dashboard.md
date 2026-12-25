@@ -43,8 +43,8 @@ Louhi writes no shell of its own.
 
 Its routes are real paths under a base the shell hands it, never hash or query routes; a refresh and a
 hard link to any screen work, and nothing names a fixed path. It is dark and light (both the
-maintainer's, 2026-12-25). How the shell gets its base is a design still to come from Tir Admin and
-the library; Louhi's gaps are in `ACTIVE.md`, Next, item 15.
+maintainer's, 2026-12-25). How the shell gets its base is Tir Admin's design,
+`../tir-admin/build/designs/admin-base.md`; what Louhi then changes is in `ACTIVE.md`, Next, item 15.
 
 ## Configuration
 

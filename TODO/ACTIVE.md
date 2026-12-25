@@ -275,18 +275,30 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        path; a query never chooses the screen or the resource.
      - The page: router and API client with no base (`main.tsx`, `standalone.tsx`), a fixed manifest path, Vite's
        default `base`, `/app/main.tsx` in `index.html`. The shared host replaces it.
+     - The design is accepted (2026-12-25): `../tir-admin/build/designs/admin-base.md`, the one reference. Builds start
+       after the trial: the library, then Dannan's part (0.17.0), then each service.
+     - The service is configured with its base (a new setting of Louhi's), and Dannan's kit writes it into the page.
+       The front door strips nothing. The plugin finds its own files beside its module (`import.meta.url`).
      - The manifest's `entry` (`vite.plugin.config.ts`; `admin_manifest()`, `louhi/api/admin_node.cpp:98`, refuses one
-       outside `/assets/`) and `password` (`tools/louhi_node.cpp:746`): by the coming design's entry form.
-     - The node mounts everything at its own root: the design says who strips the base.
+       outside `/assets/`) and `password` (`tools/louhi_node.cpp:746`) lose their leading slash; the console refuses
+       the old form from its 0.2.0.
+     - Screen paths are built with the library's helper, never by joining strings (`project_to` and the like in
+       `dashboard/app/screens.tsx`). `signed-on`, `api`, `assets`, `session`, `health` and `ready` are never screens.
+     - **Open, asked of Tir Admin:** `/v1` is not among the design's reserved names, so at base "/" an unknown `/v1`
+       path could answer the page and not its flat 404. Louhi's registered routes must come before the fallback.
      - `dashboard.spa` can turn hard links off: the setting goes, and the page always answers; red first.
-     - Three browser tests of the built admin under a base that is not "/", red first: a hard link to a deep screen,
-       a refresh on one, a link that keeps the base. No admin work merges without them and the library's source check.
+     - The routing tests of the design's item 11, over the built admin under a base that is not "/", red first, by the
+       library's `checkRouting` in Playwright Test 1.66.1. No admin work merges without them and its source check.
      - Router targets ("/projects") and API paths joined to `host.apiBase` are allowed: the library's check tells them
-       from fixed addresses. The library is asked to ship the three tests as one harness; use it, write none.
+       from fixed addresses.
      - The shared host keeps the sign-on over a refresh ("Survive reload, tab only", the maintainer's: `sessionStorage`),
-       and Lugh's sign-on returns to the deep address, by the coming design.
-     - Order: the revision and log screens with the settling routes; the rest once the design is accepted, the library
-       tagged and the trial over.
+       and Lugh's sign-on returns to the deep address.
+     - Order: the revision and log screens with the settling routes; the rest once the trial is over, the
+       library is tagged and Dannan 0.17.0 is out.
+     - **Open, asked of the coordinating session:** the page cannot meet this before Dannan 0.17.0, while a release on
+       Dagda 0.9.0 waits only for settling's routes, on 0.16.0. Proposed: the routes merge at those tags with no
+       change to a screen, the screens and the page's move go on a branch of their own, and a release between
+       leaves the page and the plugin out.
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
@@ -534,9 +546,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Proper grown up RESTful paths, no amateur-hour hash or query routing, real paths, path base injection (that's what
   the admin shell is for), refreshes work properly, hard linking works properly. No exceptions." It replaces the same
   day's two answers on prefixes. The shell is given its base and hands it to the plugin; every route, link, asset
-  and API address is built on it, and nothing names a fixed path. Tir Admin and the library bring one design for how
-  the shell gets its base and for the manifest's entry form, before anyone builds it. An admin's theme is "Dark and
-  light" (the maintainer), in `tir-admin-ui`, with no colours of a project's own. The web standard's
+  and API address is built on it, and nothing names a fixed path. The design is Tir Admin's
+  `admin-base.md`, accepted by the coordinating session the same day (Next, item 15). An admin's theme is "Dark
+  and light" (the maintainer), in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
 - 2026-12-25 (Louhi's, as Dagda advises): the store is whole only on a records space somebody has founded, at
   generation 2 or more, whatever Dagda's caught-up answer says; kept after Dagda's mends. An agent whose store is

@@ -31,9 +31,29 @@ the dashboard settings is under no test and is to be seen there. Next, in order:
    on `/api/v1` alone and a page signed on with a password could read nothing (found 2026-12-25; it was
    step 3's). Louhi is in line for two cores (`build/stack-160/wait4.log`); on the grant: the new
    tests red against stubs in `build/red-160`, then green, then the suite once and `louhi-node` built,
-   then commit. For the client: `/api/v1` lists every revision of every family in one list, so the
-   screen of families changes; a quota never set reads as zeros, not 404; `If-Match` on changes; the
-   stand-in and its check against `openapi.json` move with it. The design:
+   then commit. The red copy is made.
+   Nothing of the client or the form is written; how they are to be, settled by reading the library's
+   source (`../tir-admin-ui`, 0.1.7, what `dashboard/package.json` pins):
+   - The library has `SignIn` (`onPassword` throws to refuse), `Overview` and the Dannan screens; Louhi
+     writes none of these. `/` becomes `<Overview service="louhi" dannan>`, the table of nodes moves to
+     `/nodes` (scope `louhi:read` or `louhi:admin`, as a list), with `dannanRoutes` and `dannanSections`.
+   - The shell's scopes are `whoami`'s; refused with 403 is none, which is right, as it needs only
+     `louhi:read` or `louhi:admin`. Projects names no scope, so everyone sees it.
+   - `api.ts`: `/api/v1`, `cursor`, `{items, next}`; `nesting`, `status()` and `families()` go. A project
+     lists its revisions in one table, a row opening its family, read by `filter[family]`. A quota of
+     zero tasks is "has no quota, so it may run nothing"; the 404 branch goes.
+   - A new `app/standalone.tsx`, given the fetch and the timer by `main.tsx`: reads
+     `/.well-known/tir-admin.json`; with `password`, shows `SignIn` and posts `{username, password}` there;
+     without, says to open Louhi in Tir Admin. The token is in the component's state only. A 401 drops it
+     and shows the form again; a step-up whose `acr` lacks `urn:dannan:acr:password` keeps it and says a
+     stronger sign-on is needed. Signing out sends `DELETE` and drops the token whatever is answered.
+   - The stand-in answers the same routes, with the manifest and `/session`, and `standin/plugin.ts`
+     routes them; `standin.test.ts` holds each answer's items to the component schemas of
+     `docs/openapi.json`, the document itself being `/v1`'s.
+   - Tests first (`app/screens.test.tsx`, a new `app/standalone.test.tsx`, `standin.test.ts`), red then
+     green by `build/dashboard-pi.sh <address>` on one claimed core (node-a has the browser).
+
+   The design:
    - The users (`admin.users`, a `Kind::node`, file and `secrets.yaml` only) behind the kit's `UserStore`,
      in an adapter of Louhi's that puts each one's scopes through `Grant` and `scopes_in_force`, as
      `AdminVerifier` does a token's: without it a user with a project's scope alone lacks what the

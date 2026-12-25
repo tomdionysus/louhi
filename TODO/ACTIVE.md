@@ -284,7 +284,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        the old form from its 0.2.0.
      - Screen paths are built with the library's helper, never by joining strings (`project_to` and the like in
        `dashboard/app/screens.tsx`). `signed-on`, `api`, `assets`, `session`, `health` and `ready` are never screens.
-     - **Open, asked of Tir Admin:** `/v1` is not among the design's reserved names, so at base "/" an unknown `/v1`
+     - **Open, with the coordinating session** (the design's D, as Tir Admin recommends it, and H, an admin sharing a
+       listener with an API that programs use; `/v1` stays at the listener's root meanwhile): `/v1` is not among the design's reserved names, so at base "/" an unknown `/v1`
        path could answer the page and not its flat 404. Louhi's registered routes must come before the fallback.
      - `dashboard.spa` can turn hard links off: the setting goes, and the page always answers; red first.
      - The routing tests of the design's item 11, over the built admin under a base that is not "/", red first, by the

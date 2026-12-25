@@ -34,7 +34,10 @@ running cluster are owed to the branch's gate. Next, in order:
      root, refused at start when malformed; with no dashboard it is the kit's 404.
    - Settings: `admin.cors_origins` (none by default), `dashboard.enabled` (off) and `dashboard.root`, in
      `add_settings` and `parse`, the README and the example configuration.
-   - Still to look up: `Node::votes()` and `NodeConfig::clock_offset_bound` from the program.
+   - Still to look up: `NodeConfig::clock_offset_bound` from the program (`Node::votes()` is by
+     `_program.node()`).
+   - Each section of the page then names its own scope and `louhi:admin` as a list, since `whoami` answers
+     scopes as granted.
 2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
    session is one node's memory: a request that lands on another node signs on again.
@@ -54,7 +57,9 @@ is built again. The set compiles; the three libraries' own tests were not run on
   `feature/admin-verifier`; `63dd57a` refuses this Dannan.
 - Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
   to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
-  2026-12-25).
+  2026-12-25). Lugh's is `2c3dfccb1` (`feature/admin-verifier`, in its local repository only; its client
+  library alone, verifier and token tests passed, untagged): the same client code as `d71d9ad`. **Dagda's
+  is awaited.**
 
 **The known red, Dagda's to mend:** `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`. With
 both peers stopped in an orderly way the node left is called caught up, since the rule leaves out
@@ -348,6 +353,8 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     on the answer is not refused.
   - Only a request's own fault (`api::Invalid`) is 400; any other exception is logged and is 500, so that a
     fault of Louhi's is not blamed on the caller.
+  - What the kit puts on the router itself reaches it through `HttpServer`'s `beside`, a function called once
+    at start, so the server knows nothing of the plugin's module or, later, the page.
   - The server has one error body and is not told the path, so with the kit it is the nested one. `/v1`
     answers its own 413 and the usual methods, to stay flat for its one release; a malformed or late head,
     and other methods on `/v1`, are nested.

@@ -9,7 +9,9 @@
 
 #include <atomic>
 #include <boost/json.hpp>
+#include <functional>
 #include <future>
+#include <limits>
 #include <stdexcept>
 
 #include "dannan/contract/time_wait.h"
@@ -65,6 +67,23 @@ std::string decoded(std::string_view text) {
   }
 }
 
+// What a body is read in at most at once.
+constexpr size_t body_piece = 64 * 1024;
+
+enum class Read { whole, too_large, failed };
+
+// Reads the body whole, or as far as `limit`, which is Louhi's to answer: the
+// core's own 413 has one shape for every path. Nothing is told inline.
+void read_up_to(const std::shared_ptr<http::Exchange>& exchange, size_t limit, std::shared_ptr<std::string> body, std::function<void(Read)> done) {
+  exchange->read_body(body_piece, [exchange, limit, body, done = std::move(done)](std::optional<std::string> piece, const std::string&) mutable {
+    if (!piece) return done(Read::failed);
+    if (piece->empty()) return done(Read::whole);
+    if (piece->size() > limit - body->size()) return done(Read::too_large);
+    body->append(*piece);
+    read_up_to(exchange, limit, body, std::move(done));
+  });
+}
+
 }  // namespace
 
 Target parse_target(std::string_view target) {
@@ -90,8 +109,8 @@ Target parse_target(std::string_view target) {
 
 struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
   State(asio::io_context& io_context, Api& a, const Authenticator& auth, const dannan::contract::TimeSource& t, HttpConfig cfg,
-        dannan::status::ScopedLogger log)
-      : io(io_context), api(a), authenticator(auth), time(t), config(std::move(cfg)), logger(std::move(log)) {}
+        dannan::status::ScopedLogger log, const dannan::admin::Api* kit)
+      : io(io_context), api(a), authenticator(auth), time(t), config(std::move(cfg)), logger(std::move(log)), admin(kit) {}
 
   void take(std::shared_ptr<http::Exchange> exchange);
   http::Router routes();
@@ -104,6 +123,7 @@ struct HttpServer::State : std::enable_shared_from_this<HttpServer::State> {
   const dannan::contract::TimeSource& time;
   const HttpConfig config;
   dannan::status::ScopedLogger logger;
+  const dannan::admin::Api* const admin;
   // Before the server, which goes first.
   std::unique_ptr<dannan::listen::StreamListener> plain;
   std::unique_ptr<dannan::listen::StreamListener> tls;
@@ -138,28 +158,40 @@ void HttpServer::State::take(std::shared_ptr<http::Exchange> exchange) {
   auto late = dannan::contract::TimeWait::start(io.get_executor(), time, time.now() + config.read_timeout, [exchange, settled] {
     if (!settled->exchange(true)) exchange->respond(rendered(error_response(408, "timed_out", "the request body did not arrive in time")));
   });
-  exchange->read_whole(config.maximum_body, [weak = weak_from_this(), exchange, settled, late, grant = std::move(std::get<Grant>(signed_in)),
-                                             request = std::move(request)](std::optional<std::string> body, const std::string&) mutable {
-    late->cancel();
-    // Without a body Dannan's server has answered, or the connection has gone.
-    if (settled->exchange(true) || !body) return;
-    request.body = std::move(*body);
-    const auto state = weak.lock();
-    if (!state) return;
-    dannan::contract::ReadLock lock(state->mutex);
-    if (state->stopped) return;
-    state->api.handle(grant, request, [exchange](Response response) { exchange->respond(rendered(response)); });
-  });
+  const auto body = std::make_shared<std::string>();
+  read_up_to(
+      exchange, config.maximum_body, body,
+      [weak = weak_from_this(), exchange, settled, late, body, grant = std::move(std::get<Grant>(signed_in)), request = std::move(request)](Read read) mutable {
+        late->cancel();
+        // A read that failed: the connection has gone.
+        if (settled->exchange(true) || read == Read::failed) return;
+        if (read == Read::too_large) return exchange->respond(rendered(error_response(413, "too_large", "the request body is larger than this takes")));
+        request.body = std::move(*body);
+        const auto state = weak.lock();
+        if (!state) return;
+        dannan::contract::ReadLock lock(state->mutex);
+        if (state->stopped) return;
+        state->api.handle(grant, request, [exchange](Response response) { exchange->respond(rendered(response)); });
+      });
 }
 
 http::Router HttpServer::State::routes() {
   http::RouteOptions bounds;
-  bounds.body_limit = config.maximum_body;
+  bounds.body_limit = std::numeric_limits<uint64_t>::max();  // take() bounds it
   bounds.idle = config.read_timeout + longest_answer;
   const auto handler = [weak = weak_from_this()](std::shared_ptr<http::Exchange> exchange) {
     if (const auto state = weak.lock()) state->take(std::move(exchange));
   };
   http::Router router;
+  if (admin) {
+    // Its fallback answers what neither has. The methods no route of the Api
+    // takes are given to the Api too, which refuses them in /v1's shape.
+    admin->install(router);
+    for (const auto method :
+         {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_, http::Verb::patch, http::Verb::head, http::Verb::options})
+      router.add(method, "/v1/{path...}", handler, bounds);
+    return router;
+  }
   for (const auto method : {http::Verb::get, http::Verb::put, http::Verb::post, http::Verb::delete_}) router.add(method, "/{path...}", handler, bounds);
   // The methods no route of the Api takes, which it refuses at once, so the
   // fallback's default bounds do.
@@ -184,8 +216,8 @@ std::unique_ptr<dannan::listen::StreamListener> HttpServer::State::listen(const 
 }
 
 HttpServer::HttpServer(asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
-                       dannan::status::ScopedLogger logger)
-    : _state(std::make_shared<State>(io, api, authenticator, time, std::move(config), std::move(logger))) {}
+                       dannan::status::ScopedLogger logger, const dannan::admin::Api* admin)
+    : _state(std::make_shared<State>(io, api, authenticator, time, std::move(config), std::move(logger), admin)) {}
 
 HttpServer::~HttpServer() {
   try {
@@ -211,6 +243,7 @@ void HttpServer::start() {
   options.error_body = [](http::Status status, const std::string& reason) {
     return rendered(error_response(static_cast<unsigned>(status), code_of(status), reason));
   };
+  if (s.admin) options.error_body = s.admin->error_body();
   options.time = &s.time;
   s.server = std::make_unique<http::Server>(s.io.get_executor(), std::move(options), s.routes(), nullptr, s.logger);
   if (const auto& plain = s.config.plain) {

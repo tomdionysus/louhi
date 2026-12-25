@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 
+#include "dannan/admin/api.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/listen/certificates.h"
 #include "dannan/status/log.h"
@@ -31,6 +32,11 @@
 // whole within the body limit and the read deadline and answered by the Api,
 // whose route table says what its path is. What Dannan's server answers itself
 // (a malformed, late or over-long request) has the Api's error body.
+//
+// With the admin kit's Api, its routes (/api/v1 and what every service answers)
+// are served beside /v1, which keeps its paths and its flat errors. A path
+// neither has, and a head that cannot be read, which has no path yet, then have
+// the kit's nested error.
 namespace louhi::api {
 
 struct HttpListen {
@@ -73,9 +79,10 @@ Target parse_target(std::string_view target);
 class HttpServer {
  public:
   // The Api, the authenticator and `time`, which every deadline is kept on,
-  // outlive the server and the io context's last work.
+  // outlive the server and the io context's last work; so does `admin`, every
+  // route added to it, when given.
   HttpServer(boost::asio::io_context& io, Api& api, const Authenticator& authenticator, const dannan::contract::TimeSource& time, HttpConfig config,
-             dannan::status::ScopedLogger logger);
+             dannan::status::ScopedLogger logger, const dannan::admin::Api* admin = nullptr);
   ~HttpServer();
   HttpServer(const HttpServer&) = delete;
   HttpServer& operator=(const HttpServer&) = delete;

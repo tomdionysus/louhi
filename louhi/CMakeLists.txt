@@ -16,6 +16,9 @@ add_library(louhi STATIC
   agent/agent.cpp
   agent/specs.cpp
   agent/store_bindings.cpp
+  api/admin_auth.cpp
+  api/admin_errors.cpp
+  api/admin_routes.cpp
   api/api.cpp
   api/auth.cpp
   api/client.cpp

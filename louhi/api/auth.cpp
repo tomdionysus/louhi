@@ -56,6 +56,10 @@ Grant::Grant(std::string subject, std::span<const std::string> scopes, uint64_t 
       _admin = true;
       continue;
     }
+    if (rest == "read") {
+      _reads_cluster = true;
+      continue;
+    }
     const auto colon = rest.find(':');
     if (colon == std::string_view::npos) continue;
     const std::string_view project = rest.substr(0, colon);
@@ -69,8 +73,9 @@ Grant::Grant(std::string subject, std::span<const std::string> scopes, uint64_t 
   }
 }
 
-bool Grant::may(std::string_view project, Action action) const {
-  if (_admin) return true;
+bool Grant::may(std::string_view project, Action action) const { return _admin || holds_action(project, action); }
+
+bool Grant::holds_action(std::string_view project, Action action) const {
   const auto it = _projects.find(project);
   return it != _projects.end() && it->second.count(action) == 1;
 }
@@ -94,6 +99,10 @@ std::variant<Grant, std::string> Authenticator::authenticate(std::string_view au
   std::string_view token = authorization.substr(space + 1);
   while (!token.empty() && token.front() == ' ') token.remove_prefix(1);
   while (!token.empty() && token.back() == ' ') token.remove_suffix(1);
+  return authenticate_token(token);
+}
+
+std::variant<Grant, std::string> Authenticator::authenticate_token(std::string_view token) const {
   if (token.empty()) return std::string("the Bearer token is empty");
   if (token.size() > max_token) return std::string("the Bearer token is too long");
 

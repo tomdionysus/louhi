@@ -89,6 +89,7 @@
 #include <thread>
 #include <vector>
 
+#include "dannan/admin/api.h"
 #include "dannan/config/config.h"
 #include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
@@ -103,6 +104,8 @@
 #include "dannan/supervise/node_program.h"
 #include "louhi/agent/agent.h"
 #include "louhi/agent/store_bindings.h"
+#include "louhi/api/admin_auth.h"
+#include "louhi/api/admin_routes.h"
 #include "louhi/api/api.h"
 #include "louhi/api/auth.h"
 #include "louhi/api/http.h"
@@ -629,7 +632,15 @@ class Hosted {
       https.tuning = louhi::api::listener_tuning(_host.suite, _context.logger("louhi.tls"), _options.api_groups, _options.api_certificate);
       http.tls = std::move(https);
     }
-    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, _host.steady, std::move(http), _context.logger("louhi.http"));
+    _admin_verifier = std::make_unique<louhi::api::AdminVerifier>(*_authenticator);
+    dannan::admin::ApiOptions admin;
+    admin.service = "louhi";
+    admin.version = louhi::kVersion;
+    _admin = std::make_unique<dannan::admin::Api>(std::move(admin), *_admin_verifier, _host.steady, _host.wall, _io.executor(), _context.logger("louhi.admin"));
+    _admin_routes = std::make_unique<louhi::api::AdminRoutes>(_store, _host.wall, _host.suite.hash, _io.executor(), _context.logger("louhi.admin"));
+    _admin_routes->add(*_admin);
+    _server = std::make_unique<louhi::api::HttpServer>(_io.context(), *_api, *_authenticator, _host.steady, std::move(http), _context.logger("louhi.http"),
+                                                       _admin.get());
     _server->start();
     dannan::json::object line;
     line["event"] = "api";
@@ -676,6 +687,10 @@ class Hosted {
 #ifdef LOUHI_WITH_LUGH
   std::unique_ptr<louhi::auth::LughPlugin> _lugh;
   std::unique_ptr<louhi::api::Authenticator> _authenticator;
+  std::unique_ptr<louhi::api::AdminVerifier> _admin_verifier;
+  // The routes go after the kit's Api, whose handlers name them.
+  std::unique_ptr<louhi::api::AdminRoutes> _admin_routes;
+  std::unique_ptr<dannan::admin::Api> _admin;
 #endif
   std::unique_ptr<louhi::api::HttpServer> _server;
 };

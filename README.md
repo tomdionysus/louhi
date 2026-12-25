@@ -56,8 +56,8 @@ sudo apt-get install g++ cmake ninja-build dannan-boost1.92-dev libdannan-dev \
 ```
 
 That is a C++20 compiler, CMake 3.24 or later, the stack's Boost 1.92.0, OpenSSL 3.5,
-yaml-cpp, and the rest of the stack: Dannan 0.15.0 and Dagda 0.9.0 (or a later
-patch of 0.15 and of 0.9) and Lugh's client 0.8.0. GoogleTest is only for the tests, and `liblir-dev` 0.2.1
+yaml-cpp, and the rest of the stack: Dannan 0.16.0 and Dagda 0.9.0 (or a later
+patch of 0.16 and of 0.9) and Lugh's client 0.8.0. GoogleTest is only for the tests, and `liblir-dev` 0.2.1
 only for the events. All are found by `find_package`; nothing is fetched. Packages unpacked
 under a directory rather than installed are found by naming its `usr` in
 `CMAKE_PREFIX_PATH`.
@@ -484,6 +484,23 @@ token with none of them is refused on every route (403).
 | `GET /v1/projects/{project}/tasks/{task}` | DescribeTasks | `louhi:{project}:read` |
 | `POST /v1/projects/{project}/tasks/{task}/stop` | StopTask | `louhi:{project}:run` |
 | `GET /v1/projects/{project}/tasks/{task}/logs` | GetTaskLogs | `louhi:{project}:read` |
+
+Projects and quotas are also served under `/api/v1`, in the form Tir Admin reads; the rest
+follows there, and `/v1` stays for a release beside it.
+
+| Method and path | Does | Scope |
+|---|---|---|
+| `GET /api/v1/projects` | the projects the token holds a scope in, all for admin | any `louhi:{project}:` scope |
+| `POST /api/v1/projects` | makes a project; 409 `duplicate` where the name is taken | `louhi:admin` |
+| `GET /api/v1/projects/{project}` | the project | `louhi:{project}:read` |
+| `PUT /api/v1/projects/{project}` | changes it; makes none | `louhi:admin` |
+| `GET /api/v1/projects/{project}/quota` | what it may use at once: zeros where none is set | `louhi:{project}:read` |
+| `PUT /api/v1/projects/{project}/quota` | sets that | `louhi:admin` |
+
+There, a list is `{"items": [...], "next": cursor or null}`, taking `limit`, `cursor`, `sort`,
+`q` and `filter[field]`. A `PUT` carries the `ETag` it was read with in `If-Match`: without
+one it is 428, and 412 where the record has changed since. Errors are
+`{"error": {"code": ..., "message": ...}}`.
 
 `/v1/openapi.json` is the OpenAPI document, written from the same route table the API
 dispatches from; [docs/openapi.json](docs/openapi.json) is the same document, to read

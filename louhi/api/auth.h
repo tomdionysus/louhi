@@ -24,8 +24,9 @@
 // from the token's own claims as Lir reads them:
 //
 //   "louhi" among its audiences;
-//   its scopes "louhi:admin" (everything) and "louhi:<project>:<action>",
-//   the action read, register, run or * (every action in that project);
+//   its scopes "louhi:admin" (everything), "louhi:read" (the cluster and its
+//   nodes, no project) and "louhi:<project>:<action>", the action read,
+//   register, run or * (every action in that project);
 //   until its exp;
 //   and no binding (cnf) Louhi cannot check: a bound token is refused.
 //
@@ -66,7 +67,12 @@ class Grant {
   const std::string& subject() const noexcept { return _subject; }
   uint64_t expires_unix() const noexcept { return _expires_unix; }
   bool admin() const noexcept { return _admin; }
+  // Whether louhi:read was granted: the cluster and its nodes, and no project.
+  // Admin has it without its being granted.
+  bool reads_cluster() const noexcept { return _reads_cluster; }
   bool may(std::string_view project, Action action) const;
+  // Whether it was granted `action` in `project` itself, being admin aside.
+  bool holds_action(std::string_view project, Action action) const;
   // Whether it holds any scope in `project`.
   bool holds(std::string_view project) const;
   // Whether it holds any scope of Louhi's: admin, or one in some project.
@@ -79,6 +85,7 @@ class Grant {
   std::string _subject;
   uint64_t _expires_unix = 0;
   bool _admin = false;
+  bool _reads_cluster = false;
   // Per project, its actions; every action for "*".
   std::map<std::string, std::set<Action>, std::less<>> _projects;
 };
@@ -91,6 +98,8 @@ class Authenticator {
   Authenticator(const TokenVerifier& verifier, const dannan::contract::WallClock& wall, std::string audience = "louhi");
   // Thread-safe; waits on nothing.
   std::variant<Grant, std::string> authenticate(std::string_view authorization) const;
+  // The same for the token alone, its header already read.
+  std::variant<Grant, std::string> authenticate_token(std::string_view token) const;
 
  private:
   const TokenVerifier& _verifier;

@@ -23,11 +23,11 @@ CMake install rules decide where every file goes.
 ## Dependencies
 
 - Dannan's and Dagda's shared libraries, through `${shlibs:Depends}`; not
-  bundled. Building needs `libdannan-dev` 0.15.0 or a later patch of 0.15,
+  bundled. Building needs `libdannan-dev` 0.16.0 or a later patch of 0.16,
   `libdagda-dev` 0.9.0 or a later patch of 0.9, OpenSSL 3.5 or later (Debian
   trixie's) and `dannan-boost1.92-dev`, the Boost the stack is built with. Both
   libraries keep their ABI across a minor's patches, so the package depends on
-  `libdannan0.15` and `libdagda0.9`, at the patch it was built with or later.
+  `libdannan0.16` and `libdagda0.9`, at the patch it was built with or later.
 - Lugh's client, from `lugh-dev` 0.8, is a static library, linked into both
   binaries.
 - Louhi's own library is static too, as Manannan's core is: nothing but the
@@ -73,7 +73,7 @@ sudo chown louhi:louhi /etc/louhi/cluster.key
 # root is printed once, straight into systemd-creds.
 # The tool is of the Dannan the package is built on: one of another minor may write
 # a custody this node cannot read.
-sudo apt install 'dannan-tools=0.15.*'
+sudo apt install 'dannan-tools=0.16.*'
 sudo install -d -o louhi -g louhi -m 0700 /var/lib/louhi
 sudo install -d -m 0700 /etc/credstore.encrypted
 sudo -u louhi dannan-custody init --state /var/lib/louhi --credential louhi-root \
@@ -116,11 +116,11 @@ sudo systemctl disable --now louhi
 
 # 2. Copy the state: the only way back. The copy holds the node's sealed keys and
 #    records, so it is kept as closely as the original.
-sudo cp -a /var/lib/louhi /var/lib/louhi.before-0.15
+sudo cp -a /var/lib/louhi /var/lib/louhi.before-0.16
 
 # 3. The new version, and the key tool of the same Dannan.
 sudo apt update
-sudo apt install louhi 'dannan-tools=0.15.*'
+sudo apt install louhi 'dannan-tools=0.16.*'
 
 # 4. The node's custody, once, with the credential it already has. It keeps the
 #    node's id and seal root, so the records stay readable.

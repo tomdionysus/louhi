@@ -1,6 +1,6 @@
 # Louhi - Active Work
 
-Last updated: 2026-12-24. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-25. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
@@ -14,8 +14,9 @@ major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on i
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
 kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
 
-**State (2026-12-24):** `develop` is at `c150a3a` (a container can join another's network; its hosted run passed) and is merged in here; this branch last passed whole before the last two merges (512 passed, 3
-skipped), and with settling whole, 568 passed and 3 skipped of 571. Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
+**State (2026-12-25):** `develop` is at `c150a3a` (a container can join another's network; its hosted
+run passed) and is merged in here. This branch's gate: 575 run, 571 passed, 3 skipped, 1 known red
+(item 0 below). Everything before is on `develop` and both remotes (`COMPLETED.md`): Dagda
 0.8.6 repinned, the two-node run done, the network drivers mended and proven on a kernel, the
 package mended and its custody steps proven in a container, the dependency audit done (nothing to
 update), the maintainer's ruling on a cluster of one applied.
@@ -32,10 +33,8 @@ update), the maintainer's ruling on a cluster of one applied.
    stopped members are brought back, or retired one at a time with the rest catching up between
    (retiring both would make the node left whole without a write only they hold).
 1. Owed from the gate: tidy over the events publisher's sources, once a Lir release is on this Dannan.
-2. A running cluster, as agreed with the coordinating session (2026-12-24): three `louhi-node`
-   processes on loopback on one claimed Pi, under `/root/louhi-work`, removed afterwards. It makes two
-   writes of one key unseen by each other and sees them settled; kills one node with SIGKILL mid-run,
-   the log and the error naming it; starts it again and sees settling resume.
+2. The running cluster is done (2026-12-25, `COMPLETED.md`): settling, a member killed, named by the
+   others' logs and brought back. A write's error names no member until item 3.
 3. At the 0.9.0 repin, red first: a write short of its majority names the members not seen to hold it.
    Dagda's `MutationEvidence` gains two lists for it, filled with `short_of_majority` (the
    coordinating session, 2026-12-24): `not_offered`, members inactive in the writer's roster, and
@@ -318,6 +317,7 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
 | Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
+| Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | announced (the coordinating session, 2026-12-25) |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | B3 principal events | none | no |

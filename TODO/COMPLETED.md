@@ -4,6 +4,40 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Three nodes running, on one Pi's loopback (2026-12-25)
+
+`95bb01e` on Dagda `31dd64440` and Dannan 0.15.0, the gate's clang build, on node-a, one core, one run;
+no containers, no runtime, every process ended. The driver is `build/three/three.py` (scratch).
+- **A member killed.** C ended by SIGKILL while A wrote: 117 writes confirmed, none refused or unsure,
+  p50 43 ms, longest 286 ms. With B killed too, A's write is answered 503 `not_confirmed`: "commit
+  generation 127 is held by 1 of the 2 nodes a majority of 3 members needs". It names no member; that
+  comes with the 0.9.0 repin.
+- **Settling.** A wrote `project/web` and `project/api` alone and was killed; B, with C, wrote both unseen,
+  `web` alike and `api` not. C was killed and A came back: B settled `web` within the second and the
+  earliest time was kept, `api` was left to a person on every node, and refused a blind write (503
+  `not_written`, "settle it"). C came back and held the same. `web` then took a write.
+- B logged "settling project/web" twice in that second. By the code (`Settler::due`) the second is
+  not a retry: the key's versions were a different set by then, or had been none for a moment. What
+  changed them the logs do not tell (A settled nothing). The outcome was right and it did not go on.
+- **A clean stop of both peers**, then A stopped and started alone: A was not called whole in 20 s. So
+  Dagda's fault did not show here; the test shows it in a node that was running when they stopped.
+- The run's one failed check was the driver's: it looked for the members' names in B's log after 20 s,
+  and the question that names them may wait 30 s (`DagdaStore::Options::call`).
+- **The members away, named.** A second, short run on node-c (same binary, one core, all checks held):
+  all three ended, B started alone and watched for 45 s. In that time it logged "not caught up with the
+  peers' records (behind on 0 of the peers' heads, nodes not heard: <A> <C>); not whole yet, asking
+  again", after SIGKILL and after clean stops alike. The time is the store's settings
+  (`DagdaStore::Options`): the first load finds no view decoded and is tried again after `backoff`, 5 s;
+  then the caught-up question waits for the peers up to `call`, 30 s, and names them when it ends. So at
+  most 35 s from the first load, and the check's window is that sum and 10 s for the start itself on a shared
+  core, written so in the driver. The first start of it ran the full driver again by
+  a mistake in the script; it was stopped and its output not kept.
+
+The run also showed a false condition: B said its store "holds only what was declared since this node
+started" with 122 records loaded. It now reads "the store may lack records that the cluster holds",
+true of both stores. Two tests seen red, then `NodeStatus.*:NodeReporter*` 28 passed on node-c; the full
+gate was not run again for it.
+
 ## The branch's gate, and a node not caught up names the members away (2026-12-25)
 
 On `feature/dagda-090`. A node not yet caught up logs the ids of the members it has not heard, not a

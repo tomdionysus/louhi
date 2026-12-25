@@ -12,7 +12,8 @@ Since the stop (the coordinating session's plan): Dagda 0.8.5 and 0.8.6 are on a
 0.15.0 is staged, not on apt; **the stack repins once, onto Dannan 0.16.0** (SONAME is
 major.minor), and Dagda 0.9.0 (DurableStore, custody v2, P0 stage 1) is cut on it. The admin
 API's slot: `/v1` moves to `/api/v1` with nested errors, onto Dannan 0.16.0's server kit, `/v1`
-kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13).
+kept for one release; nothing server-side before that kit (the maintainer, 2026-12-13). The kit is on
+Dannan's `develop` now, untagged, so the slot is built ahead on it (item 4 below).
 
 **State (2026-12-25):** `develop` is at `c150a3a` (a container can join another's network; its hosted
 run passed) and is merged in here. This branch's gate: 575 run, 571 passed, 3 skipped, 1 known red
@@ -42,6 +43,21 @@ update), the maintainer's ruling on a cluster of one applied.
    `commit_answer`'s words are "not seen to hold it". Until then that error has only Dagda's counts,
    and the cluster run reports exactly what it says. (`form_not_read` is another matter: members
    that have not said they read the form.)
+4. **In hand from 2026-12-25: the Tir Admin plugin's server side, built ahead** (the coordinating session,
+   the maintainer's higher priority). This plan had it blocked on Dannan 0.16.0, wrongly: the kit,
+   `dannan::admin`, is on Dannan's `develop` (`docs/guide/admin.md` there). On `feature/admin-kit`, to be cut
+   from this branch; merged only after the tags of Dannan 0.16.0 and Dagda 0.9.0, nothing packaged on it.
+   - The pair to build on: Dannan `5ad4c7ea` with Dagda `c32134309`, which Fintan's suite passed on
+     (the coordinating session). Dagda 0.9.0 will itself repin onto Dannan 0.16.0: one rebuild then.
+   - Steps: (a) a private prefix of the pair, with Lugh's client on the same Dannan, on any free Pi, and
+     Louhi's suite as it stands; (b) `/api/v1` through `admin::Api`, nested errors, `/v1` kept as it is
+     for one release; (c) `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and
+     `dannan/*` through `admin::Common` and `admin::DannanRoutes`; (d) the standalone page's files and its
+     sign-in, `admin::PasswordSignOn`; (e) `GET nodes/{node}`, a task's events, unpark, settling's routes,
+     retire on a running node (gap B). Tests first from Tir Admin's `docs/admin-api.md`.
+   - Read so far: the kit's guide, Louhi's `api/routes.h` and `api/api.h`. Not yet: the kit's headers
+     (reading copy `build/dannan-c5f15a453/dannan/admin/`), `docs/admin-api.md`. To settle in reading: how a
+     kit scope, `<service>:read`, sits with Louhi's `louhi:<project>:read`.
 
 The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates
@@ -86,7 +102,7 @@ then C to the maintainer, with whether an upgrade may stop the whole cluster. Th
   another node runs the tasks twice. With D.
 Item 5 must run `agree::Admission` from the start, or the genesis set holds the slots for ever.
 
-**The Tir Admin plugin's screens are done** (`COMPLETED.md`); Tir Admin has mounted the
+**The Tir Admin plugin's screens are done** (`COMPLETED.md`; its server side is item 4 above); Tir Admin has mounted the
 built module in its console, and will again once Louhi serves it. What is left of it,
 with its CI job done:
 1. With Dannan 0.16.0's kit (Next, item 10): Louhi serves the manifest and module and answers

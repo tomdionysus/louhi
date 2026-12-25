@@ -20,10 +20,22 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
 definitions, tasks and nodes (`api/admin_task_routes`); the record is in `COMPLETED.md`. Clang, tidy and a
 running cluster are owed to the branch's gate. Next, in order:
-1. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
-   `admin::Common` and `admin::DannanRoutes` (Dannan's `docs/guide/admin.md`, "The fixed routes"; read
-   `common.h` and `dannan_routes.h` first). Each section of the page then names its own scope and
-   `louhi:admin` as a list, since `whoami` answers scopes as granted.
+1. **The fixed routes** (read, designed, no code yet), through `admin::Common` and `admin::DannanRoutes`, made
+   in `tools/louhi_node.cpp` beside `_admin_routes`. The kit writes the routes; Louhi's part is one file of
+   plain functions, `api/admin_node.h/.cpp`, its tests first and seen red:
+   - `/ready` and `node`'s checks, both from `Context::readiness()`. Ready is `ready` or `degraded`;
+     draining or not ready is 503. `/ready` takes no credential, so its sentence names the checks and never
+     their reasons, which may hold a path (`dannan/status/readiness.h`); `node` gives the reasons.
+   - `cluster`'s members from `DannanRoutes::members()`: `present` is `up`, `draining` is `leaving`, `silent`
+     and `departed` are `down` (the contract). The address is the roster record's `host:port`, the version the
+     node's own `NodeStatus` record's; empty where not known.
+   - The manifest, read from the dashboard's built `tir-admin.json` and refused at start if it is not
+     contract 1 with an entry under `/assets/`. The module is a `StaticSite` over the build's `assets/` at
+     `/assets/`, immutable, so step 2's page can take `/`. With no dashboard the manifest is the kit's 404.
+   - Settings: `admin.cors_origins` (none by default), `dashboard.enabled` (off) and `dashboard.root`.
+   Still to look up: `Node::votes()` and `NodeConfig::clock_offset_bound` from the program, and how options are
+   read (`tools/louhi_node.cpp`, near lines 160 and 320). Each section of the page then names its own scope
+   and `louhi:admin` as a list, since `whoami` answers scopes as granted.
 2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
    verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
    session is one node's memory: a request that lands on another node signs on again.

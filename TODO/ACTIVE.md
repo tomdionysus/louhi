@@ -16,40 +16,34 @@ Two branches are built ahead, each pushed to both remotes, neither packaged nor 
 The stack repins once, onto Dannan 0.16.0; Dagda 0.9.0 will be on it. Neither tag has a date: 0.16.0 waits
 on Dannan's placement design. Louhi does not release on 0.9.0 before settling's routes are served.
 
-**In hand: the Tir Admin plugin's server side** (the maintainer's higher priority). Written on
-`feature/admin-kit` and **not committed, since nothing has compiled it**: the verifier (`api/admin_auth`),
-the error table (`api/admin_errors`), projects and quotas under `/api/v1` (`api/admin_routes`,
-`HttpServer`'s last parameter), their tests, the node's root (`tools/louhi_node.cpp`: the kit's `Api`, its
-verifier and the routes, made in `serve()` and handed to `HttpServer`; no CORS setting yet), and the pin at
-Dannan 0.16.0 with the documents that name it.
-The same tests over empty bodies are in `build/red-160/`. Next, in order:
-1. The private prefix is built on corvus-saturn (2026-12-25): `/root/louhi-work/stack-160/root/usr`, by
-   `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`. The set compiles;
-   none of the three libraries' own tests were run on it. On another Pi it must be built again.
-   - `c5f15a453` is a commit of Dannan's `develop`. `trial-160` (`017b76403`, in `build/dagda-trial.git`) is
-     Dagda `31dd64440` merged with its `48b105b7c`, private, never pinned or published. `d71d9ad` is Lugh's
-     `feature/admin-verifier`; `63dd57a` refuses this Dannan.
-   - Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
-     to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
-     2026-12-25). The tests in hand finish on the present prefix.
-2. Red once (running, log `build/stack-160/red.log`): `build/pi.sh` with `LOUHI_TOP=<repo>/build/red-160`, `LOUHI_PI_DIR=/root/louhi-work/d160` and
-   that prefix, filter `ScopesInForce*:AdminSignin*:AdminErrors*:AdminProjects*`. Green once from the tree
-   itself. Then the whole suite once, commit, push to both.
-3. Definitions, tasks and nodes under `/api/v1`: a second commit, its files kept out of both CMake lists until
-   the first is in. The tests (`test/api_admin_tasks_test.cpp`, `AdminTasks`, 11) and the code
-   (`api/admin_task_routes`, `api::AdminTaskRoutes`) are written, neither compiled. Both test
-   files stand on `test/fixtures/admin_server.h` (the server, the tokens, one request).
-   Then the root makes it beside `AdminRoutes`, and the README's `/api/v1` table gains its routes.
-4. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
-   `admin::Common` and `admin::DannanRoutes`. Each section of the page then names its own scope and
+**In hand: the Tir Admin plugin's server side** (the maintainer's higher priority), on `feature/admin-kit`.
+Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
+definitions, tasks and nodes (`api/admin_task_routes`); the record is in `COMPLETED.md`. Clang, tidy and a
+running cluster are owed to the branch's gate. Next, in order:
+1. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
+   `admin::Common` and `admin::DannanRoutes` (Dannan's `docs/guide/admin.md`, "The fixed routes"; read
+   `common.h` and `dannan_routes.h` first). Each section of the page then names its own scope and
    `louhi:admin` as a list, since `whoami` answers scopes as granted.
-5. The standalone page's files and its sign-in, `admin::PasswordSignOn` (`sign_on.h`, `tokens.h`: not read
-   yet).
-6. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
-7. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
+2. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
+   verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
+   session is one node's memory: a request that lands on another node signs on again.
+3. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
+4. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
    client for what they assume of `/v1`, and the design's endpoint table.
-The contract is Tir Admin's `docs/admin-api.md`; the kit's guide is Dannan's `docs/guide/admin.md`, with a
-reading copy in `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
+
+The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
+`build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
+
+**The private prefix** for this branch is on corvus-saturn, `/root/louhi-work/stack-160/root/usr`, built by
+`LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`; on another Pi it
+is built again. The set compiles; the three libraries' own tests were not run on it. Louhi's runs use
+`build/pi.sh` with `LOUHI_PI_DIR=/root/louhi-work/d160` and `LOUHI_PI_PREFIX` that prefix.
+- `c5f15a453` is a commit of Dannan's `develop`. `trial-160` (`017b76403`, in `build/dagda-trial.git`) is
+  Dagda `31dd64440` merged with its `48b105b7c`, private, never pinned or published. `d71d9ad` is Lugh's
+  `feature/admin-verifier`; `63dd57a` refuses this Dannan.
+- Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
+  to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
+  2026-12-25).
 
 **The known red, Dagda's to mend:** `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`. With
 both peers stopped in an orderly way the node left is called caught up, since the rule leaves out

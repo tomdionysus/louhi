@@ -4,6 +4,22 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Projects, quotas, definitions, tasks and nodes under `/api/v1` (2026-12-25)
+
+On `feature/admin-kit`, on Dannan's admin kit; the README's table has the routes, and `/v1` answers beside
+them as it did. On node-b, two cores, the private prefix (Dannan `c5f15a453`, the trial merge of Dagda
+`31dd64440` and `48b105b7c`, Lugh `d71d9ad`), GCC, Release, each run once:
+- **Projects and quotas** (`24cbc25`): the verifier, the error table and the routes. Over empty bodies 27 of
+  30 tests failed; the three that passed ask only that something is not done. With the code, 30 passed.
+  Whole suite: 605 run, 601 passed, 3 skipped, 1 failed.
+- **Definitions, tasks and nodes** (`api/admin_task_routes`): 11 of 11 failed over an empty `add()`, then 11
+  passed. Whole suite: 616 run, 612 passed, 3 skipped, 1 failed.
+
+The one failure in both is Dagda's known one, `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`;
+the skips are the network drivers' kernel test and the two that need project quotas. Clang, tidy, check and a
+running cluster were not run: they are the branch's gate. The first compiles found two faults, both
+mended: the admin options in the test fixture set in part, and `model/names.h` not included.
+
 ## Three nodes running, on one Pi's loopback (2026-12-25)
 
 `95bb01e` on Dagda `31dd64440` and Dannan 0.15.0, the gate's clang build, on node-a, one core, one run;

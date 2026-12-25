@@ -72,9 +72,13 @@ is built again. The set compiles; the three libraries' own tests were not run on
   `feature/admin-verifier`; `63dd57a` refuses this Dannan.
 - Dannan's `develop` has moved to `92b859af` (every schedule returns a `contract::Cancel`). The prefix moves
   to it only when Dagda and Lugh have each named a commit that builds on it (the coordinating session,
-  2026-12-25). Lugh's is `2c3dfccb1` (`feature/admin-verifier`, in its local repository only; its client
-  library alone, verifier and token tests passed, untagged): the same client code as `d71d9ad`. **Dagda's
-  is awaited.**
+  2026-12-25). Lugh's is `902ce5f` (`feature/admin-verifier`, on the forge, untagged), which holds `2c3dfccb1`, the
+  first to build on it. **Dagda's is awaited.**
+- With `902ce5f`, a `RelyingParty` or `TokenSource` stopped with a fetch under way no longer touches what it was
+  lent. The node does not meet that fault meanwhile: it joins its io threads before it frees either
+  (`on_exit` in `tools/louhi_node.cpp`), and the test that starts one never runs its io context. At the move:
+  hand both the node's log (`keys.logger` for the relying party, `logger` for the token source), so an issuer that
+  cannot be read is a warning and not only 401s; and build clean, since their `Settings` changed.
 
 **The known red, Dagda's to mend:** `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`. With
 both peers stopped in an orderly way the node left is called caught up, since the rule leaves out
@@ -282,7 +286,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dannan | an unfounded node logs two INFO lines a second, with an empty reason: confirmed as its faults. Proposed there: said once, again when the reason changes, naming the unfounded state | 0.16.0, if its maintainer agrees | it will say (Dannan, 2026-12-25); the trial's node logs at `warn` meanwhile |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
-| Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
+| Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `902ce5f` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | B3 principal events | none | no |
 | Dannan | the kit's own Origin check on sign-in (item 15) | 0.17.0 candidate | no: for the maintainer's round |
 | Tir Admin | `tir-admin-ui`: the standalone host, `whenMs()` exported, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |

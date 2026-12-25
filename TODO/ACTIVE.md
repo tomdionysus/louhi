@@ -324,6 +324,12 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
    themselves are item 1 and do not wait.
 11. **The IoC check onto Dannan's mechanism**, at the repin that has it
    (0.16.0 is asked for), with the one IoC finding left (below).
+12. **Law 2's background share, not yet met.** The maintainer's rewording of 2026-12-25 is in
+   `docs/principles-and-laws.md`. Settling, removal and the node's report run on events and
+   timers and none waits for a quiet node, but Louhi names no work class, reserves no share for
+   them, has no option for one, and no test proves they progress under sustained API load.
+   Proposed: the class said where the work starts, with Dannan's work classes; the share an
+   option with a documented default, never zero; a test for each kind. After item 4's work.
 
 ## Waiting on others
 
@@ -446,6 +452,8 @@ elsewhere.
 
 - The four laws and five disciplines, `docs/principles-and-laws.md`, cited
   by number.
+- Background work must happen, with a share always reserved for it (law 2 as the
+  maintainer reworded it, 2026-12-25; what Louhi owes is Next, item 12).
 - A caller describes a task, never a machine. No single-node special case.
 - Declared state in Dagda; nodes converge towards it; nothing is
   remembered that cannot be re-derived. Desired and observed state are

@@ -84,11 +84,13 @@ update), the maintainer's ruling on a cluster of one applied.
      `build/red-160/`, for the red run.
    - Next, once the board gives 2 cores (`claim-board wait` in the background, log
      `build/stack-160/wait.log`; its last `held:` line names the Pi):
-     1. `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 63dd57a`, which
+     1. `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`, which
         builds the prefix `/root/louhi-work/stack-160/root/usr`; its log there ends `== exit N`. It has not
         run yet, and whether the trial pair compiles is not known.
-     2. Dannan's minor in `CMakeLists.txt` to 0.16.0 on this branch and in `build/red-160/` (CMake
-        finds Dannan by minor, so 0.15.0 refuses the new prefix).
+        Lugh is `d71d9ad` (`feature/admin-verifier`, its client on Dannan 0.16.0), not `63dd57a`,
+        which asks for Dannan 0.15 by minor and refuses this prefix.
+     2. Done in the tree, not committed: Dannan 0.16.0 in `CMakeLists.txt` here and in
+        `build/red-160/`, and in `README.md` and `docs/packaging.md`.
      3. Red: `LOUHI_TOP=<repo>/build/red-160` with `build/pi.sh`, `LOUHI_PI_DIR=/root/louhi-work/d160`,
         filter `ScopesInForce*:AdminSignin*:AdminErrors*`. Then green from the tree itself, then the
         whole suite once. Commit, push to both.
@@ -370,8 +372,10 @@ Dannan for 0.16.0; Lugh needs the same, stack rule 3); Next, item 11.
 | Owner | What | Release | Confirmed |
 |---|---|---|---|
 | Dagda | staged hold for objects named by a register | Dagda's Next 2 | planned, shape to come |
-| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag has no date (2026-12-24) |
-| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`; the tag is still to come (2026-12-24) |
+| Dagda | durable `AcceptorStore` (`DurableStore`), and `MutationEvidence::settled` | 0.9.0 | on its `develop`; the tag has no date, and it will be on Dannan 0.16.0 (Dagda, 2026-12-25) |
+| Dagda | keep-both register spaces, `settling`, the reform (`2026-12-24-settling-records.md`) | 0.9.0 | on its `develop` at `31dd64440`, on Dannan 0.15.0; the tag is still to come (2026-12-24) |
+| Dagda | a commit with keep-both on Dannan's `develop`, and a new shared pair, in place of Louhi's private trial merge | before 0.9.0 | it will name the commit once built and its suite run (Dagda, 2026-12-25) |
+| Dagda | the caught-up mend, for the red `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`: `8edea5f38`. `77d7a44e1` is another mend (members a converged read did not hear). Neither is taken until Dagda names the `develop` commit | before 0.9.0 | in its local stack, whole suite still to pass (Dagda, 2026-12-25) |
 | Dagda | the form of a lease's epoch: its lease fix will probably make epochs large numbers that jump, and `test/api_test.cpp` expects a first epoch of 1. Nothing changes here until Dagda says the form is settled | not settled | no (the coordinating session, 2026-12-10) |
 | Dannan | a relaxed TLS groups list keeps the hybrid in a tuple of its own (`174d814b`); at the pin, see whether `louhi/api/tls.cpp` still has to join the list itself. Nothing waits on it: Louhi's own is mended | 0.16.0 | on its `develop`, gated (Dannan, 2026-12-24) |
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |

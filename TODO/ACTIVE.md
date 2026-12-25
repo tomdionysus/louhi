@@ -40,13 +40,17 @@ dashboard settings, the users and the page is under no test and is to be seen th
    - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
      never compiled (2026-12-25), with five tests: two `MemoryStore`, two `DagdaStoreTest`, and
      `MajorityTest.AKeyIsSettledAndAnotherMadeInOneCommitOrNeitherIs` on real nodes.
-   - To do for both, on one claim: `build/red-160` holds both sets of tests over the old code (the new call there
-     settles and makes nothing). Red there with
-     `AdminProjects.*:MemoryStore.*:DagdaStoreTest.Settling*:MajorityTest.AKeyIsSettled*`; then green, the suite
-     once (652 expected, the one known red), the record, and two commits: the store's files with the wrapper in
-     `api_admin_projects_test.cpp`, then the rest.
+   - A space nobody has founded is never whole (`caught_up_answer`, `store/dagda_space.cpp`; Decisions,
+     2026-12-25): written, uncommitted, never compiled, with two tests, `UnfoundedSpaceTest` on a real space and
+     one of `CaughtUpAnswerTest`.
+   - To do for all three, on one claim: `build/red-160` holds their tests over the old code (the new call there
+     settles and makes nothing). Red there with `AdminProjects.*:MemoryStore.*:DagdaStoreTest.Settling*:`
+     `MajorityTest.AKeyIsSettled*:UnfoundedSpaceTest.*:CaughtUpAnswerTest.*`; then green, the suite once (654
+     expected, the one known red), the record, and three commits: the store's files with the wrapper in
+     `api_admin_projects_test.cpp`, then the API's, then the founded-space check with its two tests and its lines
+     in `2026-11-23-dagda-store.md`.
    - Then the revision's routes, by the shape in `2026-12-24-settling-records.md`, "Settling a revision", and
-     `louhi-ctl` showing and settling. Not begun before the two above are committed: they are more of
+     `louhi-ctl` showing and settling. Not begun before those are committed: they are more of
      `api/admin_routes`, which would tie three changes into one.
    - A write's answer saying how many nodes hold it: with Dagda 0.9.0's evidence lists.
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
@@ -516,6 +520,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   well as at the root of a host name: "run-time base path handling and that should be in the common lib". Its
   theme is "Dark and light", in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
+- 2026-12-25 (Louhi's, as Dagda advises): the store is whole only on a records space somebody has founded, at
+  generation 2 or more, whatever Dagda's caught-up answer says; kept after Dagda's mends. An agent whose store is
+  whole removes every task it does not name, so empty for want of a first write must not read as empty.
 - 2026-12-25 (the coordinating session, on Louhi's proposal and Tir Admin's own): the manifest's `entry` and
   `password` are written without a leading slash and resolved against the service's base, the manifest's URL
   less `/.well-known/tir-admin.json`; a leading slash keeps today's meaning. So a service names no prefix.

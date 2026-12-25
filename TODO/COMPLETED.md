@@ -4,6 +4,21 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The branch's gate, and a node not caught up names the members away (2026-12-25)
+
+On `feature/dagda-090`. A node not yet caught up logs the ids of the members it has not heard, not a
+count of them (`store::caught_up_answer`, apart from the space so that it is tested on Dagda's answer
+as `commit_answer` is). On node-a, two cores, Dagda `31dd64440`, Dannan 0.15.0: `CaughtUpAnswerTest`'s
+naming test red on the count, then green; check clean; the whole clang build with `-fsigned-char` and
+its suite once: 575 run, 571 passed, 3 skipped (project quotas twice, the network drivers' kernel
+test), **1 failed**; tidy clean over 90 files, Lir off, so the events publisher's sources are owed until
+a Lir release on Dannan 0.16.0.
+
+The one red is Dagda's and known: `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`.
+With both peers stopped in an orderly way the node left is called caught up: an orderly stop gives up
+the vote, Dagda's caught-up rule leaves such members out, and a write's majority counts them. Dagda
+confirmed it by reading and mends it in 0.9.0 (`ACTIVE.md`, "In hand"). The test stays in.
+
 ## The members not heard are named: settling's slice 4 (2026-12-24)
 
 On `feature/dagda-090`. While a member has not said that it reads the keep-both form, the records

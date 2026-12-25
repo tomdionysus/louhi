@@ -450,6 +450,19 @@ TEST_F(MajorityTest, AWriteWithTwoOfThreeAwayIsNotDoneAndReachesThemWhenTheyAreB
   EXPECT_TRUE(dagda::test::wait_until([&] { return held(*on_b, "task/web/alone") == bytes_of("alone"); }));
 }
 
+// A member stopped in an orderly way is a member until it is retired, as a write's
+// majority counts it (the maintainer, 2026-12-23).
+TEST_F(MajorityTest, ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem) {
+  ASSERT_NO_FATAL_FAILURE(lose(c, a));
+  ASSERT_NO_FATAL_FAILURE(lose(b, a));
+  std::promise<runtime::Result<store::Head>> answered;
+  auto answer = answered.get_future();
+  on_a->caught_up(call, cluster.io().context.get_executor(), [&answered](runtime::Result<store::Head> got) { answered.set_value(std::move(got)); });
+  const auto got = answer.get();
+  ASSERT_FALSE(got.ok());
+  for (const auto& id : {b.id(), c.id()}) EXPECT_NE(got.error().message.find(dannan::identity::to_string(id)), std::string::npos) << got.error().message;
+}
+
 // What the retire of a node from a running one rests on.
 TEST_F(MajorityTest, TheNodeLeftWritesAgainOnceTheLostAreRetiredWhileItRuns) {
   const auto lost_b = b.id();
@@ -579,4 +592,36 @@ TEST(CommitAnswerTest, AValueThisBuildDoesNotKnowIsNeverCalledRefused) {
   const auto answer = store::commit_answer(settled(static_cast<dagda::MutationSettled>(200)));
   ASSERT_FALSE(answer.ok());
   EXPECT_EQ(answer.error().kind, runtime::Error::Kind::timed_out);
+}
+
+TEST(CaughtUpAnswerTest, CaughtUpIsTheHeadItCovered) {
+  dagda::CaughtUp answer;
+  answer.finished = answer.caught_up = true;
+  answer.at.generation = 7;
+  const auto got = store::caught_up_answer(answer);
+  ASSERT_TRUE(got.ok()) << got.error().message;
+  EXPECT_EQ(got.value().generation, 7u);
+}
+
+TEST(CaughtUpAnswerTest, UnfinishedSaysWhy) {
+  dagda::CaughtUp answer;
+  answer.finished = false;
+  answer.why = "Dagda's reason";
+  const auto got = store::caught_up_answer(answer);
+  ASSERT_FALSE(got.ok());
+  EXPECT_NE(got.error().message.find("Dagda's reason"), std::string::npos) << got.error().message;
+}
+
+TEST(CaughtUpAnswerTest, NotCaughtUpNamesEachMemberNotHeard) {
+  dagda::CaughtUp answer;
+  answer.finished = true;
+  answer.caught_up = false;
+  dagda::heads::NodeId one, two;
+  one.bytes.fill(0x11);
+  two.bytes.fill(0x22);
+  answer.unheard = {one, two};
+  const auto got = store::caught_up_answer(answer);
+  ASSERT_FALSE(got.ok());
+  EXPECT_EQ(got.error().kind, runtime::Error::Kind::unavailable);
+  for (const auto& id : {one, two}) EXPECT_NE(got.error().message.find(dannan::identity::to_string(id)), std::string::npos) << got.error().message;
 }

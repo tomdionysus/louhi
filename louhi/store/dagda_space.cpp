@@ -61,12 +61,16 @@ void complete(const Executor& executor, Completion<T> done, runtime::Result<T> r
   asio::post(executor, [done = std::move(done), result = std::move(result)]() mutable { done(std::move(result)); });
 }
 
+std::string names(const std::vector<heads::NodeId>& members) {
+  std::string out;
+  for (const auto& member : members) out += " " + dannan::identity::to_string(member);
+  return out;
+}
+
 // Dagda refuses to found the space while these members have not said that they
 // read its form.
 std::string not_heard(const std::vector<heads::NodeId>& members) {
-  std::string out = "nothing is written until these nodes say that they read the records' form:";
-  for (const auto& member : members) out += " " + dannan::identity::to_string(member);
-  return out + "; upgrade and start each, or retire it";
+  return "nothing is written until these nodes say that they read the records' form:" + names(members) + "; upgrade and start each, or retire it";
 }
 
 heads::SpaceId open_records(dagda::Context& context, Deadline deadline, const dannan::status::ScopedLogger& logger) {
@@ -107,6 +111,14 @@ runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
   // A refusal names a key only when it holds other versions than the write allows.
   const auto refused = evidence.conflict ? Error::Kind::conflicted : Error::Kind::refused;
   return Error{how == dagda::MutationSettled::refused ? refused : Error::Kind::timed_out, what + ": " + evidence.mutation.why};
+}
+
+runtime::Result<Head> caught_up_answer(const dagda::CaughtUp& answer) {
+  if (!answer.finished) return Error{Error::Kind::unavailable, "asking whether the records are caught up: " + answer.why};
+  if (answer.caught_up) return head_of(answer.at.generation, answer.at.hash);
+  std::string why = "behind on " + std::to_string(answer.behind.size()) + " of the peers' heads";
+  if (!answer.unheard.empty()) why += ", nodes not heard:" + names(answer.unheard);
+  return Error{Error::Kind::unavailable, std::move(why)};
 }
 
 std::vector<Version> versions_of(const heads::Register& read) {
@@ -200,13 +212,8 @@ void DagdaSpace::commit(std::vector<Op> ops, Deadline deadline, Executor executo
 }
 
 void DagdaSpace::caught_up(Deadline deadline, Executor executor, Completion<Head> done) {
-  _context.heads().caught_up(_space, heads::Freshness::fresh, deadline, executor, [done = std::move(done)](dagda::CaughtUp answer) {
-    if (!answer.finished) return done(Error{Error::Kind::unavailable, "asking whether the records are caught up: " + answer.why});
-    if (!answer.caught_up)
-      return done(Error{Error::Kind::unavailable, "behind on " + std::to_string(answer.behind.size()) + " of the peers' heads, " +
-                                                      std::to_string(answer.unheard.size()) + " peers not heard"});
-    done(head_of(answer.at.generation, answer.at.hash));
-  });
+  _context.heads().caught_up(_space, heads::Freshness::fresh, deadline, executor,
+                             [done = std::move(done)](dagda::CaughtUp answer) { done(caught_up_answer(answer)); });
 }
 
 uint64_t DagdaSpace::watch(Executor executor, std::function<void(Head before, Head after)> moved) {

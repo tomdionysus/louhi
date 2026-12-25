@@ -44,6 +44,10 @@ std::shared_ptr<const dagda::domain::StorageKey> louhi_storage_key(const dannan:
 // its majority. Waits on nothing.
 runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence);
 
+// What Dagda's caught-up answer is to Louhi's caller: the head it covered, or
+// unavailable, naming the members not heard. Waits on nothing.
+runtime::Result<Head> caught_up_answer(const dagda::CaughtUp& answer);
+
 // Every version of a key as Dagda reads it, the greatest first; empty for a key
 // that holds one. Waits on nothing.
 std::vector<Version> versions_of(const dagda::heads::Register& read);

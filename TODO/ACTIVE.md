@@ -248,6 +248,15 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      trusting the system's CAs, by `ClientTrust(environment)`, and the refusal of an https endpoint with no trust.
    - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
+15. **The admin's shape** (the maintainer's ruling of 2026-12-25, under Decisions; read against the source that
+   day). Held until the coordinating session answers the plan sent to it. The gaps:
+   - A: `dashboard/app/standalone.tsx` and `plugin.tsx` each wire the library's contexts; one function should.
+   - B: the standalone page signs on by password only; by Lugh too was asked for on 2026-11-20. Open: who
+     exchanges the code. Proposed to follow the first release.
+   - C: the page heading and the log view are Louhi's own markup on the library's classes: to ask of the library.
+   - D: times are drawn by `toLocaleString`, not the library's `when()`.
+   - Asked: whether links relative to the origin are enough, or the page must work under a path prefix as well
+     (recommended: the origin).
 
 ## Waiting on others
 
@@ -470,6 +479,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   Dannan. The step to 0.16.0 follows with Dagda's `feature/dannan-0160`, for Dagda 0.10.0.
 - 2026-12-23 (this session's): **the custody steps name the `dannan-tools` minor the package is
   built on**: the newest tool writes a custody an older node refuses.
+- 2026-12-25 (the maintainer's, by way of the coordinating session): "Generally, admin interfaces shouldn't care
+  what they're served under. Especially, because the individual admin interfaces should really be just
+  containers for the admin plugin for that system - the plugins can be combined in Tir Admin."; and "they're
+  expected to use the common component library and have compatible styling - there shouldn't be visual or
+  stylistic jarring between the different system admins." Next, item 15.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
   It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.

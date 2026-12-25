@@ -22,11 +22,18 @@ update), the maintainer's ruling on a cluster of one applied.
 
 **In hand (2026-12-24): settling's store side**, on this branch, against Dagda `31dd64440` and Dannan
 0.15.0. The rule, the majority (gap A) and all four slices are committed (`COMPLETED.md`). Next:
-0. A node not yet caught up names the members away (`CaughtUp::unheard`, a count in the log until now).
-   The test, `MajorityTest.ANodeNotCaughtUpNamesTheMembersAway`, is written and not yet run; the code
-   is `build/s4c.py`, applied only once the test is red. `build/gate090.sh <address>` runs it all on two
-   claimed cores, stopping at the first surprise: red, code, green, check, then item 1. A session is
-   queued for the cores (`build/gate090-wait.log`). Then commit, with the record.
+0. A node not yet caught up names the members not heard (`caught_up_answer`, tests `CaughtUpAnswerTest.*`;
+   written, not yet run). `build/gate090.sh <address>` runs it red, applies `build/s4d.py`, then the
+   named tests, check and item 1 on two claimed cores; a session is queued (`build/gate090-wait.log`).
+   Then commit, with the record.
+   **One known red, Dagda's:** `MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`. Seen
+   on `31dd64440` (2026-12-25): with both peers stopped in an orderly way, the node left is called
+   caught up, for the rule leaves out members that gave up their vote and a write's majority counts
+   them. Dagda agrees it is a fault and mends it in 0.9.0, straight after its history cut, and sends
+   the commit. The test stays in and red: no skip, no allowance in a gate, no workaround in Louhi (the
+   coordinating session). On the mend: move the prefix, see it green, and say in the README that
+   stopped members are brought back, or retired one at a time with the rest catching up between
+   (retiring both would make the node left whole without a write only they hold).
 1. The branch's gate once: clang, then tidy with Lir off (no Lir release is on Dannan 0.15.0, so the
    events publisher's sources stay owed).
 2. A running cluster, as agreed with the coordinating session (2026-12-24): three `louhi-node`

@@ -14,7 +14,8 @@ Two branches are built ahead, each pushed to both remotes, neither packaged nor 
   0.16.0 and Dagda 0.9.0, and the maintainer's word on the scope form (Decisions).
 
 The stack repins once, onto Dannan 0.16.0; Dagda 0.9.0 will be on it. Neither tag has a date: 0.16.0 waits
-on Dannan's placement design. Louhi does not release on 0.9.0 before settling's routes are served.
+on Dannan's placement design. Louhi does not release on 0.9.0 before settling's routes are served,
+nor before the admin page meets the routing ruling, on Dannan 0.17.0 (Decisions, 2026-12-25).
 
 **In hand: the Tir Admin plugin's server side** (the maintainer's higher priority), on `feature/admin-kit`.
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
@@ -254,7 +255,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - With it, outgoing trust: Dannan refuses a connection that names none (0.15.0). Every client built today names
      one (read 2026-12-25), and a real HTTPS call with a CA file is tested. Two tests are missing: a call
      trusting the system's CAs, by `ClientTrust(environment)`, and the refusal of an https endpoint with no trust.
-   - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
+   - Release: the next one, on Dagda 0.9.0 and Dannan 0.17.0, said in its notes as a breaking default. Its own
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
 15. **The admin's shape** (the maintainer's ruling and the coordinating session's answers, both 2026-12-25, under
    Decisions):
@@ -296,8 +297,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      - Order (the coordinating session, 2026-12-25): the API routes, settling included, merge at the Dannan 0.16.0 and
        Dagda 0.9.0 tags with no change to a page or screen. The revision and log screens and the page's move go on a
        branch of their own, once the trial is over, the library is tagged and Dannan 0.17.0 is out.
-     - **Open, with the maintainer by way of the coordinating session:** whether a release between those tags leaves
-       the page and the plugin out of the package (Louhi's recommendation) or carries today's unchanged.
+     - The release on Dagda 0.9.0 waits for Dannan 0.17.0 and the library's tag, and ships with a page that meets all
+       of this (Decisions, 2026-12-25).
    - Dark and light are the library's. Louhi has no stylesheet or colour of its own, so takes both with the tag;
      to be seen in each.
    - Asked of the library, by the coordinating session: the page heading, the log view, and `whenMs()` exported.
@@ -321,7 +322,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dannan | `localhost` and literal addresses in `http::Client` (Next, item 2); nothing waits on it | 0.17.0 | planned (the coordinating session, 2026-12-23) |
 | Dannan | Suite, custody v2, ClusterKey v2 (P0) | 0.15.0 | staged, not on apt; Louhi takes it with 0.16.0 |
 | Lir | broker with retained messages and wills | 0.3.0 | no |
-| Dannan | the admin kit, which settling's routes, and so any release on Dagda 0.9.0, wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
+| Dannan | the page's base in the admin kit, which any release on Dagda 0.9.0 waits for | 0.17.0 | planned, after the trial (`admin-base.md`) |
+| Dannan | the admin kit, which settling's routes wait for | 0.16.0 | in progress; its password sign-on is on Dannan's develop (`admin::PasswordSignOn`, `dannan/admin/sign_on.h`; `docs/guide/admin.md` there; Dannan, 2026-12-24) |
 | Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | on its `develop` at `92b859af`, final shape (the coordinating session, 2026-12-25) |
 | Dannan | an unfounded node logs two INFO lines a second, with an empty reason: confirmed as its faults. Proposed there: said once, again when the reason changes, naming the unfounded state | 0.16.0, if its maintainer agrees | it will say (Dannan, 2026-12-25); the trial's node logs at `warn` meanwhile |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
@@ -549,6 +551,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   `admin-base.md`, accepted by the coordinating session the same day (Next, item 15). An admin's theme is "Dark
   and light" (the maintainer), in `tir-admin-ui`, with no colours of a project's own. The web standard's
   amendment is the coordinating session's to draft and the maintainer's to approve; nobody edits it meanwhile.
+- 2026-12-25 (the maintainer's, by way of the coordinating session): "Hold the releases". Louhi's release on Dagda
+  0.9.0 waits for Dannan 0.17.0 and the library, with a page that meets the routing ruling: neither without the page
+  nor with today's unchanged. The API routes may still merge to `develop` at the 0.16.0 and 0.9.0 tags.
 - 2026-12-25 (Louhi's, as Dagda advises): the store is whole only on a records space somebody has founded, at
   generation 2 or more, whatever Dagda's caught-up answer says; kept after Dagda's mends. An agent whose store is
   whole removes every task it does not name, so empty for want of a first write must not read as empty.

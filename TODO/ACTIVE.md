@@ -33,8 +33,11 @@ The same tests over empty bodies are in `build/red-160/`. Next, in order:
 2. Red once: `build/pi.sh` with `LOUHI_TOP=<repo>/build/red-160`, `LOUHI_PI_DIR=/root/louhi-work/d160` and
    that prefix, filter `ScopesInForce*:AdminSignin*:AdminErrors*:AdminProjects*`. Green once from the tree
    itself. Then the whole suite once, commit, push to both.
-3. Definitions, tasks and nodes under `/api/v1`, tests first, over `api::Api`'s own admission and run, never
-   a second copy of them.
+3. Definitions, tasks and nodes under `/api/v1`: a second commit, its files kept out of both CMake lists until
+   the first is in. The tests are written (`test/api_admin_tasks_test.cpp`, `AdminTasks`, 10, uncompiled) for a
+   class `api::AdminTaskRoutes` in `api/admin_task_routes.h`, made of the store, `api::Api`, an executor and a
+   logger. Both test files stand on `test/fixtures/admin_server.h` (the server, the tokens, one request).
+   Then the root makes it beside `AdminRoutes`, and the README's `/api/v1` table gains its routes.
 4. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
    `admin::Common` and `admin::DannanRoutes`. Each section of the page then names its own scope and
    `louhi:admin` as a list, since `whoami` answers scopes as granted.
@@ -326,6 +329,12 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     good token with no scope of Louhi's is 403, not 401.
   - A project is made by `POST` and only changed by `PUT`, since the contract's `PUT` needs `If-Match`. No
     quota reads as 200 with every limit zero, which means the same and gives the first quota an `ETag`.
+  - Definitions, runs, stops and logs are `api::Api`'s own operations, called through `handle()` with the
+    answer put in the contract's form, so the two APIs have one admission and one set of client tokens. Lists
+    are the kit's, read from the store. What is made is 201, a run repeated with its client token too.
+  - Definitions are one list of every revision, filtered by family, rather than `/v1`'s families and then
+    revisions: a table sorts and filters one list. `GET nodes` is at `louhi:read`, not only
+    `louhi:admin` as in `/v1`.
   - `If-Match` is judged on this node's copy. Of two changes to one record on one node at once, the
     second is refused `busy`; the first gives up its place before its answer goes, so that a caller acting
     on the answer is not refused.

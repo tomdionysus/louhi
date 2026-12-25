@@ -135,6 +135,21 @@ Slice 3's shape (2026-12-24, from reading every place that reads a task's defini
 - The commit that settles a revision and registers the moved one is not built here: its only caller is
   the settling route, which waits for the kit. Until then `Store` has no commit of several keys.
 
+Settling a revision, its shape (2026-12-25; to build, tests first):
+- `RegisterSpace::commit` already takes several ops, all or nothing. An `Op` gains "only where the key is
+  absent", which Dagda's `RegisterExpect` has. `Store::settle` gains a form that also makes named new keys
+  in the same commit: `conflicted`, nothing written, when the versions are others by now or a new key is
+  taken. `MemoryStore` does the same.
+- `GET .../task-definitions/{family}/{revision}` shows `conflict` as a project does, each version with its
+  `digest`, which is what a task names it by.
+- `POST .../task-definitions/{family}/{revision}/settle` at `louhi:{project}:register`, with `settles` (the
+  token) and `keep` (a digest). It is not a PUT: a revision's contents never change, only which of them
+  has the number. The version kept stays at N; each other takes the family's next number, in the order
+  shown. The answer names the numbers given.
+- A removal among the versions is dropped. A version this node cannot read is refused, not dropped: it may
+  be a newer build's, and a node that reads it can settle it.
+- A number taken meanwhile is the same 409 as a stale token: the caller reads again.
+
 ## The API and `louhi-ctl`
 
 - A read of a conflicted record answers the value, with a `conflict` member listing every version

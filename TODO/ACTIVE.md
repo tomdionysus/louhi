@@ -25,9 +25,33 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   - Settling's routes, tests first (Decisions, "How `/api/v1` is built"): a project's and a quota's `conflict`
-     member and `settles`, then one list of what is unsettled under `louhi:admin`, then a definition's revision
-     (one kept, the other registered as the next, in one commit, which `Store` cannot do yet).
+   Two cores of node-b are waited for (`build/wait.log`). In that claim, in this order:
+   - First, for the trial below (LDC, 2026-12-25): copy the private prefix,
+     `/root/louhi-work/stack-160/root/usr`, unchanged and to the same path, from node-b to node-a and
+     node-c; look at what is there first; compare every file's sha256 after; then tell Tir Admin, and
+     send LDC a line for its build-cluster dependencies list.
+     The claim board refuses ssh to a full machine, so one core on each receiver is claimed for it.
+   - Second, `louhi-node`'s first real run (LDC, 2026-12-25: the maintainer chose a Tir Admin trial on
+     three build Pis that evening or the next day; it ranks after Dannan's and Dagda's work). On the private
+     prefix, on node-b: one node, its own cluster, throwaway key and state, the API on loopback,
+     password sign-on, the page, manifest and module, Docker's socket pointed at nothing. The script is
+     `build/node160-remote.sh`, copied to the Pi by rsync and run there, log `build/node160-run.log`; it
+     runs on the binary built there from `a58e81c`, so it needs no compile. (After the
+     settling routes are built there, pass it `--unsettled`.) Then report to
+     Tir Admin, which runs the trial: the commit, the binary's and module's paths and sha256s, and the
+     start command. Its layout, not yet confirmed by LDC: node-b, plain HTTP on 127.0.0.1:18472
+     behind its HAProxy as `louhi.<domain>:18443`; one CORS origin, `https://console.<domain>:18443`; no
+     tasks, so no containers; Lugh's tokens only, with `louhi:admin`, `louhi:read` and `louhi:trial:read`.
+     The names and the CA came the same day; they are in `build/trial-settings.md`, out of git. Waiting on:
+     the issuer's certificate, and its name resolving on the Pi (LDC). The first run signs on by a local
+     user, so Lugh's sign-on is unproved until then.
+   - Third, settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
+     compiled (2026-12-25). Its tests, in `api_admin_projects_test.cpp`, are frozen over the old code in
+     `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
+     README's rows (written, in the tree).
+   - Then a definition's revision, by the shape in `2026-12-24-settling-records.md`, "Settling a revision"
+     (the records space can commit several keys; `Store` cannot yet), and `louhi-ctl` showing and settling.
+   - A write's answer saying how many nodes hold it: with Dagda 0.9.0's evidence lists.
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
      as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none
      is addressed. Only a service's task parks and there are no services yet, so it may follow the rest.
@@ -38,7 +62,7 @@ dashboard settings, the users and the page is under no test and is to be seen th
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
 
-**The private prefix** for this branch is on corvus-saturn, `/root/louhi-work/stack-160/root/usr`, built by
+**The private prefix** for this branch is on node-b, `/root/louhi-work/stack-160/root/usr`, built by
 `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`; on another Pi it
 is built again. The set compiles; the three libraries' own tests were not run on it. Louhi's runs use
 `build/pi.sh` with `LOUHI_PI_DIR=/root/louhi-work/d160` and `LOUHI_PI_PREFIX` that prefix.
@@ -347,7 +371,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   - Settling a record takes a body member, `settles`, holding the token its `conflict` member gave, beside
     `If-Match`. The ETag of a conflicted read names the same versions, but a client that did not notice the
     conflict would send it too and drop a version unseen; naming the token is the owner's own act. Without
-    it: 409 `louhi.conflicted`, the versions in the error's evidence. Not built yet.
+    it: 409 `louhi.conflicted`, the versions in the error's evidence. This is judged before `If-Match`, since
+    409 carries the versions and 412 would not. A token for a record settled since is 412. A record is
+    shown as its first version that can be read; a version that does not decode is shown as `unreadable`,
+    so it does not pass for a removal. A quota with no readable version is shown as none set and can be
+    settled; a project with none is 404 and only listed as unsettled, there being nothing to keep of it.
   - `placed` on a node's page leaves out projects the caller cannot read, without saying that it did, as
     `louhi:read` gives no project. A task's stop record that does not decode is logged and is no event.
   - Definitions, runs, stops and logs are `api::Api`'s own operations, called through `handle()` with the

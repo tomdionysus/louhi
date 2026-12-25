@@ -73,11 +73,28 @@ update), the maintainer's ruling on a cluster of one applied.
      `cluster`, `node` and `dannan/*`, which show the nodes' addresses, and a project's user is not
      shown those today. So a console user of one project needs `louhi:read` granted beside it, since
      `whoami` asks for it by the contract. `louhi:read` alone shows no project.
-   - Next: cut `feature/admin-kit`; that verifier's tests first, seen red; the prefix once the board
-     gives 2 cores (`claim-board wait` in the background, log `build/stack-160/wait.log`; its last
-     `held:` line names the Pi). The prefix scripts for it are to be written from `build/stack-090/`'s,
-     with Dannan built from source (`-DDANNAN_BUILD_TESTING=OFF -DDANNAN_BUILD_FUZZING=OFF`), under
-     `/root/louhi-work/stack-160`, apart from the 0.15.0 prefix.
+   - **Errors on `/api/v1`:** the contract's own code where it says the same, else `louhi.<code>` at the
+     same status. `not_confirmed` becomes `timed_out` (it may still be made); `not_written` and
+     `runtime` become `unavailable` (it was not made). A good token with no scope of Louhi's resolves
+     with none in force, so it is 403, as the design has it, and not 401.
+   - **Written on `feature/admin-kit`, staged and not committed, since nothing has compiled it:**
+     `api/admin_auth` (the verifier, `scopes_in_force`), `api/admin_errors` (the table),
+     `Grant::reads_cluster` and `holds_action`, `Authenticator::authenticate_token`, with
+     `api_admin_auth_test.cpp` and `api_admin_errors_test.cpp`. The same tests over empty bodies are in
+     `build/red-160/`, for the red run.
+   - Next, once the board gives 2 cores (`claim-board wait` in the background, log
+     `build/stack-160/wait.log`; its last `held:` line names the Pi):
+     1. `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 63dd57a`, which
+        builds the prefix `/root/louhi-work/stack-160/root/usr`; its log there ends `== exit N`. It has not
+        run yet, and whether the trial pair compiles is not known.
+     2. Dannan's minor in `CMakeLists.txt` to 0.16.0 on this branch and in `build/red-160/` (CMake
+        finds Dannan by minor, so 0.15.0 refuses the new prefix).
+     3. Red: `LOUHI_TOP=<repo>/build/red-160` with `build/pi.sh`, `LOUHI_PI_DIR=/root/louhi-work/d160`,
+        filter `ScopesInForce*:AdminSignin*:AdminErrors*`. Then green from the tree itself, then the
+        whole suite once. Commit, push to both.
+     4. The routes under `/api/v1`: tests over HTTP first; lists by the kit's `ListSpec` and
+        `ListSource`; `ETag` and `If-Match` on the project and quota `PUT`s; a project's list shows only
+        the projects the caller holds a scope in.
 
 The four
 build Pis have the prefix; a wiped one needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57a` first, which now dates

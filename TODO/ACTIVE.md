@@ -45,8 +45,8 @@ dashboard settings, the users and the page is under no test and is to be seen th
      The names and the CA came the same day; they are in `build/trial-settings.md`, out of git. Waiting on:
      the issuer's certificate, and its name resolving on the Pi (LDC). The first run signs on by a local
      user, so Lugh's sign-on is unproved until the check after it: `build/trial-verify-remote.sh` with
-     `build/trial-louhi.yaml` (never yet run) starts the node on the real issuer, says READY, and waits for
-     Lugh's token file; tell Lugh then.
+     `build/trial-louhi.yaml` (never yet run) starts the node on the real issuer, says READY once it
+     holds the issuer's keys, and waits for Lugh's token file; tell Lugh then.
    - Third, settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
      compiled (2026-12-25). Its tests, in `api_admin_projects_test.cpp`, are frozen over the old code in
      `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
@@ -260,7 +260,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | for the trial: a test token, `louhi:read` only, no `cnf`, good for five minutes, as a root-only file on node-b. Louhi tells Lugh when its node is up on the real issuer; Lugh makes it then | the trial | agreed (Lugh by way of Tir Admin, 2026-12-25); the console's tokens carry no `cnf` either |
-| The coordinating session | the issuer's name resolving on node-b | the trial | asked by Tir Admin, 2026-12-25 |
+| The coordinating session | the issuer's name resolving on node-b, to the address of its post-quantum front (the other shows a classical certificate, which Louhi's trial settings refuse) | the trial | asked by Tir Admin, 2026-12-25 |
 | The maintainer | item 14: whether `louhi-ctl` refuses a server's classical certificate by default (recommended: accept, with the WARN) | the next release | the coordinating session asks, in its next round (2026-12-25) |
 | Lugh | B3 principal events | none | no |
 

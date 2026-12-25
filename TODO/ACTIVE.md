@@ -207,16 +207,33 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    share that rises with the backlog; a test for each kind of progress under sustained API load.
    After the plugin's server side (in hand), which the maintainer puts first.
 13. **Room for Lugh's post-quantum tokens** (Tir Admin and the coordinating session, 2026-12-25): about 5 KiB
-   each, and over 12 with a proof beside them. After item 12 unless Lugh's change comes first.
-   - The whole request head is held to 16 KiB (`HttpConfig::maximum_header`, `louhi/api/http.h:63`). At least
-     16 KiB of headers is asked for; proposed: 64 KiB, Dannan's default, so that the services agree. At 256
-     connections a listener that is at most 16 MiB of heads. Red first: a request with 20 KiB of headers is
-     answered, on `/v1` and `/api/v1`. A token itself is held to 16 KiB (`max_token`,
+   each, and over 12 with a proof beside them. With P0 (item 3), on its own branch, not for the trial (the
+   coordinating session, 2026-12-25).
+   - The whole request head is held to 16 KiB (`HttpConfig::maximum_header`, `louhi/api/http.h:63`). It
+     becomes 32 KiB (the coordinating session's figure). Red first: a request with 20 KiB of headers is
+     answered, on `/v1` and `/api/v1`; one over 32 KiB is still refused. A token itself is held to 16 KiB (`max_token`,
      `louhi/api/auth.cpp:21`), which is enough for those sizes.
    - A token bound to a key (`cnf`) is refused on `/v1` and `/api/v1` alike, by design, since Louhi cannot
      check the binding (`louhi/api/auth.cpp:113`). If Lugh's tokens come bound, with a proof in the request,
      Louhi must check the proof before it can take them; the check belongs once, in Lugh's client or
      Dannan's kit (stack rule 3). Asked of Tir Admin: whether the console's tokens are bound.
+14. **Classical TLS refused by default** (asked for by the coordinating session, 2026-12-25). Proposed, not
+   agreed, no code; it would replace the 2026-12-23 and 2026-12-11 decisions below, both this session's.
+   - Why: the maintainer's rule is that anything but post-quantum is for external systems only, and an issuer
+     or a node is the stack's own. Mimir refuses by default already.
+   - Refused when unset, admitted by `refuse: false` with the WARN per use kept: `outbound.groups` and
+     `outbound.peer` in `louhi-node`; `api.groups`; `outbound.groups` in `louhi-ctl`.
+   - Accepted still, with its WARN: `api.certificate`, by the maintainer's ruling of 2026-12-07 (Dannan's plan:
+     no public CA issues ML-DSA, so a listener for browsers serves ECDSA). Proposed the same for
+     `outbound.peer` in `louhi-ctl`, which calls public names; that one is for the maintainer.
+   - How: the names stay. `Settings::toggle()` tells unset from `false`, so one helper in `louhi/api/tls`, used by
+     both roots, reads each case with its own default. Dannan's `relaxation_setting` has one default, accept,
+     and its `--help` text says so; Louhi's text has to say its own.
+   - Red first: unset refuses each of the four; `refuse: false` admits it and WARNs; unset `api.certificate` still
+     serves; an unreadable value stops the start; `louhi-ctl login` keeps a `refuse: false` it was given (it now
+     writes only `true`); a refusal names the setting that admits it.
+   - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
+     branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
 
 ## Waiting on others
 

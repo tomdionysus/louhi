@@ -253,7 +253,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Dannan | `contract::Schedule` and `contract::Cancel`: `dannan::Time::after` and the schedules Dannan is given return a cancel, never empty, safe from any thread, after the task ran and twice. Nothing of Louhi's hands Dannan a schedule, so nothing breaks: `Io::after` (`tools/louhi_node.cpp:391`) and the tests' `Timers` (`louhi/test/fixtures/timers.h:25`) serve Louhi's own `After`, which returns nothing. At the pin, see whether Dannan's type takes its place (stack rule 3) | 0.16.0 | on its `develop` at `92b859af`, final shape (the coordinating session, 2026-12-25) |
 | Dannan | CORS in the HTTP core | 0.16.0 | planned (the coordinating session, 2026-12-11) |
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
-| Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | asked by the coordinating session, 2026-12-25 |
+| Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
+| Lugh | for the trial: a token with `louhi` in its audiences, as a file on node-b, the moment to be agreed with Louhi | the trial | asked by Tir Admin, 2026-12-25 |
+| Tir Admin | whether the console's tokens are bound to a key, which Louhi refuses | the trial | asked, 2026-12-25 |
+| The coordinating session | the issuer's name resolving on node-b; an answer on item 14, with its question for the maintainer | the trial; the next release | asked, 2026-12-25 |
 | Lugh | B3 principal events | none | no |
 
 ## Audits (2026-12-07, read only)

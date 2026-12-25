@@ -19,7 +19,9 @@ on Dannan's placement design. Louhi does not release on 0.9.0 before settling's 
 **In hand: the Tir Admin plugin's server side** (the maintainer's higher priority). Written on
 `feature/admin-kit` and **not committed, since nothing has compiled it**: the verifier (`api/admin_auth`),
 the error table (`api/admin_errors`), projects and quotas under `/api/v1` (`api/admin_routes`,
-`HttpServer`'s last parameter), their tests, and the pin at Dannan 0.16.0 with the documents that name it.
+`HttpServer`'s last parameter), their tests, the node's root (`tools/louhi_node.cpp`: the kit's `Api`, its
+verifier and the routes, made in `serve()` and handed to `HttpServer`; no CORS setting yet), and the pin at
+Dannan 0.16.0 with the documents that name it.
 The same tests over empty bodies are in `build/red-160/`. Next, in order:
 1. Two cores on any Pi: `claim-board wait` runs in the background, log `build/stack-160/wait.log`, whose
    last `held:` line names the Pi. There, `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453
@@ -31,8 +33,8 @@ The same tests over empty bodies are in `build/red-160/`. Next, in order:
 2. Red once: `build/pi.sh` with `LOUHI_TOP=<repo>/build/red-160`, `LOUHI_PI_DIR=/root/louhi-work/d160` and
    that prefix, filter `ScopesInForce*:AdminSignin*:AdminErrors*:AdminProjects*`. Green once from the tree
    itself. Then the whole suite once, commit, push to both.
-3. The node's root (`tools/louhi_node.cpp`) makes the kit's `Api` with the verifier and the routes, and hands
-   it to `HttpServer`. Then definitions, tasks and nodes under `/api/v1`, tests first.
+3. Definitions, tasks and nodes under `/api/v1`, tests first, over `api::Api`'s own admission and run, never
+   a second copy of them.
 4. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
    `admin::Common` and `admin::DannanRoutes`. Each section of the page then names its own scope and
    `louhi:admin` as a list, since `whoami` answers scopes as granted.

@@ -22,53 +22,20 @@ definitions, tasks and nodes (`6b5e47b`), then the routes every service answers 
 (`api/admin_node`, `add_fixed_routes()` in `tools/louhi_node.cpp`); the record is in `COMPLETED.md`. Clang,
 tidy and a running cluster are owed to the branch's gate; the program's own wiring of the fixed routes and
 the dashboard settings is under no test and is to be seen there. Next, in order:
-1. The standalone page's files and its sign-in, `admin::PasswordSignOn` behind `admin::FirstOf` with Lugh's
-   verifier (the same guide, "Signing on with a password"). It hashes on workers, never the io thread, and a
-   session is one node's memory: a request that lands on another node signs on again. The library
-   half (`api/admin_page`), the program's wiring, README and man page are written with their tests
-   (`api_admin_page_test.cpp`), not yet built or run (2026-12-25). Left after them: the
-   form, and before it `dashboard/app/api.ts` moved from `/v1` to `/api/v1`, since a session is taken
-   on `/api/v1` alone and a page signed on with a password could read nothing (found 2026-12-25; it was
-   step 3's). Louhi is in line for two cores (`build/stack-160/wait4.log`); on the grant: the new
-   tests red against stubs in `build/red-160`, then green, then the suite once and `louhi-node` built,
-   then commit. The red copy is made.
-   Nothing of the client or the form is written; how they are to be, settled by reading the library's
-   source (`../tir-admin-ui`, 0.1.7, what `dashboard/package.json` pins):
-   - The library has `SignIn` (`onPassword` throws to refuse), `Overview` and the Dannan screens; Louhi
-     writes none of these. `/` becomes `<Overview service="louhi" dannan>`, the table of nodes moves to
-     `/nodes` (scope `louhi:read` or `louhi:admin`, as a list), with `dannanRoutes` and `dannanSections`.
-   - The shell's scopes are `whoami`'s; refused with 403 is none, which is right, as it needs only
-     `louhi:read` or `louhi:admin`. Projects names no scope, so everyone sees it.
-   - `api.ts`: `/api/v1`, `cursor`, `{items, next}`; `nesting`, `status()` and `families()` go. A project
-     lists its revisions in one table, a row opening its family, read by `filter[family]`. A quota of
-     zero tasks is "has no quota, so it may run nothing"; the 404 branch goes.
-   - A new `app/standalone.tsx`, given the fetch and the timer by `main.tsx`: reads
-     `/.well-known/tir-admin.json`; with `password`, shows `SignIn` and posts `{username, password}` there;
-     without, says to open Louhi in Tir Admin. The token is in the component's state only. A 401 drops it
-     and shows the form again; a step-up whose `acr` lacks `urn:dannan:acr:password` keeps it and says a
-     stronger sign-on is needed. Signing out sends `DELETE` and drops the token whatever is answered.
-   - The stand-in answers the same routes, with the manifest and `/session`, and `standin/plugin.ts`
-     routes them; `standin.test.ts` holds each answer's items to the component schemas of
-     `docs/openapi.json`, the document itself being `/v1`'s.
-   - Tests first (`app/screens.test.tsx`, a new `app/standalone.test.tsx`, `standin.test.ts`), red then
-     green by `build/dashboard-pi.sh <address>` on one claimed core (node-a has the browser).
-
-   The design:
-   - The users (`admin.users`, a `Kind::node`, file and `secrets.yaml` only) behind the kit's `UserStore`,
-     in an adapter of Louhi's that puts each one's scopes through `Grant` and `scopes_in_force`, as
-     `AdminVerifier` does a token's: without it a user with a project's scope alone lacks what the
-     project routes ask for.
-   - The page after every other route, since its `/{path...}` answers the index for any path without an
-     extension and the first route that matches wins. `HttpServer`'s `beside` moves after `/v1`, and GET
-     and HEAD on `/api/{path...}` go before the page to answer the kit's own 404.
-   - In the program: a hashing pool of its own, stopped before the sign-on is destroyed; an `EvpHash` of
-     SHA3-256 for the sign-on, as the suite's hash is SHA-384; `password` in the manifest; `parse()`
-     letting users stand in for an issuer (Decisions, 2026-12-25), with a `TokenVerifier` that refuses all
-     for `/v1` when there is none.
-   - The page's sign-in form (`dashboard/app/main.tsx` has none), README, man page, example configuration.
+1. **The standalone page and its sign-on, written in full, nothing built or run yet** (2026-12-25), the
+   working tree uncommitted. The library half (`api/admin_page`), the program's wiring, README, man page;
+   and the dashboard: the client on `/api/v1`, the library's overview and Dannan screens, the sign-in form
+   (`app/standalone.tsx`), the stand-in with its tests. Left:
+   - The C++ half: `build/red-160` (stubs, filter `AdminPage.*:NoIssuer.*:AdminNode.*:AdminCommon.*`) red
+     once, the tree green, the suite once (only the known red expected), `louhi-node` built. Two cores;
+     Louhi is in line (`build/stack-160/wait4.log`).
+   - The dashboard half, on node-a, which has the browser, one core: from `build/red-dash`,
+     `sh build/dashboard-pi.sh <address> red` (the old client under the new tests and stand-in; copy the
+     script there or name it by its path), then `sh build/dashboard-pi.sh <address>` from here.
+   - Two commits, pushed to both remotes; the record to `COMPLETED.md` with the counts.
 2. `GET nodes/{node}`, a task's events, unpark, settling's routes, retire on a running node (gap B).
-3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `dashboard/` and Louhi's
-   client for what they assume of `/v1`, and the design's endpoint table. Each section
+3. Tell Tir Admin, with the scope form and that a project is made by `POST`. Check `louhi-ctl`
+   for what it assumes of `/v1`, and the design's endpoint table. Each section
    of the page names its own scope and `louhi:admin` as a list, since `whoami` answers scopes as granted.
 
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
@@ -367,6 +334,14 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     `/session` only where there are users, which is how the page knows whether to offer a form.
     `dashboard.spa` (on) governs only the page's own addresses. A password over `api.http` is taken and
     warned of, not refused, as the rest of the plain listener is: the operator chose it.
+  - A user's scopes pass through `Grant` and `scopes_in_force` as a token's do, or a user of one project
+    would lack what its routes ask for. The page's routes come last, as its `/{path...}` would answer
+    for any other; an unknown path under `/api/` keeps the kit's 404. Sign-ons hash on a pool of their
+    own, joined after the io context has ended and before the sign-on goes. Users stand in for an issuer
+    (`NoIssuer` refuses every token), but a build without the Lugh plugin still serves no API.
+  - The page shows the library's `Overview` at `/` and Louhi's own table of nodes at `/nodes`. The token is in
+    the page's memory alone, never the browser's storage, so a reload signs on again. A step-up a password
+    can meet ends the session and asks again; one it cannot keeps it and says to use Tir Admin.
   - Errors: the contract's own code where it says the same, else `louhi.<code>` at the same status.
     `not_confirmed` is `timed_out` (it may still be made); `not_written` and `runtime` are `unavailable`. A
     good token with no scope of Louhi's is 403, not 401.

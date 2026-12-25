@@ -30,8 +30,7 @@ taken at a tag. What that asks of Louhi:
 - Every route wants a `louhi:` scope (done).
 - In the plugin the token is the console's. Standalone, the page holds a bearer token
   in memory, from the kit's `POST /session` (settled 2026-12-25: that is what the kit
-  answers, and no cookie means no CSRF token). The page as built still uses the library's
-  cookie form and has no sign-in, so it works with the stand-in only until Order, 3.
+  answers, and no cookie means no CSRF token). Reloading the page asks for the password again.
 
 ## Configuration
 
@@ -78,11 +77,13 @@ What exists (design, "The endpoints") plus, each behind its scope:
 
 ## The screens
 
-Built 2026-12-23 but for what `/v1` does not answer yet: a quota's use, a task's
+Built 2026-12-23 but for what `/api/v1` does not answer yet: a quota's use, a task's
 events, unpark. The task list shows what each task was asked to be; its state is on
 its own screen.
 
-- **Cluster**: nodes, their readiness, capacity and tasks; what this node sees.
+- **Overview**: the library's: who asks, this node, the cluster, Dannan's partition and clock; with
+  Dannan's own screens beside it.
+- **Nodes**: their readiness, capacity and tasks.
 - **Projects**: quota against use, task definitions, tasks by state.
 - **Task**: its definition, every node's status, its events, and stop or
   unpark.
@@ -109,6 +110,6 @@ its own screen.
 3. Password sign-in, taken with Dannan 0.16.0's admin kit; none of it is written here. In hand
    from 2026-12-25, built ahead on Dannan's `develop`, merged after the tag.
 4. Done (2026-12-23), ahead of 3 and the rest of 2: the screens, on `tir-admin-ui`,
-   with both entries, written against `/v1` as it stands,
+   with both entries, moved from `/v1` to `/api/v1` with 3,
    and tested against a stand-in of it (`dashboard/`).
 5. Static serving and the SPA fallback, on Dannan's HTTP core (Q1). In hand with 3.

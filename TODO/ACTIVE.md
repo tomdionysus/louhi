@@ -282,7 +282,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
        path; a query never chooses the screen or the resource.
      - The page: router and API client with no base (`main.tsx`, `standalone.tsx`), a fixed manifest path, Vite's
        default `base`, `/app/main.tsx` in `index.html`. The shared host replaces it.
-     - The design is accepted (2026-12-25): `../tir-admin/build/designs/admin-base.md`, the one reference. Builds start
+     - The design is accepted (2026-12-25): `../tir-admin/docs/admin-base.md`, the one reference. Builds start
        after the trial: the library, then Dannan's part (0.17.0), then each service.
      - The service is configured with its base (a new setting of Louhi's), and Dannan's kit writes it into the page.
        The front door strips nothing. The plugin finds its own files beside its module (`import.meta.url`).

@@ -25,29 +25,19 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   Two cores of node-b are waited for (`build/wait.log`). In that claim, in this order:
-   - First, for the trial below (LDC, 2026-12-25): copy the private prefix,
-     `/root/louhi-work/stack-160/root/usr`, unchanged and to the same path, from node-b to node-a and
-     node-c; look at what is there first; compare every file's sha256 after; then tell Tir Admin, and
-     send LDC a line for its build-cluster dependencies list.
-     The claim board refuses ssh to a full machine, so one core on each receiver is claimed for it.
-   - Second, `louhi-node`'s first real run (LDC, 2026-12-25: the maintainer chose a Tir Admin trial on
-     three build Pis that evening or the next day; it ranks after Dannan's and Dagda's work). On the private
-     prefix, on node-b: one node, its own cluster, throwaway key and state, the API on loopback,
-     password sign-on, the page, manifest and module, Docker's socket pointed at nothing. The script is
-     `build/node160-remote.sh`, copied to the Pi by rsync and run there, log `build/node160-run.log`; it
-     runs on the binary built there from `a58e81c`, so it needs no compile. (After the
-     settling routes are built there, pass it `--unsettled`.) Then report to
-     Tir Admin, which runs the trial: the commit, the binary's and module's paths and sha256s, and the
-     start command. Its layout, not yet confirmed by LDC: node-b, plain HTTP on 127.0.0.1:18472
-     behind its HAProxy as `louhi.<domain>:18443`; one CORS origin, `https://console.<domain>:18443`; no
-     tasks, so no containers; Lugh's tokens only, with `louhi:admin`, `louhi:read` and `louhi:trial:read`.
-     The names and the CA came the same day; they are in `build/trial-settings.md`, out of git. Waiting on:
-     the issuer's certificate, and its name resolving on the Pi (LDC). The first run signs on by a local
-     user, so Lugh's sign-on is unproved until the check after it: `build/trial-verify-remote.sh` with
-     `build/trial-louhi.yaml` (never yet run) starts the node on the real issuer, says READY once it
-     holds the issuer's keys, and waits for Lugh's token file; tell Lugh then.
-   - Third, settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
+   Two cores of node-b are waited for (`build/wait.log`); the steps from settling on are for that claim.
+   - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
+     build Pis; it ranks after Dannan's and Dagda's work). The prefix is on its three machines and the first
+     run passed (`COMPLETED.md`); Tir Admin has the commit, paths, sha256s and start command. Left:
+     1. A real token from Lugh. Lugh enrols first and writes; Louhi then runs `build/trial-verify-remote.sh`
+        with `build/trial-louhi.yaml` on node-b, answers "waiting" at its READY, and Lugh makes the
+        token, which lives five minutes. Do not restart it before Lugh writes.
+     2. The node left running until Tir Admin says the trial ends, on 127.0.0.1:18472, as a transient systemd unit
+        (`louhi-trial`, nothing installed, not back after a reboot), state and passphrase root-only. It outlives a
+        session on a shared machine, so it **waits on the maintainer's yes**. Then tell Tir Admin, which mounts it.
+     No tasks, so no containers; `/ready` answers 503 and the runtime shows unreachable, as expected. Names and
+     addresses are in `build/trial-settings.md`, out of git.
+   - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
      compiled (2026-12-25). Its tests, in `api_admin_projects_test.cpp`, are frozen over the old code in
      `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
      README's rows (written, in the tree).
@@ -64,7 +54,7 @@ dashboard settings, the users and the page is under no test and is to be seen th
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
 
-**The private prefix** for this branch is on node-b, `/root/louhi-work/stack-160/root/usr`, built by
+**The private prefix** for this branch is on node-a, node-b and node-c, the same files on each, `/root/louhi-work/stack-160/root/usr`, built by
 `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`; on another Pi it
 is built again. The set compiles; the three libraries' own tests were not run on it. Louhi's runs use
 `build/pi.sh` with `LOUHI_PI_DIR=/root/louhi-work/d160` and `LOUHI_PI_PREFIX` that prefix.
@@ -182,6 +172,9 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
+   Its client on Dannan 0.15.0 and later requires `Tls::tuning`, and `Tls::environment` when no trust file is
+   named (read in Lir's `feature/dannan-0.15`, 2026-12-25). `make_events()` in `tools/louhi_node.cpp` sets
+   neither, so a node with `lir.tls` would stop at its start: set both, a test first.
 7. **Owed end to end**, when a Lugh issuer is at hand: `louhi-ctl login`
    and the node's token against a real Lugh; task events live on Lir; a
    private registry signed in to for real.
@@ -237,6 +230,9 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    - Red first: unset refuses each of the four; `refuse: false` admits it and WARNs; unset `api.certificate` still
      serves; an unreadable value stops the start; `louhi-ctl login` keeps a `refuse: false` it was given (it now
      writes only `true`); a refusal names the setting that admits it.
+   - With it, outgoing trust: Dannan refuses a connection that names none (0.15.0). Every client built today names
+     one (read 2026-12-25), and a real HTTPS call with a CA file is tested. Two tests are missing: a call
+     trusting the system's CAs, by `ClientTrust(environment)`, and the refusal of an https endpoint with no trust.
    - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
 
@@ -260,7 +256,7 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | for the trial: a test token, `louhi:read` only, no `cnf`, good for five minutes, as a root-only file on node-b. Louhi tells Lugh when its node is up on the real issuer; Lugh makes it then | the trial | agreed (Lugh by way of Tir Admin, 2026-12-25); the console's tokens carry no `cnf` either |
-| The coordinating session | the issuer's name resolving on node-b, to the address of its post-quantum front (the other shows a classical certificate, which Louhi's trial settings refuse) | the trial | asked by Tir Admin, 2026-12-25 |
+| The maintainer | whether the trial's idle node may stay running on node-b, as a transient systemd unit | the trial | to be asked (2026-12-25) |
 | The maintainer | item 14: whether `louhi-ctl` refuses a server's classical certificate by default (recommended: accept, with the WARN) | the next release | the coordinating session asks, in its next round (2026-12-25) |
 | Lugh | B3 principal events | none | no |
 

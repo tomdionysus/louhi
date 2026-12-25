@@ -4,6 +4,18 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## louhi-node's first real run, for the Tir Admin trial (2026-12-25)
+
+On node-b, the program built from `a58e81c` (GCC, Release, the private prefix), one node on loopback with a
+throwaway cluster and no Docker. No test suite was run for this.
+- The private prefix copied unchanged from node-b to node-a and node-c: 349 files, every sha256, link and
+  mode the same.
+- First run (`build/node160-remote.sh`): no check wrong. The page, manifest and module; signing on with a
+  password, a wrong one refused, signing out; cluster, node, nodes, projects, members; a project created, read
+  and changed, and its quota; CORS for the named origin and no other; `/ready` 503 with no Docker; a clean stop.
+- Second run, on the trial's settings: the node fetched the real issuer's keys over TLS with classical
+  algorithms refused. **Not yet seen: a real token accepted** (`ACTIVE.md`).
+
 ## A node's page and a task's events (2026-12-25)
 
 On `feature/admin-kit`, node-b, two cores, the same private prefix, GCC, Release. `GET /api/v1/nodes/{node}`

@@ -34,9 +34,9 @@ The same tests over empty bodies are in `build/red-160/`. Next, in order:
    that prefix, filter `ScopesInForce*:AdminSignin*:AdminErrors*:AdminProjects*`. Green once from the tree
    itself. Then the whole suite once, commit, push to both.
 3. Definitions, tasks and nodes under `/api/v1`: a second commit, its files kept out of both CMake lists until
-   the first is in. The tests are written (`test/api_admin_tasks_test.cpp`, `AdminTasks`, 10, uncompiled) for a
-   class `api::AdminTaskRoutes` in `api/admin_task_routes.h`, made of the store, `api::Api`, an executor and a
-   logger. Both test files stand on `test/fixtures/admin_server.h` (the server, the tokens, one request).
+   the first is in. The tests (`test/api_admin_tasks_test.cpp`, `AdminTasks`, 10) and the code
+   (`api/admin_task_routes`, `api::AdminTaskRoutes`) are written, neither compiled. Both test
+   files stand on `test/fixtures/admin_server.h` (the server, the tokens, one request).
    Then the root makes it beside `AdminRoutes`, and the README's `/api/v1` table gains its routes.
 4. `/health`, `/ready`, the manifest, the module, CORS, `whoami`, `cluster` and `dannan/*`, through
    `admin::Common` and `admin::DannanRoutes`. Each section of the page then names its own scope and

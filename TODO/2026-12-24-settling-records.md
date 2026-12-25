@@ -149,6 +149,17 @@ Settling a revision, its shape (2026-12-25; to build, tests first):
 - A removal among the versions is dropped. A version this node cannot read is refused, not dropped: it may
   be a newer build's, and a node that reads it can settle it.
 - A number taken meanwhile is the same 409 as a stale token: the caller reads again.
+- The store's part, from reading Dagda `017b76403` (2026-12-25; no code yet). `RegisterExpect::absent()`
+  (`heads/register_map.h:241`) takes a key never written or removed, and a refusal should name the key taken as it
+  does a stale one, so `commit_answer` should need no change: the test on a real space is to show both. `Op` gains `absent`, read by
+  `expected_by()` (`dagda_space.cpp:52`) and `FakeRegisterSpace::settles()`. The new form is a call of its own,
+  so that `settle`'s callers stay as they are: `settle_and_make(key, tokens, value, made, ...)`, `made` being keys
+  with their values. It is implemented by `DagdaStore` (`write()` takes several ops), `MemoryStore` (checks and writes under one lock,
+  then prompts for each key), and the wrappers in `held_store.h`, `api_admin_projects_test.cpp` and
+  `node_settler_test.cpp`.
+- Its tests: both stores settle and make in one write, read back at the completion; a stale token makes nothing; a
+  new key already taken settles nothing; naming no token is refused unsent; and on a real Dagda space
+  (`MajorityTest`), the same all or nothing, the `Op` alone.
 
 ## The API and `louhi-ctl`
 

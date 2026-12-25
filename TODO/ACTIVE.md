@@ -40,7 +40,9 @@ dashboard settings, the users and the page is under no test and is to be seen th
      `build/red-160`; to do: see them red there (`AdminProjects.*`), then green, the suite once, the record,
      README's rows (written, in the tree).
    - Then a definition's revision, by the shape in `2026-12-24-settling-records.md`, "Settling a revision"
-     (the records space can commit several keys; `Store` cannot yet), and `louhi-ctl` showing and settling.
+     (the store's part and its tests are set out there; nothing is written), and `louhi-ctl` showing and settling.
+     The store's part may be written while the claim is waited for: it shares no file with the uncompiled code
+     but `api_admin_projects_test.cpp`.
    - A write's answer saying how many nodes hold it: with Dagda 0.9.0's evidence lists.
    - Unpark: a park is in the agent's memory (`Agent::unpark`, called by nothing). Proposed: a record of its own,
      as a stop is (`TaskStop`), which the node running the task acts on, so any node takes the call and none

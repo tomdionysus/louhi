@@ -248,16 +248,17 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
      trusting the system's CAs, by `ClientTrust(environment)`, and the refusal of an https endpoint with no trust.
    - Release: the next one, with Dannan 0.16.0 and Dagda 0.9.0, said in its notes as a breaking default. Its own
      branch, from `feature/dagda-090`, since `develop`'s Dannan 0.14.2 has no relaxations.
-15. **The admin's shape** (the maintainer's ruling of 2026-12-25, under Decisions; read against the source that
-   day). Held until the coordinating session answers. The gaps and the two questions (B's timing, and paths) were
-   sent to it three times on 2026-12-25, each unconfirmed: send again. The gaps:
-   - A: `dashboard/app/standalone.tsx` and `plugin.tsx` each wire the library's contexts; one function should.
-   - B: the standalone page signs on by password only; by Lugh too was asked for on 2026-11-20. Open: who
-     exchanges the code. Proposed to follow the first release.
-   - C: the page heading and the log view are Louhi's own markup on the library's classes: to ask of the library.
-   - D: times are drawn by `toLocaleString`, not the library's `when()`.
-   - Asked: whether links relative to the origin are enough, or the page must work under a path prefix as well
-     (recommended: the origin).
+15. **The admin's shape** (the maintainer's ruling and the coordinating session's answers, both 2026-12-25, under
+   Decisions):
+   - Now, with the plugin work, tests first: times by the library's `when()`, not `toLocaleString`.
+   - When `tir-admin-ui` has its standalone host: the standalone page moves to it, calling the plugin's own `mount`.
+     Sign-on by Lugh comes with it, and may follow the first release. No shared wiring of Louhi's own is
+     written meanwhile; `dashboard/app/standalone.tsx` stays as it is until then.
+   - Asked of the library, by the coordinating session: the page heading and the log view.
+   - Sign-in's Origin rule, on each listener: `Origin` is `https://` and the `Host` it was asked by. Dannan's kit
+     does not compare them (read at `c5f15a453`, 2026-12-25): `POST /session` takes `application/json` only, and a
+     preflight allows the configured origins alone, so a browser does not send another site's sign-on. Whether the
+     kit should check it as well is the coordinating session's to settle with Dannan; Louhi writes no check.
 
 ## Waiting on others
 
@@ -280,6 +281,8 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
 | Lugh | a release on Dannan 0.15.0, for the 0.9.0 move. 0.8.1 (security, on Dannan 0.14) mends the server; its one change to the client is to ID tokens, which Louhi's code does not name (searched 2026-12-24), so `develop` stays on 0.8.0 | not named | no |
 | Lugh | a commit of its client that builds on Dannan `92b859af`, for the private prefix | before 0.16.0 | named: `2c3dfccb1` (`feature/admin-verifier`), private prefix only (Lugh, 2026-12-25); the move waits on Dagda's |
 | Lugh | B3 principal events | none | no |
+| Tir Admin | `tir-admin-ui`: the standalone host, and perhaps the page heading and the log view (item 15) | not named | decided by the coordinating session, 2026-12-25 |
+| The maintainer | item 15: links relative to the origin only, or a path prefix too (recommended: the origin); a light theme, or dark only | none | the coordinating session asks (2026-12-25) |
 
 ## Audits (2026-12-07, read only)
 
@@ -485,6 +488,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   containers for the admin plugin for that system - the plugins can be combined in Tir Admin."; and "they're
   expected to use the common component library and have compatible styling - there shouldn't be visual or
   stylistic jarring between the different system admins." Next, item 15.
+- 2026-12-25 (the coordinating session's, on that ruling; the maintainer may overrule): the standalone page is the
+  plugin's host, one for every project, written by Tir Admin in `tir-admin-ui`; it signs on by password, a
+  configured token, or Lugh where issuers are configured. Configured console origins and issuer URLs are
+  allowed, and the audience names the service. No app is chosen by `Host`.
 - 2026-12-25 (the maintainer's, by the coordinating session's question: "Accept with a warning"):
   **`louhi-ctl` with `outbound.peer` unset accepts a server's public ECDSA certificate and logs a WARN.**
   It calls public names, and no public CA issues ML-DSA. The rest of item 14 stands as agreed.

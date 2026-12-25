@@ -32,6 +32,13 @@ taken at a tag. What that asks of Louhi:
   in memory, from the kit's `POST /session` (settled 2026-12-25: that is what the kit
   answers, and no cookie means no CSRF token). Reloading the page asks for the password again.
 
+**Since 2026-12-25 the standalone page is only the plugin's host.** The maintainer: "the individual
+admin interfaces should really be just containers for the admin plugin for that system". The
+coordinating session settled the rest, and the maintainer may overrule it: `tir-admin-ui` gets one
+standalone host for every project, which signs on and then calls the plugin's own `mount`. Louhi's
+page moves to it when it exists; until then `dashboard/app/standalone.tsx` stays as it is, and
+Louhi writes no shell of its own.
+
 ## Configuration
 
 In `config.yaml`, through Dannan's config reader:
@@ -39,15 +46,17 @@ In `config.yaml`, through Dannan's config reader:
   files (default `<prefix>/share/louhi/dashboard`, beside the install);
 - `dashboard.spa` (default on): routes first, then every other GET path is
   answered with `index.html`;
-- served on the API's listeners, under `/`; the API stays under `/v1/`.
+- served on the API's listeners, under `/`; the API is under `/api/v1/`, with `/v1/` kept for one
+  release beside it.
 
 ## Signing in
 
 Two ways, either one enough, both off unless configured:
 - **Lugh**, as the API already signs in: a bearer token from a trusted issuer,
   audience "louhi", scopes as today (`louhi:admin`, `louhi:<project>:read`...).
-  The dashboard uses the authorisation-code flow with PKCE through Lugh, the
-  token kept in memory by the page.
+  In the console the token is the console's. On the standalone page, signing in
+  through Lugh is the shared host's part, where issuers are configured, and may
+  follow the first release.
 - **A username and password. Not written here**: it is built once, in Dannan's admin kit, in
   0.16.0, and Louhi takes it from there (the maintainer, by way of the coordinating session,
   2026-12-23). The rest of this item is what Louhi had designed, kept to compare with the kit's:

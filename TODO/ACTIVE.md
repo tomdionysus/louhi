@@ -46,6 +46,9 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 Asked of the coordinating session, 2026-12-26: whether `Store::settle_and_make`, one commit over several keys of
 a merged space, is held with the rule of 4.7 (built and tested here meanwhile, shipped nowhere); whether
 design documents may be committed; whether C, D and E of the node audit are released.
+Also asked: who owns the `If-Held` check (Louhi's view: Dannan's admin kit, beside `if_match`, so that no host writes
+its own), and what the web standard's 1.5 answers to a missing or stale one. Projects and quotas stay on `If-Match`
+until then.
 
 **Branches.** `develop` is at `c150a3a` on both remotes, its hosted run passed.
 Two branches are built ahead, each pushed to both remotes, neither packaged nor deployed:

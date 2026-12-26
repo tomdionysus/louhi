@@ -83,8 +83,9 @@ after a loss without one. So a node whose runtime is down keeps about 16 KiB for
 (`COMPLETED.md`). It is on `fix/event-stream-leak`
 (`4722e78`, cut from `develop`, worktree `build/wt-leak`), not yet built there. Next: that branch built on `develop`'s pins (the
 installed packages, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks) and the whole suite once,
-first on the cores being waited for. The coordinating session relayed the maintainer's yes to the merge on 2026-12-26;
-the maintainer has been asked directly too, and the merge waits for that answer. No tag, no release.
+first on the cores being waited for. The maintainer said yes in this
+session on 2026-12-26 ("You can commit, merge and push"), to the question: merge it into `develop` and push if the suite
+shows no new failure. Origin at once, the forge when it takes pushes again. No tag, no release.
 
 Answered by the coordinating session, 2026-12-26:
 - `Store::settle_and_make` is not held (Dannan, by way of the coordinating session, 2026-12-26). The hold covers only

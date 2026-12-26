@@ -20,14 +20,8 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 2. Map Louhi's spaces, kinds, domain and calls onto the design.
 3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
    tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
-   `ready()` is taken back when caught-up is lost (today `DagdaStore::_whole` latches); the agent removes no
+   `ready()` is taken back when caught-up is lost; the agent removes no
    container or volume on a node that is waiting, a stranger, newly founded or has lost stores.
-   Read for it, 2026-12-26: `DagdaStore::catch_up()` asks only until its first success and `RegisterSpace` has no
-   way to say caught-up was lost, so the port must tell the store; the agent's removals already wait on `ready()`
-   (`agent/agent.cpp:284`), so taking it back stops them; the API asks `ready()` for no record, so a waiting node
-   would answer 404 for a project that exists (`api/api.cpp:521`). A test says "once whole it stays so"
-   (`store_dagda_test.cpp:196`): true of a reload alone, and to be worded so. The state is to be readable at once and told when gained and
-   when lost (4.3), and several states can hold together.
    Written, uncommitted, never compiled (2026-12-26): the port `cluster/state.h`, its fake, and `cluster_state_test.cpp`;
    `StoreDesired::ready()` asks it, so the agent's removals stop when the cluster no longer vouches for the records
    (`agent_store_bindings_test.cpp`); `cluster/assumed_member.h` stands in at the root, since the pinned Dannan tells no
@@ -35,8 +29,10 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    joined waits (4.4, table S2, S6, S8). The API answers 503 `waiting`
    (`louhi.waiting` under `/api/v1`) to all but its status and its document while the node waits, once the scope is
    checked. The node's report, health check and
-   status say why it waits, and the report is written only once it is a member. To do, tests first: the store's own
-   latch (after change B is committed, which is in the same files); then a build of all of step 3, which has had none.
+   status say why it waits, and the report is written only once it is a member. The store's own latch is
+   written: `DagdaStore::doubt()` ends being whole at once, until caught up anew with the mirror holding it. Nothing
+   calls it yet: the adapter over Dannan's states must, before it shows the node caught up again, or the agent could
+   trust a mirror that lacks what arrived meanwhile. To do: a build of all of step 3, which has had none.
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.
@@ -521,6 +517,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   - Every space names its kind when it is opened. Louhi's records space is merged, keep-both.
   - A project, definition family, service, VPC, subnet, route table or security group is what its name says; a task has a
     random id.
+- 2026-12-26 (Louhi's): a waiting node's `louhi.store` check is not ready, for it answers every caller 503; a store
+  merely behind is degraded, for it serves. The report is not written while waiting: a waiting node takes no write,
+  its own included.
 - 2026-12-26 (Louhi's): only a node that is waiting (`cluster::waiting`) answers 503 `waiting`. A cut-off node, or one
   with stores from before its founding, answers from its own copy and takes merged writes, and a record it lacks is
   still 404: refusing there would make a node unworkable for being alone.

@@ -13,7 +13,9 @@ coordinating session, which runs the critical path and puts them to the maintain
 The structure is Dannan's cluster design, draft 4f, with its record of rulings (`2026-12-25-cluster-model.md`,
 Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
-1. Finish the three uncommitted changes below (red, green, suite once). Two cores are waited for (`build/wait.log`);
+1. Finish the three uncommitted changes below (red, green, suite once). They are tested from the copy
+   `build/settle-160` (654 tests expected; red from `build/red-160`), and committed as that copy has them: the tree
+   also holds step 3. Two cores are waited for (`build/wait.log`);
    Dannan and Dagda come first.
 2. Map Louhi's spaces, kinds, domain and calls onto the design.
 3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
@@ -26,10 +28,12 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    would answer 404 for a project that exists (`api/api.cpp:521`). A test says "once whole it stays so"
    (`store_dagda_test.cpp:196`): true of a reload alone, and to be worded so. The state is to be readable at once and told when gained and
    when lost (4.3), and several states can hold together.
-   Begun, uncompiled and not yet in the CMake lists (they join once settling's gate has run, so its count stands):
-   `cluster/state.h` and `.cpp`, `test/fixtures/fake_cluster_state.h`, `test/cluster_state_test.cpp`. A node with
-   stores from before its founding serves merged reads and writes; only one neither founded nor joined waits
-   (4.4, table S2, S6, S8). Next: the store, the agent and the API take it, tests first.
+   Written, uncommitted, never compiled (2026-12-26): the port `cluster/state.h`, its fake, and `cluster_state_test.cpp`;
+   `StoreDesired::ready()` asks it, so the agent's removals stop when the cluster no longer vouches for the records
+   (`agent_store_bindings_test.cpp`); `cluster/assumed_member.h` stands in at the root, since the pinned Dannan tells no
+   states. A node with stores from before its founding serves merged reads and writes; only one neither founded nor
+   joined waits (4.4, table S2, S6, S8). To do, tests first: the API's 503, the node's report, and the store's own
+   latch (after change B is committed, which is in the same files).
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.

@@ -46,7 +46,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      `store::Done` (`store/store.h`) is that report: held, members, short of a majority. Which nodes are not seen to hold it
      comes with the 0.9.0 repin; the pinned header has no such lists. The node's report is no longer written again at every
      interval while the node is cut off.
-   - Until the answer's form is settled both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
+   - Until Dannan names the header and the field both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
      plain success of one that is not yet safe. README's "How many nodes" changes with them, not before.
    - Red: `build/red-spread` (the tree with the old bodies of `commit_answer` and `DagdaStore::release`), with
      `CommitAnswerTest.OneShort*:DagdaStoreTest.AWriteFewNodesHold*:MajorityTest.AWriteWithTwo*:MajorityTest.TheNodeLeft*`.
@@ -55,8 +55,10 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      `MajorityTest.AWriteWithTwoOfThreeAwayIsMadeSaysSoAndReachesThemWhenTheyAreBack`,
      `MajorityTest.TheNodeLeftIsAMajorityAgainOnceTheLostAreRetiredWhileItRuns`,
      `CommitAnswerTest.OneThatMayLandOrWasStoppedIsNeverCalledRefused`; and the README's "How many nodes".
-   - Waits: the form the report takes in an HTTP answer, going to the maintainer in the coordinating session's next round
-     with Louhi's recommendation (one response header from Dannan's admin kit, nodes holding it and nodes sought); Dagda's spread evidence for a merged register write, which its first header lacks.
+   - The HTTP form is ruled (Decisions, 2026-12-26): the write succeeds as usual, with held and sought in a header from
+     Dannan's kit and in a field of the body. Then the 503 for a short write goes from both APIs, the two tests that pin
+     it change, and README's "How many nodes" and `openapi.json` with them. Running several tasks reports the fewest.
+   - Waits: the names of that header and field, Dannan's to give; Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
@@ -545,6 +547,10 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 - 2026-12-26 (the maintainer, through the coordinating session): **the 4f line replaces Dannan 0.16.0 and Dagda 0.9.0 as
   releases.** So `feature/dagda-090` and `feature/admin-kit` have no tag to merge on before it. The 4f releases are
   expected to take those same numbers, each project's next minor (the coordinating session, being confirmed).
+- 2026-12-26 (the maintainer, through the coordinating session): **a merged write short of its spread succeeds as usual,
+  and says so twice**: held and sought, in a response header set by Dannan's kit and in a field of the answer's body.
+- 2026-12-26 (the same): **the contract's error codes win** (409 `no_majority`, 500 `internal`), with the explanation in
+  the error's body. Louhi has no operation that calls for a majority yet; those to come answer `no_majority`.
 - 2026-12-26 (Louhi's): a waiting node's `louhi.store` check is not ready, for it answers every caller 503; a store
   merely behind is degraded, for it serves. The report is not written while waiting: a waiting node takes no write,
   its own included.

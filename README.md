@@ -519,6 +519,7 @@ release beside it.
 | `PUT /api/v1/projects/{project}` | changes it; makes none | `louhi:admin` |
 | `GET /api/v1/projects/{project}/quota` | what it may use at once: zeros where none is set | `louhi:{project}:read` |
 | `PUT /api/v1/projects/{project}/quota` | sets that | `louhi:admin` |
+| `GET /api/v1/unsettled` | the records changed in two places at once and not settled yet | `louhi:admin` |
 | `GET /api/v1/projects/{project}/task-definitions` | every revision of every family, one list | `louhi:{project}:read` |
 | `POST /api/v1/projects/{project}/task-definitions` | registers a family's next revision | `louhi:{project}:register` |
 | `GET /api/v1/projects/{project}/task-definitions/{family}/{revision}` | one revision | `louhi:{project}:read` |
@@ -545,6 +546,13 @@ There, a list is `{"items": [...], "next": cursor or null}`, taking `limit`, `cu
 `q` and `filter[field]`. A `PUT` carries the `ETag` it was read with in `If-Match`: without
 one it is 428, and 412 where the record has changed since. Errors are
 `{"error": {"code": ..., "message": ...}}`.
+
+A project or quota changed on two nodes at once keeps both versions until somebody settles
+it. Until then it is shown with a `conflict` member: `versions`, each with its `value`, null
+where that version removed the record, or `unreadable` where it cannot be read, and a
+`token` naming exactly those versions. A `PUT` settles it by carrying that token as
+`settles` beside the values to keep. One without it, or with a token gone stale, is 409
+`louhi.conflicted`, with the versions as they now stand in the error's `evidence`.
 
 `/v1/openapi.json` is the OpenAPI document, written from the same route table the API
 dispatches from; [docs/openapi.json](docs/openapi.json) is the same document, to read

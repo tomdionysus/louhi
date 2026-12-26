@@ -15,6 +15,11 @@
 // A project with no quota reads as one that allows nothing, which is what it
 // is, so its first quota is a change like any other. /v1 answers beside it as
 // it did.
+//
+// A record changed in two places at once (TODO/2026-12-24-settling-records.md)
+// reads as one value with a `conflict` member: every version, and a token naming
+// that exact set. It is changed only by a PUT that names the token as `settles`;
+// any other is 409 with the same list, and nothing is dropped unseen.
 
 #include <gtest/gtest.h>
 
@@ -31,6 +36,8 @@
 #include "dannan/crypto/openssl/standard.h"
 #include "louhi/api/admin_routes.h"
 #include "louhi/api/api.h"
+#include "louhi/model/codec.h"
+#include "louhi/model/records.h"
 #include "louhi/store/memory_store.h"
 #include "louhi/test/fixtures/admin_server.h"
 #include "louhi/test/fixtures/fake_driver.h"
@@ -63,6 +70,9 @@ class HeldStore final : public store::Store {
     }
     for (auto& put : held) _under.put(put.key, std::move(put.value), put.deadline, put.executor, std::move(put.done));
   }
+
+  // As MemoryStore's.
+  void conflict(const std::string& key, std::vector<std::optional<store::Bytes>> values) { _under.conflict(key, std::move(values)); }
 
   bool ready() const override { return _under.ready(); }
   std::optional<store::Bytes> get(const std::string& key) const override { return _under.get(key); }
@@ -124,7 +134,51 @@ struct AdminProjects : test::AdminServer {
     const auto made = send("POST", "/api/v1/projects", "admin", json::serialize(json::object{{"name", name}, {"description", description}}));
     ASSERT_EQ(made.status, 201u) << name;
   }
+
+  static store::Bytes project_of(const std::string& name, const std::string& description) {
+    model::Project out;
+    out.name = name;
+    out.description = description;
+    out.created_unix_ms = 1000;
+    return model::encode(out);
+  }
+  static store::Bytes quota_of(const std::string& project, uint32_t max_tasks) {
+    model::Quota out;
+    out.project = project;
+    out.max_tasks = max_tasks;
+    out.updated_unix_ms = 1000;
+    return model::encode(out);
+  }
 };
+
+// The `conflict` a refusal carries in its evidence; null when it has none.
+json::value refused_conflict(const Reply& reply) {
+  const json::value error = reply.at("error");
+  const auto* object = error.if_object();
+  const auto* evidence = object ? object->if_contains("evidence") : nullptr;
+  const auto* members = evidence ? evidence->if_object() : nullptr;
+  const auto* conflict = members ? members->if_contains("conflict") : nullptr;
+  return conflict ? *conflict : json::value();
+}
+
+// `field` of each version, in the order answered; empty when there is no conflict.
+std::vector<json::value> each(const json::value& conflict, const std::string& field) {
+  std::vector<json::value> out;
+  const auto* object = conflict.if_object();
+  const auto* versions = object ? object->if_contains("versions") : nullptr;
+  if (!versions || !versions->is_array()) return out;
+  for (const auto& version : versions->as_array()) {
+    const auto* value = version.if_object() ? version.as_object().if_contains("value") : nullptr;
+    out.push_back(value && value->is_object() && value->as_object().contains(field) ? value->at(field) : json::value());
+  }
+  return out;
+}
+
+std::string token_of(const json::value& conflict) {
+  const auto* object = conflict.if_object();
+  const auto* token = object ? object->if_contains("token") : nullptr;
+  return token && token->is_string() ? std::string(token->as_string()) : std::string();
+}
 
 }  // namespace
 
@@ -278,6 +332,112 @@ TEST_F(AdminProjects, AProjectWithNoQuotaReadsAsAllowingNothingAndItsFirstQuotaI
   EXPECT_EQ(send("PUT", "/api/v1/projects/web/quota", "admin", R"({"max_tasks":4})", unset.header("ETag")).code(), "changed");
   EXPECT_EQ(send("GET", "/api/v1/projects/web/quota", "admin").at("max_tasks"), 3);
   EXPECT_EQ(send("GET", "/api/v1/projects/none/quota", "admin").code(), "not_found");
+}
+
+TEST_F(AdminProjects, AProjectChangedInTwoPlacesShowsBothAndIsChangedOnlyByNamingThem) {
+  make("web", "one");
+  EXPECT_FALSE(send("GET", "/api/v1/projects/web", "admin").body.as_object().contains("conflict")) << "one version is no conflict";
+  store.conflict("project/web", {project_of("web", "left"), project_of("web", "right")});
+  const auto read = send("GET", "/api/v1/projects/web", "reader");
+  ASSERT_EQ(read.status, 200u);
+  EXPECT_EQ(read.at("description"), "left");
+  EXPECT_EQ(each(read.at("conflict"), "description"), (std::vector<json::value>{"left", "right"}));
+  const std::string token = token_of(read.at("conflict"));
+  ASSERT_FALSE(token.empty());
+
+  const auto plain = send("PUT", "/api/v1/projects/web", "admin", R"({"description":"mine"})", read.header("ETag"));
+  EXPECT_EQ(plain.status, 409u);
+  EXPECT_EQ(plain.code(), "louhi.conflicted");
+  EXPECT_EQ(refused_conflict(plain), read.at("conflict")) << "what to show, without another read";
+  EXPECT_EQ(store.versions("project/web").size(), 2u) << "and nothing was written";
+
+  const auto body = json::serialize(json::object{{"description", "both"}, {"settles", token}});
+  EXPECT_EQ(send("PUT", "/api/v1/projects/web", "admin", body).code(), "if_match_required");
+  const auto settled = send("PUT", "/api/v1/projects/web", "admin", body, read.header("ETag"));
+  ASSERT_EQ(settled.status, 200u);
+  EXPECT_EQ(settled.at("description"), "both");
+  EXPECT_FALSE(settled.body.as_object().contains("conflict"));
+  EXPECT_TRUE(store.versions("project/web").empty());
+  const auto now = send("GET", "/api/v1/projects/web", "admin");
+  EXPECT_EQ(now.body, settled.body);
+  EXPECT_EQ(now.header("ETag"), settled.header("ETag"));
+}
+
+TEST_F(AdminProjects, ATokenGoneStaleIsRefusedWithTheNewVersions) {
+  store.conflict("project/web", {project_of("web", "left"), project_of("web", "right")});
+  const auto read = send("GET", "/api/v1/projects/web", "admin");
+  const std::string token = token_of(read.at("conflict"));
+  ASSERT_FALSE(token.empty());
+  store.conflict("project/web", {project_of("web", "left"), project_of("web", "right"), project_of("web", "third")});
+  const auto body = json::serialize(json::object{{"description", "both"}, {"settles", token}});
+  const auto stale = send("PUT", "/api/v1/projects/web", "admin", body, read.header("ETag"));
+  EXPECT_EQ(stale.status, 409u);
+  EXPECT_EQ(stale.code(), "louhi.conflicted");
+  EXPECT_EQ(each(refused_conflict(stale), "description"), (std::vector<json::value>{"left", "right", "third"}));
+  EXPECT_NE(token_of(refused_conflict(stale)), token);
+  EXPECT_EQ(store.versions("project/web").size(), 3u);
+
+  const auto again = json::serialize(json::object{{"description", "all"}, {"settles", token_of(refused_conflict(stale))}});
+  ASSERT_EQ(send("PUT", "/api/v1/projects/web", "admin", again, send("GET", "/api/v1/projects/web", "admin").header("ETag")).status, 200u);
+  // Settled by now: a token names versions that are not there to settle.
+  const auto late = send("PUT", "/api/v1/projects/web", "admin", again, send("GET", "/api/v1/projects/web", "admin").header("ETag"));
+  EXPECT_EQ(late.status, 412u);
+  EXPECT_EQ(late.code(), "changed");
+  EXPECT_EQ(send("GET", "/api/v1/projects/web", "admin").at("description"), "all");
+}
+
+TEST_F(AdminProjects, AQuotaSetInTwoPlacesIsSettledTheSameWay) {
+  make("web");
+  store.conflict("quota/web", {quota_of("web", 3), quota_of("web", 5)});
+  const auto read = send("GET", "/api/v1/projects/web/quota", "admin");
+  ASSERT_EQ(read.status, 200u);
+  EXPECT_EQ(read.at("max_tasks"), 3);
+  EXPECT_EQ(each(read.at("conflict"), "max_tasks"), (std::vector<json::value>{3, 5}));
+  const std::string token = token_of(read.at("conflict"));
+  ASSERT_FALSE(token.empty());
+
+  const auto plain = send("PUT", "/api/v1/projects/web/quota", "admin", R"({"max_tasks":4})", read.header("ETag"));
+  EXPECT_EQ(plain.status, 409u);
+  EXPECT_EQ(refused_conflict(plain), read.at("conflict"));
+  const auto body = json::serialize(json::object{{"max_tasks", 4}, {"settles", token}});
+  const auto settled = send("PUT", "/api/v1/projects/web/quota", "admin", body, read.header("ETag"));
+  ASSERT_EQ(settled.status, 200u);
+  EXPECT_EQ(settled.at("max_tasks"), 4);
+  EXPECT_TRUE(store.versions("quota/web").empty());
+}
+
+TEST_F(AdminProjects, AVersionThatDoesNotDecodeIsNamedAndCanBeSettled) {
+  store.conflict("project/web", {project_of("web", "left"), store::Bytes{0xff}});
+  const auto read = send("GET", "/api/v1/projects/web", "admin");
+  ASSERT_EQ(read.status, 200u);
+  const json::value conflict = read.at("conflict");
+  ASSERT_TRUE(conflict.is_object());
+  ASSERT_EQ(conflict.at("versions").as_array().size(), 2u);
+  EXPECT_TRUE(conflict.at("versions").at(1).at("value").is_null());
+  EXPECT_TRUE(conflict.at("versions").at(1).at("unreadable").is_string()) << "and why, or it would pass for a removal";
+  const auto body = json::serialize(json::object{{"description", "left"}, {"settles", token_of(conflict)}});
+  EXPECT_EQ(send("PUT", "/api/v1/projects/web", "admin", body, read.header("ETag")).status, 200u);
+}
+
+TEST_F(AdminProjects, WhatIsUnsettledIsListedForAnAdministratorAlone) {
+  make("api");
+  const auto none = send("GET", "/api/v1/unsettled", "admin");
+  ASSERT_EQ(none.status, 200u);
+  EXPECT_EQ(none.at("items"), json::array());
+  store.conflict("quota/web", {quota_of("web", 3), quota_of("web", 5)});
+  store.conflict("project/web", {std::nullopt, project_of("web", "right"), project_of("web", "left")});
+  const auto all = send("GET", "/api/v1/unsettled", "admin");
+  ASSERT_EQ(all.status, 200u);
+  const json::value items = all.at("items");
+  ASSERT_EQ(items.as_array().size(), 2u);
+  EXPECT_EQ(items.at(0).at("key"), "project/web") << "though it reads as absent";
+  EXPECT_EQ(items.at(0).at("kind"), "project");
+  EXPECT_EQ(items.at(0).at("versions"), 3);
+  EXPECT_EQ(items.at(1).at("key"), "quota/web");
+  const json::value one = send("GET", "/api/v1/unsettled?filter%5Bkind%5D=quota", "admin").at("items");
+  ASSERT_EQ(one.as_array().size(), 1u);
+  EXPECT_EQ(one.at(0).at("key"), "quota/web");
+  for (const char* token : {"reader", "nodes"}) EXPECT_EQ(send("GET", "/api/v1/unsettled", token).code(), "forbidden") << token;
 }
 
 TEST_F(AdminProjects, NoCredentialIsUnauthorizedWithTheChallengeAndTheNestedError) {

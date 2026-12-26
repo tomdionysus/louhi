@@ -12,7 +12,9 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
+#include <vector>
 
 #include "dannan/admin/api.h"
 #include "dannan/admin/lists.h"
@@ -36,7 +38,10 @@
 // it. While a change to a record is being written here, another to the same
 // record on this node is refused as busy: both would match the version neither
 // has replaced yet. Two nodes changing one at once is the store's to keep both
-// of.
+// of: such a record is shown as its first version that can be read, with a
+// `conflict` member that holds every version and a token naming that exact set.
+// It is changed only by a PUT whose body names the token as `settles`; any other
+// is 409 louhi.conflicted with the same member in the error's evidence.
 namespace louhi::api {
 
 class AdminRoutes {
@@ -60,6 +65,24 @@ class AdminRoutes {
   void put_project(const Call& call);
   void get_quota(const Call& call);
   void put_quota(const Call& call);
+  void list_unsettled(const Call& call);
+
+  // How a kind of record is shown from its bytes. Throws DecodeError.
+  using Shower = boost::json::object (*)(const store::Bytes&);
+  // A record as this node holds it, and its versions where it is unsettled.
+  template <typename Record>
+  struct Held {
+    std::optional<Record> record;
+    std::vector<store::Version> versions;
+  };
+  struct Unsettled {
+    std::string key;
+    std::string kind;
+    size_t versions = 0;
+    std::string token;
+  };
+  static dannan::admin::ListSpec<Unsettled> unsettled_list();
+  static dannan::admin::ListSpec<model::Project> project_list();
 
   // Runs a handler's work: a body that is not valid is 400, anything else that
   // throws is logged and 500.
@@ -69,16 +92,29 @@ class AdminRoutes {
   std::optional<std::string> readable(const Call& call) const;
   // None when another change to `key` is being written here, already answered.
   Changing change(const Call& call, const std::string& key);
-  // Writes, then answers `status` with `shown` and its ETag. `changing` is let
-  // go once the store has answered.
-  void write(const Call& call, Changing changing, const std::string& key, store::Bytes value, dannan::http::Status status, boost::json::object shown);
+  // Whether a change that names `settles`, or nothing, may replace `versions`;
+  // otherwise the call was refused, already answered.
+  bool settling(const Call& call, const std::vector<store::Version>& versions, const std::optional<std::string>& settles, Shower shower) const;
+  // Writes over `versions`, none where the record is settled, then answers
+  // `status` with `shown` and its ETag. `changing` is let go once the store has
+  // answered.
+  void write(const Call& call, Changing changing, const std::string& key, const std::vector<store::Version>& versions, store::Bytes value,
+             dannan::http::Status status, boost::json::object shown, Shower shower);
+  void refuse_conflicted(const Call& call, const std::vector<store::Version>& versions, Shower shower) const;
+  // Names exactly these versions, in whatever order they are held.
+  std::string token(const std::vector<store::Version>& versions) const;
+  // `shown` with its `conflict` member, where there are versions.
+  boost::json::object with_conflict(boost::json::object shown, const std::vector<store::Version>& versions, Shower shower) const;
+  boost::json::object conflict(const std::vector<store::Version>& versions, Shower shower) const;
   void show(const Call& call, dannan::http::Status status, const boost::json::object& shown) const;
   std::string etag(const boost::json::object& shown) const;
 
-  std::optional<model::Project> project(const std::string& name) const;
+  template <typename Record>
+  Held<Record> held(const std::string& key, Record (*decode)(std::span<const uint8_t>)) const;
+  Held<model::Project> project(const std::string& name) const;
   // The project's, or one that allows nothing where none is set: what a
   // project without one may run.
-  model::Quota quota(const std::string& name) const;
+  Held<model::Quota> quota(const std::string& name) const;
 
   store::Store& _store;
   const dannan::contract::WallClock& _wall;
@@ -87,6 +123,7 @@ class AdminRoutes {
   const dannan::status::ScopedLogger _logger;
   const store::Deadline _write_deadline;
   const dannan::admin::ListSpec<model::Project> _projects;
+  const dannan::admin::ListSpec<Unsettled> _unsettled;
 
   dannan::contract::Mutex _mutex;
   // The keys being written here.

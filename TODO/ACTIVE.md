@@ -64,14 +64,15 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      it change, and README's "How many nodes" and `openapi.json` with them. Running several tasks reports the fewest.
    - Named (Dannan, 2026-12-26): header `Tir-Spread: held=<n>, sought=<m>`, exposed through CORS; body field, top level,
      `"spread": {"held", "sought"}`; 200 or 201 with the body, never 204. Not begun: it follows the first build of the
-     store's half. Asked: whether both are sent on every merged write or only on a short one (Louhi would: only a short
-     one), and whether a request of several writes reports the fewest held.
+     store's half. Both are sent only on a write short of
+     its spread, and a request of several writes reports the one with the fewest held (the maintainer, 2026-12-26, by
+     way of the coordinating session).
    - Waits: the kit's setting of that header; Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
 **Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `6cbc000e`) follows 4f. Louhi answered on
-2026-12-26: no objection, on one condition: a word on leftovers given before a founding or joining act does not answer
+2026-12-26: no objection, on one condition, which is with Dannan: a word on leftovers given before a founding or joining act does not answer
 the asking made at the act, for the tasks running then become leftovers by it. What 4g gives Louhi: a set's standing
 and events name the slot and the life of the space; leftovers are asked by an event and told by a call, at each start
 and when they change; a condition may be on a key read and not changed; a write names the spread it seeks.

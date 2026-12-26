@@ -15,7 +15,10 @@ Dannan's), which wins over it. Louhi has no objection to it. The stable parts ar
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
 1. Done (2026-12-26, `COMPLETED.md`): settling a project or quota, the founded-space check and the leak's fix are
    committed. `settle_and_make` is held (below): written, uncommitted, whole in `build/settle-160` and in the tree, so
-   a build of steps 3 and 4 is made from a copy without it.
+   steps 3 and 4 are built from `build/steps-34`, a copy of the tree without it (`build/strip-held.py` makes the
+   difference; copy the tree again and rerun it after an edit). Not compiled yet. `build/red-spread` still holds
+   the held change: before the red run, make it anew from `steps-34` with the old bodies of `commit_answer` and
+   `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -77,7 +80,7 @@ and when they change; a condition may be on a key read and not changed; a write 
 **A leak, found 2026-12-26 on the trial's idle node** (1.2 GiB after 20 hours, 3.9 MiB a minute):
 `DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again
 after a loss without one. So a node whose runtime is down keeps about 16 KiB for each try, about one a second.
-`develop` and 0.3.0 have the same driver, compared on 2026-12-26. Mended on this branch in `a7268f4`
+`develop` has the same driver, and 0.3.0's keeps its streams the same way (both looked at on 2026-12-26). Mended on this branch in `a7268f4`
 (`COMPLETED.md`). Next: the maintainer's yes, asked through the coordinating session, to take it to `develop` on a `fix/` branch.
 
 Answered by the coordinating session, 2026-12-26:

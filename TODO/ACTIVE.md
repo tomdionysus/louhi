@@ -46,7 +46,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      `store::Done` (`store/store.h`) is that report: held, members, short of a majority. Which nodes are not seen to hold it
      comes with the 0.9.0 repin; the pinned header has no such lists. The node's report is no longer written again at every
      interval while the node is cut off.
-   - Until Dannan names the header and the field both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
+   - Until that is built both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
      plain success of one that is not yet safe. README's "How many nodes" changes with them, not before.
    - Red: `build/red-spread` (the tree with the old bodies of `commit_answer` and `DagdaStore::release`), with
      `CommitAnswerTest.OneShort*:DagdaStoreTest.AWriteFewNodesHold*:MajorityTest.AWriteWithTwo*:MajorityTest.TheNodeLeft*`.
@@ -58,9 +58,19 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    - The HTTP form is ruled (Decisions, 2026-12-26): the write succeeds as usual, with held and sought in a header from
      Dannan's kit and in a field of the body. Then the 503 for a short write goes from both APIs, the two tests that pin
      it change, and README's "How many nodes" and `openapi.json` with them. Running several tasks reports the fewest.
-   - Waits: the names of that header and field, Dannan's to give; Dagda's spread evidence for a merged register write, which its first header lacks.
+   - Named (Dannan, 2026-12-26): header `Tir-Spread: held=<n>, sought=<m>`, exposed through CORS; body field, top level,
+     `"spread": {"held", "sought"}`; 200 or 201 with the body, never 204. Not begun: it follows the first build of the
+     store's half. Asked: whether both are sent on every merged write or only on a short one (Louhi would: only a short
+     one), and whether a request of several writes reports the fewest held.
+   - Waits: the kit's setting of that header; Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
+
+**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `6cbc000e`) follows 4f. Louhi answered on
+2026-12-26: no objection, on one condition: a word on leftovers given before a founding or joining act does not answer
+the asking made at the act, for the tasks running then become leftovers by it. What 4g gives Louhi: a set's standing
+and events name the slot and the life of the space; leftovers are asked by an event and told by a call, at each start
+and when they change; a condition may be on a key read and not changed; a write names the spread it seeks.
 
 **A leak, found 2026-12-26 on the trial's idle node** (1.2 GiB after 20 hours, 3.9 MiB a minute):
 `DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again

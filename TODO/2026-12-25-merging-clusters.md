@@ -151,6 +151,10 @@ are gone, a placement only they knew of may be decided again. The event
 `set_reformed` says so, and the fence must carry the set's formation number; a rise in that number
 alone is not a loss (condition A below).
 
+A placement register is never removed while its task's record exists: a task that has ended is written as ended. A
+decided key that was removed reads the same as one never written ("nothing held", draft 4g, entry 92), so a removal
+would let a `run_once` task be placed a second time.
+
 ## What a node does while it merges
 
 A node that knows it held data and finds none refuses that data's reads and writes until it meets a

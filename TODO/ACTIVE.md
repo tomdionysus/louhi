@@ -23,8 +23,8 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      whole. It stays, as the test of what Louhi relies on; `CaughtUpAnswerTest`'s is the one that shows the check.
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
-   answered in the second headers (leftovers: an event and a call; the space's life: on the standing). Two are open,
-   Dagda's: a merged register write's spread evidence, and when the kind at open comes.
+   answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
+   register write's spread evidence comes with Dagda's step 6, as does the kind at open.
 3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
    tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
    `ready()` is taken back when caught-up is lost; the agent removes no
@@ -68,13 +68,14 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      store's half. Both are sent only on a write short of
      its spread, and a request of several writes reports the one with the fewest held (the maintainer, 2026-12-26, by
      way of the coordinating session).
-   - Waits: the kit's setting of that header; Dagda's spread evidence for a merged register write, which its first header lacks.
+   - Waits: the kit's setting of that header; Dagda's spread evidence for a merged register write, which comes with its step 6.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
-**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `6cbc000e`) follows 4f. Louhi answered on
-2026-12-26: no objection, on one condition, which is with Dannan: a word on leftovers given before a founding or joining act does not answer
-the asking made at the act, for the tasks running then become leftovers by it. What 4g gives Louhi: a set's standing
+**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `bfea9e73`, after its sixth pass) follows 4f. Louhi answered on
+2026-12-26: no objection. Its one condition is in the text (4.4, entry 108): a word on leftovers given before an act does not answer
+the asking made at the act, for the tasks running then become leftovers by it. An event tells when a fixed domain's identity arrives
+(entry 106), which is what ends that wait. What 4g gives Louhi: a set's standing
 and events name the slot and the life of the space; leftovers are asked by an event and told by a call, at each start
 and when they change; a condition may be on a key read and not changed; a write names the spread it seeks.
 
@@ -92,6 +93,9 @@ Answered by the coordinating session, 2026-12-26:
   release need the maintainer's yes.
 - D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task
   retention is for a later round with the maintainer.
+- Louhi does not ask for its administrators to be kept in Dagda (this session's, 2026-12-26, asked by the coordinating
+  session). They sign on through Lugh, or as the users configured on each node (`admin.users`), and nothing Louhi does
+  needs a third way. Were it wanted later, it is Dannan's kit over Dagda's adapter, in a merged space, never Louhi's own.
 - `If-Held` belongs once in Dannan's admin kit, beside `if_match`. Its codes, its CORS header and the standard's text
   are asked of Dannan. Projects and quotas stay on `If-Match` until then.
 - The first headers are out, declarations only, on Dannan's `feature/contract-2` (`e34cf0bb`, `dannan/cluster/`) and

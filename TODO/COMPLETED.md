@@ -4,6 +4,17 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## The Tir Admin trial ended (2026-12-26)
+
+The maintainer stopped it. On node-b the unit `louhi-trial` was stopped, its state, key, program and scripts deleted, and
+its light claim released; the private prefix stays while the branch is tested on it.
+- Seen by Tir Admin in its console, with a real token (`louhi:admin`, `louhi:trial:read`): Overview, Projects, Nodes,
+  Members, Peers, Partition and Clock, with no refused request and no browser error; a reload at a deep address
+  returned to it. Not seen: the other screens, any record, any change.
+- The unit ran 19 hours 50 minutes without a restart, on 135 s of processor time and 388 KiB of state, and grew to 1.2 GiB
+  of heap: Louhi's leak in `DockerDriver::watch` (`ACTIVE.md`). Its heap was sampled before the stop
+  (`build/evidence-2026-12-26/trial-heap.log`): the event stream's request, about 9,000 times in 178 MiB.
+
 ## louhi-node's first real run, for the Tir Admin trial (2026-12-25)
 
 On node-b, the program built from `a58e81c` (GCC, Release, the private prefix), one node on loopback with a

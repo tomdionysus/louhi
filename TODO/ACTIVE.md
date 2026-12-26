@@ -39,12 +39,26 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
-Asked of the coordinating session, 2026-12-26: whether `Store::settle_and_make`, one commit over several keys of
-a merged space, is held with the rule of 4.7 (built and tested here meanwhile, shipped nowhere); whether
-design documents may be committed; whether C, D and E of the node audit are released.
-Also asked: who owns the `If-Held` check (Louhi's view: Dannan's admin kit, beside `if_match`, so that no host writes
-its own), and what the web standard's 1.5 answers to a missing or stale one. Projects and quotas stay on `If-Match`
-until then.
+**A leak, found 2026-12-26 on the trial's idle node** (1.2 GiB after 20 hours, 3.9 MiB a minute):
+`DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again
+after a loss without one. So a node whose runtime is down keeps about 16 KiB for each try, about one a second.
+`develop` and 0.3.0 have it too. Mended here with
+`AWatchThatIsLostIsLetGoWithoutAnUnwatch`, not yet built: it goes through red and green with the settling changes (655
+tests expected), in a commit of its own, which is then taken to `develop` on a branch, with the maintainer's yes.
+
+Answered by the coordinating session, 2026-12-26:
+- `Store::settle_and_make` is held by 4.7, one merged space or not. It is built and tested on the branch against the
+  fake, ships nowhere, and does not lean on Dagda 0.9.0's conditional commit.
+- Feature branches, design documents included, are committed and pushed freely. A merge to `develop`, a tag and a
+  release need the maintainer's yes.
+- D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task
+  retention is for a later round with the maintainer.
+- `If-Held` belongs once in Dannan's admin kit, beside `if_match`. Its codes, its CORS header and the standard's text
+  are asked of Dannan. Projects and quotas stay on `If-Match` until then.
+- The first headers are out, declarations only, on Dannan's `feature/contract-2` (`ce92a524`, `dannan/cluster/`) and
+  Dagda's `feature/cluster-contract` (`6ed22b571`, `dagda/context_v10.h`). The space's kind at open and
+  `options_differ` are not in them yet (Dagda's step 6). Hosts move onto them at Dannan's step 7; corrections go to
+  the coordinating session.
 
 **Branches.** `develop` is at `c150a3a` on both remotes, its hosted run passed.
 Two branches are built ahead, each pushed to both remotes, neither packaged nor deployed:
@@ -67,17 +81,6 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
-     build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
-     real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
-     Tir Admin, which has it mounted through its three proxies. Seen in its console with a real token of the
-     issuer's, `louhi:admin` and `louhi:trial:read` among its scopes (Tir Admin, 2026-12-25, headless Chromium):
-     Overview, Projects, Nodes, Members, Peers, Partition and Clock open with no refused request and no browser
-     error, and a reload at a deep address returns to it. Not seen: the other screens, any record (Projects is
-     empty) and any change. It is left alone until Tir Admin says the trial ends; then, on node-b,
-     `trial-start-remote.sh remove` (in `/root/louhi-work`; here in `build/`), the light claim `trial-node` released
-     (renewed until then), and `/root/louhi-work/trial` removed. After a reboot of node-b the same script starts it. No
-     containers; `/ready` answers 503 and the runtime shows unreachable, as expected.
    - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
      compiled (2026-12-25). Its tests are in `api_admin_projects_test.cpp`; README's rows are in the tree.
    - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
@@ -110,8 +113,7 @@ dashboard settings, the users and the page is under no test and is to be seen th
 The contract is Tir Admin's `docs/admin-api.md`, with a reading copy of the kit in
 `build/dannan-c5f15a453/`. After it, law 2's background share (Next, item 12).
 
-**The private prefix** for this branch is on node-a, node-b, node-c and node-e (copied there for the trial,
-2026-12-25), the same files on each, `/root/louhi-work/stack-160/root/usr`, built by
+**The private prefix** for this branch is on node-a, node-b, node-c and node-e, the same files on each, `/root/louhi-work/stack-160/root/usr`, built by
 `LOUHI_CI_JOBS=2 sh build/stack-160/prefix.sh <address> c5f15a453 trial-160 d71d9ad`; on another Pi it
 is built again. The set compiles; the three libraries' own tests were not run on it. Louhi's runs use
 `build/pi.sh` with `LOUHI_PI_DIR=/root/louhi-work/d160` and `LOUHI_PI_PREFIX` that prefix.
@@ -124,8 +126,8 @@ is built again. The set compiles; the three libraries' own tests were not run on
   of `trial-160`, so replaces it; it has neither mend for an unfounded space nor the caught-up mend.
   - When: after settling's red, green and suite on the present prefix, so that one thing changes at a time.
   - Where: a directory of its own, or the shared install the coordinating session will name on the claim board.
-    `stack-160` stays as it is until the Tir Admin trial ends. Tell Tir Admin, Mimir, Aonbharr, Ilmarinen and
-    the coordinating session once it is moved.
+    `stack-160` goes from all four once the branch has moved off it. Tell Mimir, Aonbharr, Ilmarinen and the
+    coordinating session once it is moved.
   - Build clean, with `-Werror=return-type`: `Schedule` and `Time::after` return a `contract::Cancel`, and a
     callback or a fake clock without its `return` compiles otherwise. See whether it replaces Louhi's own `After`.
 - With `902ce5f`, a `RelyingParty` or `TokenSource` stopped with a fetch under way no longer touches what it was
@@ -527,9 +529,11 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   its formation number, says that a placement may have been lost. A cut-off node keeps its tasks and starts none, with a
   named reason, since a quota needs a majority. Decided spaces are made once at setup and never made again by
   themselves, because a missing one may be a lost one.
-- **The trial's idle node runs as a transient systemd unit** (the maintainer, 2026-12-25), not an installed one: it
-  outlives a session and leaves nothing on the machine. For this trial only. It logs at `warn`, because an unfounded
-  cluster logs two INFO lines a second.
+- 2026-12-26 (the maintainer, through the coordinating session): **the Tir Admin trial is stopped.** Louhi's unit, its
+  files and its claim on node-b are gone. Also: feature branches, design documents included, are committed and pushed
+  freely; `develop`, tags and releases need the maintainer's yes.
+- 2026-12-26 (Louhi's): **the driver lets a lost watch go by itself**, rather than each caller calling `unwatch()`,
+  because `driver.h` already promises that nothing comes after `lost`.
 - **How `/api/v1` is built** (this session's, 2026-12-25; the scope form is for the maintainer to confirm
   before the merge):
   - Scopes: the kit takes one fixed scope for a route and Louhi's name a project. So Louhi's verifier gives

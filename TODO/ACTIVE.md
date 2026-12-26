@@ -69,7 +69,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
-**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `f3dba9e4`, after its tenth pass) follows 4f. Louhi answered on
+**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `dac72932`, after its eleventh pass) follows 4f. Louhi answered on
 2026-12-26: no objection. Its one condition is in the text (4.4, entry 108): a word on leftovers given before an act does not answer
 the asking made at the act, for the tasks running then become leftovers by it. An event tells when a fixed domain's identity arrives
 (entry 106), which is what ends that wait. What 4g gives Louhi: a set's standing
@@ -96,6 +96,8 @@ Answered by the coordinating session, 2026-12-26:
 - Break-glass (the maintainer, 2026-12-26, by the same way: "Removal stops it"): an administrator removed in the cluster's
   data is not let in by a node's settings. Louhi keeps none there, so its `admin.users` are unaffected; taking one out
   is an edit of each node's file.
+- The forge refuses pushes (2026-12-26; its store is full). Push to origin only, and to the forge once, every branch, when the
+  coordinating session says it is mended.
 - Feature branches, design documents included, are committed and pushed freely. A merge to `develop`, a tag and a
   release need the maintainer's yes.
 - D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task

@@ -141,6 +141,11 @@ thirteen).
   the loser is replaced: its task is started again with another address. Proposed: the loser is the
   former member's.
 
+Where several former members bring a placement for one task, Dannan hands them over in order, later formation
+first, then higher ballot (draft 4g, entry 134). The first may have been decided and is not known to be, so it
+settles where the task is placed and is no proof that the others never ran: a `run_once` task with any
+handed-over placement counts as one that may have run.
+
 ## Named exception: `run_once`
 
 After an operator's force, both sides may have run one `run_once` task. No merge undoes that. Its

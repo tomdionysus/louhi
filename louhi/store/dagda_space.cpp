@@ -115,6 +115,9 @@ runtime::Result<Done> commit_answer(const dagda::RegisterEvidence& evidence) {
 
 runtime::Result<Head> caught_up_answer(const dagda::CaughtUp& answer) {
   if (!answer.finished) return Error{Error::Kind::unavailable, "asking whether the records are caught up: " + answer.why};
+  // A space nobody has founded stands at generation 1 and is caught up with
+  // nothing: empty for want of a first write, not known to hold no record.
+  if (answer.caught_up && answer.at.generation <= 1) return Error{Error::Kind::unavailable, "nobody has founded the records space yet"};
   if (answer.caught_up) return head_of(answer.at.generation, answer.at.hash);
   std::string why = "behind on " + std::to_string(answer.behind.size()) + " of the peers' heads";
   if (!answer.unheard.empty()) why += ", nodes not heard:" + names(answer.unheard);

@@ -280,6 +280,46 @@ TEST_F(DagdaSpaceTest, AWriteIsAnsweredByItsDeadlineWhenEveryLoadIsCut) {
   EXPECT_EQ(answered, 1);
 }
 
+// An agent whose store is whole removes every task the store does not name, so an
+// empty space that nobody has founded must not pass for one that holds nothing.
+TEST(UnfoundedSpaceTest, AStoreIsWholeOnlyOnceAWriteHasFoundedItsSpace) {
+  asio::io_context io;
+  dagda::test::Cluster cluster;
+  auto& node = cluster.add("a");
+  cluster.start_all();
+  ASSERT_TRUE(cluster.converged());
+  store::DagdaSpace space(node.api(), call, quiet());
+  dannan::test::SteppedTime time;
+  test::Timers timers{time};
+  store::DagdaStore::Options options;
+  options.call = call;
+  options.backoff = milliseconds(1000);
+  options.after = [&](milliseconds delay, std::function<void()> fn) { timers.after(delay, std::move(fn)); };
+  auto store = std::make_shared<store::DagdaStore>(space, io.get_executor(), quiet(), options);
+  const auto run = [&](const std::function<bool()>& until) {
+    return dagda::test::wait_until([&] {
+      io.restart();
+      io.poll();
+      return until();
+    });
+  };
+  store->start();
+  EXPECT_TRUE(run([&] { return store->ready() || timers.pending() > 0; })) << "answered, or to be asked again";
+  EXPECT_FALSE(store->ready()) << "nobody has founded the space";
+
+  // The node's own status report is such a write, and does not wait for whole.
+  store->put("node/a", bytes_of("here"), store::Deadline(60'000), io.get_executor(), [](runtime::Result<store::Done>) {});
+  EXPECT_TRUE(run([&] { return space.current().generation > 1; })) << "the write founds it";
+  time.advance(milliseconds(1000));
+  timers.fire_due();
+  EXPECT_TRUE(run([&] { return store->ready(); }));
+  EXPECT_EQ(store->get("node/a"), bytes_of("here"));
+
+  store->stop();
+  io.restart();
+  io.poll();
+}
+
 namespace {
 
 // Three nodes, each a member to the others, with Louhi's space open on each and
@@ -601,6 +641,23 @@ TEST(CaughtUpAnswerTest, CaughtUpIsTheHeadItCovered) {
   const auto got = store::caught_up_answer(answer);
   ASSERT_TRUE(got.ok()) << got.error().message;
   EXPECT_EQ(got.value().generation, 7u);
+}
+
+// Dagda calls a space that nobody has founded caught up, at generation 1.
+TEST(CaughtUpAnswerTest, CaughtUpOnASpaceNobodyHasFoundedIsNotCaughtUp) {
+  for (const uint64_t generation : {0, 1}) {
+    dagda::CaughtUp answer;
+    answer.finished = answer.caught_up = true;
+    answer.at.generation = generation;
+    const auto got = store::caught_up_answer(answer);
+    ASSERT_FALSE(got.ok()) << generation;
+    EXPECT_EQ(got.error().kind, runtime::Error::Kind::unavailable);
+    EXPECT_NE(got.error().message.find("founded"), std::string::npos) << got.error().message;
+  }
+  dagda::CaughtUp founded;
+  founded.finished = founded.caught_up = true;
+  founded.at.generation = 2;
+  EXPECT_TRUE(store::caught_up_answer(founded).ok());
 }
 
 TEST(CaughtUpAnswerTest, UnfinishedSaysWhy) {

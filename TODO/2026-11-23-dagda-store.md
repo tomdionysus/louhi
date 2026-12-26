@@ -81,6 +81,9 @@ does not recognise, as with `MemoryStore::Whole::never`.
 - **Decided (the maintainer, 2026-11-23):** a node alone, with no peer to compare with, is whole once
   its own head is loaded: there is nothing else to fold; a node joining later folds what it finds,
   and the merge keeps every record.
+- **A space nobody has founded is never whole** (2026-12-25): Dagda calls it caught up at generation 1, so
+  `caught_up_answer` takes generation 2 or more only, and the store asks again. The first write founds it: a
+  node's own status report, which does not wait for whole. Dagda says to keep this check after its own mends.
 
 ## The task record and the absorbing stop
 

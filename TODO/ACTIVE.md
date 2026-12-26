@@ -1,11 +1,36 @@
 # Louhi - Active Work
 
-Last updated: 2026-12-25. `COMPLETED.md` is the record; git has the history
+Last updated: 2026-12-26. `COMPLETED.md` is the record; git has the history
 of this file.
 
 ## Resume here
 
-**Where things stand (2026-12-25).** `develop` is at `c150a3a` on both remotes, its hosted run passed.
+**First work: conform to the new Dannan and Dagda structure** (the maintainer, 2026-12-26, by way of the
+coordinating session). All building stopped on 2026-12-25 and started again on 2026-12-26 at 14:41Z, with that
+as the priority: "All Tir projects must conform to it ASAP". Other work waits behind it. Questions go to the
+coordinating session, which runs the critical path and puts them to the maintainer.
+
+The structure is Dannan's cluster design, draft 4f, with its record of rulings (`2026-12-25-cluster-model.md`,
+Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
+keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
+1. Finish the three uncommitted changes below (red, green, suite once). Two cores are waited for (`build/wait.log`);
+   Dannan and Dagda come first.
+2. Map Louhi's spaces, kinds, domain and calls onto the design.
+3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
+   tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
+   `ready()` is taken back when caught-up is lost (today `DagdaStore::_whole` latches); the agent removes no
+   container or volume on a node that is waiting, a stranger, newly founded or has lost stores.
+4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
+   nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
+   README states the new promise.
+5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
+   the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
+
+Asked of the coordinating session, 2026-12-26: whether `Store::settle_and_make`, one commit over several keys of
+a merged space, is held with the rule of 4.7 (built and tested here meanwhile, shipped nowhere); whether
+design documents may be committed; whether C, D and E of the node audit are released.
+
+**Branches.** `develop` is at `c150a3a` on both remotes, its hosted run passed.
 Two branches are built ahead, each pushed to both remotes, neither packaged nor deployed:
 - `feature/dagda-090`: Dannan 0.15.0, Dagda `31dd64440`. The store move, the majority (gap A) and
   settling's four slices. Gate: 575 run, 571 passed, 3 skipped, 1 known red (below). Merges on Dagda
@@ -13,11 +38,11 @@ Two branches are built ahead, each pushed to both remotes, neither packaged nor 
 - `feature/admin-kit`, cut from it: the plugin's server side, **in hand**. Merges on the tags of Dannan
   0.16.0 and Dagda 0.9.0, and the maintainer's word on the scope form (Decisions).
 
-The stack repins once, onto Dannan 0.16.0; Dagda 0.9.0 will be on it. Neither tag has a date: 0.16.0 waits
+Before the new structure the stack was to repin once, onto Dannan 0.16.0; Dagda 0.9.0 will be on it. Neither tag has a date: 0.16.0 waits
 on Dannan's placement design. Louhi does not release on 0.9.0 before settling's routes are served,
 nor before the admin page meets the routing ruling, on Dannan 0.17.0 (Decisions, 2026-12-25).
 
-**In hand: the Tir Admin plugin's server side** (the maintainer's higher priority), on `feature/admin-kit`.
+**Behind it: the Tir Admin plugin's server side**, on `feature/admin-kit`.
 Served and tested under `/api/v1`: the verifier and errors, projects and quotas (`24cbc25`), then
 definitions, tasks and nodes (`6b5e47b`), then the routes every service answers alike and the plugin's module
 (`api/admin_node`, `add_fixed_routes()` in `tools/louhi_node.cpp`), then the standalone page and its
@@ -26,7 +51,6 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   Two cores of node-a, node-b or node-c are waited for (`build/wait.log`; a cold build but on node-b); the steps from settling on are for that claim.
    - **The trial** (the coordinating session, 2026-12-25: the maintainer chose a Tir Admin trial on three
      build Pis; it ranks after Dannan's and Dagda's work). Louhi's part is done: the first run and the issuer's
      real token passed (`COMPLETED.md`), and one idle node runs on node-b as `louhi-trial`, 127.0.0.1:18472, for
@@ -201,8 +225,10 @@ browser). A wiped Pi needs `build/stack-090/prefix.sh <address> 31dd64440 63dd57
    Dannan has no command or route for it (Dannan, 2026-12-25). Nothing Louhi does today uses agreement; placement
    does, so this step brings the founding. Proposed: an operator's act, through a route any node takes, not each node's
    first start, since nodes that found before they have met make two clusters that refuse each other.
-   Not settled: Dannan and Dagda are answering who should found, for every hosted system (the coordinating
-   session, 2026-12-25). Build nothing of it before that answer.
+   Settled since: an operator founds, once, by Dannan's own tool (Decisions, 2026-12-26). Admission and placement
+   are to be one offer over several keys of one space, which waits on the model of the design's 4.7.
+   Two gaps in Louhi's own design to close first: a run whose admission succeeds and whose task record's write fails
+   (the one offer closes it), and address allocation, which the design describes in two ways.
 6. **Events back on** with Lir 0.3.0 (retained messages and wills): pin
    it, QoS 1 if Lir grants it, keep retain and the will, turn
    `LOUHI_BUILD_LIR` on by default, update the README's "Events on Lir".
@@ -462,6 +488,23 @@ elsewhere.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
+- 2026-12-26 (the maintainer's, in Dannan's record of the cluster model; what each asks of Louhi):
+  - A node is never unworkable for being alone, a cut-off node takes every write that does not itself call for a
+    majority, to be merged later, and nothing needs every member.
+  - Merged objects take no `If-Match`; the guard is `If-Held`: "this node held what you saw", not "nobody
+    else changed it". Projects and quotas are merged.
+  - A cluster is founded by an explicit act, run once; a node that is neither founded nor joined waits and takes no
+    write. The package does not run it: it cannot tell a first node from a joining one.
+  - Clusters founded apart never merge, and there are no forks. A former member joins again and its late data is
+    answered item by item. Louhi keeps it all: it removes no record today, so a late one was never deleted here.
+  - A definition is accepted at once and gets its revision number when that is decided.
+  - Every space names its kind when it is opened. Louhi's records space is merged, keep-both.
+  - A project, definition family, service, VPC, subnet, route table or security group is what its name says; a task has a
+    random id.
+- 2026-12-26 (Louhi's, told to the design): `run_once` holds within one founding, and a set's loss mark, not a rise in
+  its formation number, says that a placement may have been lost. A cut-off node keeps its tasks and starts none, with a
+  named reason, since a quota needs a majority. Decided spaces are made once at setup and never made again by
+  themselves, because a missing one may be a lost one.
 - **The trial's idle node runs as a transient systemd unit** (the maintainer, 2026-12-25), not an installed one: it
   outlives a session and leaves nothing on the machine. For this trial only. It logs at `warn`, because an unfounded
   cluster logs two INFO lines a second.

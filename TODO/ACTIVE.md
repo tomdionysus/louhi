@@ -13,10 +13,14 @@ coordinating session, which runs the critical path and puts them to the maintain
 The structure is Dannan's cluster design, draft 4f, with its record of rulings (`2026-12-25-cluster-model.md`,
 Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
-1. Finish the three uncommitted changes below (red, green, suite once). They are tested from the copy
-   `build/settle-160` (654 tests expected; red from `build/red-160`), and committed as that copy has them: the tree
-   also holds step 3. Two cores are waited for (`build/wait.log`);
-   Dannan and Dagda come first.
+1. Finish the three uncommitted changes below and the leak's fix. Red is done (2026-12-26, `build/red-160`, node-e,
+   GCC Release, once): 40 run, 28 passed, 12 failed, each at the behaviour its change adds (`build/red-settle.log`).
+   Left: the same tests green from `build/settle-160`, then its suite once (655 tests expected, the one known red),
+   and the commits as that copy has them: the tree also holds steps 3 and 4. The green build was stopped on
+   2026-12-26 before any test ran, for the claim had gone from the board under it and the cores were another
+   session's. Two cores are waited for again (`build/wait.log`): look at the board before each of the two runs.
+   - `UnfoundedSpaceTest` passes on the old code as well: on the pin, a real space nobody has founded is already not
+     whole. It stays, as the test of what Louhi relies on; `CaughtUpAnswerTest`'s is the one that shows the check.
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session (a
    merged register write's spread evidence; where a host says its leftovers are gone; `set_state` taking no count of
@@ -76,8 +80,8 @@ and when they change; a condition may be on a key read and not changed; a write 
 `DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again
 after a loss without one. So a node whose runtime is down keeps about 16 KiB for each try, about one a second.
 `develop` and 0.3.0 have it too. Mended here with
-`AWatchThatIsLostIsLetGoWithoutAnUnwatch`, not yet built: it goes through red and green with the settling changes (655
-tests expected), in a commit of its own, which is then taken to `develop` on a branch, with the maintainer's yes.
+`AWatchThatIsLostIsLetGoWithoutAnUnwatch`, seen red on 2026-12-26 ("the driver keeps a stream that has ended"): green
+and the suite go with the settling changes (item 1), in a commit of its own, which is then taken to `develop` on a branch, with the maintainer's yes.
 
 Answered by the coordinating session, 2026-12-26:
 - `Store::settle_and_make` is held by 4.7, one merged space or not. It is built and tested on the branch against the
@@ -116,18 +120,17 @@ tidy and a running cluster are owed to the branch's gate; the program's own wiri
 dashboard settings, the users and the page is under no test and is to be seen there. Next, in order:
 1. Settling's routes, then unpark, and retire on a running node (gap B). A node's page and a task's events
    are done (`COMPLETED.md`).
-   - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, never
-     compiled (2026-12-25). Its tests are in `api_admin_projects_test.cpp`; README's rows are in the tree.
+   - Settling a project and a quota, and `GET /api/v1/unsettled` (`louhi:admin`): written, uncommitted, seen
+     red (2026-12-26). Its tests are in `api_admin_projects_test.cpp`; README's rows are in the tree.
    - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
-     never compiled (2026-12-25), with five tests: two `MemoryStore`, two `DagdaStoreTest`, and
+     seen red (2026-12-26), with five tests: two `MemoryStore`, two `DagdaStoreTest`, and
      `MajorityTest.AKeyIsSettledAndAnotherMadeInOneCommitOrNeitherIs` on real nodes.
    - A space nobody has founded is never whole (`caught_up_answer`, `store/dagda_space.cpp`; Decisions,
-     2026-12-25): written, uncommitted, never compiled, with two tests, `UnfoundedSpaceTest` on a real space and
+     2026-12-25): written, uncommitted, with two tests, `UnfoundedSpaceTest` on a real space and
      one of `CaughtUpAnswerTest`.
-   - To do for all three, on one claim: `build/red-160` holds their tests over the old code (the new call there
-     settles and makes nothing). Red there with `AdminProjects.*:MemoryStore.*:DagdaStoreTest.Settling*:`
-     `MajorityTest.AKeyIsSettled*:UnfoundedSpaceTest.*:CaughtUpAnswerTest.*`; then green, the suite once (654
-     expected, the one known red), the record, and three commits: the store's files with the wrapper in
+   - To do for all three, on one claim: green with `AdminProjects.*:MemoryStore.*:DagdaStoreTest.Settling*:`
+     `MajorityTest.AKeyIsSettled*:UnfoundedSpaceTest.*:CaughtUpAnswerTest.*:DockerDriverRepliesTest.AWatchThatIsLost*`,
+     the suite once ("Resume here", item 1), the record, and three commits: the store's files with the wrapper in
      `api_admin_projects_test.cpp`, then the API's, then the founded-space check with its two tests and its lines
      in `2026-11-23-dagda-store.md`.
    - Then the revision's routes, by the shape in `2026-12-24-settling-records.md`, "Settling a revision", and

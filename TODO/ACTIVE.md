@@ -34,8 +34,9 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    states. A node with stores from before its founding serves merged reads and writes; only one neither founded nor
    joined waits (4.4, table S2, S6, S8). The API answers 503 `waiting`
    (`louhi.waiting` under `/api/v1`) to all but its status and its document while the node waits, once the scope is
-   checked. To do, tests first: the reason in the node's report and status (`node/status.cpp`, `node/reporter.cpp`,
-   `Api::get_status`), and the store's own latch (after change B is committed, which is in the same files).
+   checked. The node's report, health check and
+   status say why it waits, and the report is written only once it is a member. To do, tests first: the store's own
+   latch (after change B is committed, which is in the same files); then a build of all of step 3, which has had none.
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.

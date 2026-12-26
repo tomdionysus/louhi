@@ -14,10 +14,10 @@ The structure is Dannan's cluster design, draft 4f, with its record of rulings (
 Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
 1. Done (2026-12-26, `COMPLETED.md`): settling a project or quota, the founded-space check and the leak's fix are
-   committed. `settle_and_make` is held (below): written, uncommitted, whole in `build/settle-160` and in the tree, so
-   steps 3 and 4 are built from `build/steps-34`, a copy of the tree without it (`build/strip-held.py` makes the
-   difference; copy the tree again and rerun it after an edit). Not compiled yet. The red copy is `build/red-34`: `steps-34` with the old
-   bodies of `commit_answer` and `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
+   committed. `settle_and_make` is no longer held (below): it is built, tested and committed with steps 3 and 4.
+   Those are built from `build/steps-34`, a copy of the whole tree (synced again after an edit). Not compiled yet.
+   The red copy for step 4 is `build/red-spread`, the same code with the old bodies of `commit_answer` and
+   `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -50,7 +50,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      interval while the node is cut off.
    - Until that is built both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
      plain success of one that is not yet safe. README's "How many nodes" changes with them, not before.
-   - Red: `build/red-34` (`steps-34` with the old bodies of `commit_answer` and `DagdaStore::release`), with
+   - Red: `build/red-spread` (`steps-34` with the old bodies of `commit_answer` and `DagdaStore::release`), with
      `CommitAnswerTest.OneShort*:DagdaStoreTest.AWriteFewNodesHold*:MajorityTest.AWriteWithTwo*:MajorityTest.TheNodeLeft*`.
      The API's two tests (`UnconfirmedRuns.ARunFewNodesHold*`, `AdminProjects.AWriteFewNodesHold*`) keep today's answer.
    - Tests that hold the old promise and change with it, by the ruling and not to suit the code:
@@ -69,7 +69,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
-**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `ded91424`, after its ninth pass) follows 4f. Louhi answered on
+**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `f3dba9e4`, after its tenth pass) follows 4f. Louhi answered on
 2026-12-26: no objection. Its one condition is in the text (4.4, entry 108): a word on leftovers given before an act does not answer
 the asking made at the act, for the tasks running then become leftovers by it. An event tells when a fixed domain's identity arrives
 (entry 106), which is what ends that wait. What 4g gives Louhi: a set's standing
@@ -83,11 +83,9 @@ after a loss without one. So a node whose runtime is down keeps about 16 KiB for
 (`COMPLETED.md`). Next: the maintainer's yes, asked through the coordinating session, to take it to `develop` on a `fix/` branch.
 
 Answered by the coordinating session, 2026-12-26:
-- `Store::settle_and_make` is held by 4.7, one merged space or not. The first answer let it be built and tested on the
-  branch against the fake. Later that day came a hold, Dannan's by way of the coordinating session: nothing over several
-  keys or several sets is built until 4.7's model passes, for the model broke it in four places, one bringing a removed
-  value back. It and its five tests stay out of every run and uncommitted: the coordinating session confirms that
-  reading until Dannan answers whether the hold replaces the first answer.
+- `Store::settle_and_make` is not held (Dannan, by way of the coordinating session, 2026-12-26). The hold covers only
+  the engine's own decided change over several keys or several sets, whose model is still breaking; this is one commit in
+  one merged space. Admission and placement as one offer is such a decided change, and stays held.
 - Feature branches, design documents included, are committed and pushed freely. A merge to `develop`, a tag and a
   release need the maintainer's yes.
 - D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task
@@ -128,8 +126,8 @@ dashboard settings, the users and the page is under no test and is to be seen th
    - The store's part of settling a revision, `Store::settle_and_make` (`store/store.h`): written, uncommitted,
      seen red (2026-12-26), with five tests: two `MemoryStore`, two `DagdaStoreTest`, and
      `MajorityTest.AKeyIsSettledAndAnotherMadeInOneCommitOrNeitherIs` on real nodes.
-     Held with every change over several keys (2026-12-26, "Resume here").
-   - When the hold ends, the store's part is run and committed, then the revision's routes, by the shape in `2026-12-24-settling-records.md`, "Settling a revision", and
+     Not held (2026-12-26, "Resume here"): it goes in the next build.
+   - Once the store's part is green and committed, the revision's routes, by the shape in `2026-12-24-settling-records.md`, "Settling a revision", and
      `louhi-ctl` showing and settling. Not begun before those are committed: they are more of
      `api/admin_routes`, which would tie three changes into one.
    - A write's answer saying how many nodes hold it: with Dagda 0.9.0's evidence lists.

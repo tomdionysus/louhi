@@ -152,6 +152,9 @@ The promise can also be lost with no force: when a set is re-formed after more t
 are gone, a placement only they knew of may be decided again. The event
 `set_reformed` says so, and the fence must carry the set's formation number; a rise in that number
 alone is not a loss (condition A below).
+A set opened at a founding where no named node held a store carries the same mark, with the loss unknown
+(draft 4g, entry 130). Louhi reads unknown as a loss: an absent placement there does not prove that the
+task was never placed.
 
 A placement register is never removed while its task's record exists: a task that has ended is written as ended. A
 decided key that was removed reads the same as one never written ("nothing held", draft 4g, entry 92), so a removal

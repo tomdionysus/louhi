@@ -16,9 +16,8 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 1. Done (2026-12-26, `COMPLETED.md`): settling a project or quota, the founded-space check and the leak's fix are
    committed. `settle_and_make` is held (below): written, uncommitted, whole in `build/settle-160` and in the tree, so
    steps 3 and 4 are built from `build/steps-34`, a copy of the tree without it (`build/strip-held.py` makes the
-   difference; copy the tree again and rerun it after an edit). Not compiled yet. `build/red-spread` still holds
-   the held change: before the red run, make it anew from `steps-34` with the old bodies of `commit_answer` and
-   `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
+   difference; copy the tree again and rerun it after an edit). Not compiled yet. The red copy is `build/red-34`: `steps-34` with the old
+   bodies of `commit_answer` and `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -51,7 +50,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      interval while the node is cut off.
    - Until that is built both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
      plain success of one that is not yet safe. README's "How many nodes" changes with them, not before.
-   - Red: `build/red-spread` (the tree with the old bodies of `commit_answer` and `DagdaStore::release`), with
+   - Red: `build/red-34` (`steps-34` with the old bodies of `commit_answer` and `DagdaStore::release`), with
      `CommitAnswerTest.OneShort*:DagdaStoreTest.AWriteFewNodesHold*:MajorityTest.AWriteWithTwo*:MajorityTest.TheNodeLeft*`.
      The API's two tests (`UnconfirmedRuns.ARunFewNodesHold*`, `AdminProjects.AWriteFewNodesHold*`) keep today's answer.
    - Tests that hold the old promise and change with it, by the ruling and not to suit the code:

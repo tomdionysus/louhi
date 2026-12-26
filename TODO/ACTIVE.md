@@ -80,7 +80,11 @@ and when they change; a condition may be on a key read and not changed; a write 
 `DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again
 after a loss without one. So a node whose runtime is down keeps about 16 KiB for each try, about one a second.
 `develop` has the same driver, and 0.3.0's keeps its streams the same way (both looked at on 2026-12-26). Mended on this branch in `a7268f4`
-(`COMPLETED.md`). Next: the maintainer's yes, asked through the coordinating session, to take it to `develop` on a `fix/` branch.
+(`COMPLETED.md`). It is on `fix/event-stream-leak`
+(`4722e78`, cut from `develop`, worktree `build/wt-leak`), not yet built there. Next: that branch built on `develop`'s pins (the
+installed packages, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks) and the whole suite once,
+first on the cores being waited for. The coordinating session relayed the maintainer's yes to the merge on 2026-12-26;
+the maintainer has been asked directly too, and the merge waits for that answer. No tag, no release.
 
 Answered by the coordinating session, 2026-12-26:
 - `Store::settle_and_make` is not held (Dannan, by way of the coordinating session, 2026-12-26). The hold covers only

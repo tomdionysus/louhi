@@ -180,9 +180,9 @@ Admission uses the later one, the value Dagda reads, as it does today.
 
 ## An existing records space
 
-It takes the new rule by Dagda's one `reform` commit, which needs every member present. A new space
-is founded with it. Whether the node does this itself at the start or an operator asks for it waits
-on Dagda's draft 2.
+Corrected 2026-12-26: nothing may need every member present (the cluster model, rule six). A node names
+the keep-both rule each time it opens the space; the first open on the new build records it, and the
+operator's act that founds over the old stores reads it. See `2026-12-25-merging-clusters.md`, "Founding".
 
 ## Tests, before the code
 

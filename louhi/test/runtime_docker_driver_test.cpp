@@ -628,6 +628,19 @@ TEST_F(DockerDriverRepliesTest, ARuntimeThatIsNotThereIsALoss) {
   EXPECT_EQ(watched.lost->kind, Error::Kind::unavailable);
 }
 
+// driver.h: once `lost` is posted nothing more comes, and the caller watches
+// again. A node whose runtime was down for 20 hours held every stream it had
+// tried, 1.2 GiB of them (2026-12-26).
+TEST_F(DockerDriverRepliesTest, AWatchThatIsLostIsLetGoWithoutAnUnwatch) {
+  docker::DockerDriver nowhere(std::make_shared<docker::LocalHttp>(executor(), (dir.path() / "none.sock").string()), time, Registries());
+  auto held = std::make_shared<int>(0);
+  const std::weak_ptr<int> still_held = held;
+  std::promise<void> lost;
+  nowhere.watch(executor(), [held = std::move(held)](ContainerEvent) {}, [&](Error) { lost.set_value(); });
+  ASSERT_EQ(lost.get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
+  EXPECT_TRUE(still_held.expired()) << "the driver keeps a stream that has ended";
+}
+
 namespace {
 
 // The node's directories, as calls recorded: a path containing "escape"

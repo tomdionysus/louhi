@@ -353,7 +353,8 @@ uint64_t DockerDriver::watch(Executor executor, std::function<void(ContainerEven
         lost(Error{Error::Kind::unavailable, "the runtime ended its event stream"});
       });
   dannan::contract::Lock lock(_mutex);
-  _watches.emplace(id, Watch{std::move(stream), std::move(stopped)});
+  std::erase_if(_watches, [](const auto& watch) { return watch.second.stopped.expired(); });
+  _watches.emplace(id, Watch{stream, stopped});
   return id;
 }
 
@@ -366,8 +367,8 @@ void DockerDriver::unwatch(uint64_t id) {
     watch = std::move(found->second);
     _watches.erase(found);
   }
-  *watch.stopped = true;
-  watch.stream->cancel();
+  if (const auto stopped = watch.stopped.lock()) *stopped = true;
+  if (const auto stream = watch.stream.lock()) stream->cancel();
 }
 
 }  // namespace louhi::runtime::docker

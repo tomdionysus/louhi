@@ -32,8 +32,10 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    `StoreDesired::ready()` asks it, so the agent's removals stop when the cluster no longer vouches for the records
    (`agent_store_bindings_test.cpp`); `cluster/assumed_member.h` stands in at the root, since the pinned Dannan tells no
    states. A node with stores from before its founding serves merged reads and writes; only one neither founded nor
-   joined waits (4.4, table S2, S6, S8). To do, tests first: the API's 503, the node's report, and the store's own
-   latch (after change B is committed, which is in the same files).
+   joined waits (4.4, table S2, S6, S8). The API answers 503 `waiting`
+   (`louhi.waiting` under `/api/v1`) to all but its status and its document while the node waits, once the scope is
+   checked. To do, tests first: the reason in the node's report and status (`node/status.cpp`, `node/reporter.cpp`,
+   `Api::get_status`), and the store's own latch (after change B is committed, which is in the same files).
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.
@@ -515,6 +517,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   - Every space names its kind when it is opened. Louhi's records space is merged, keep-both.
   - A project, definition family, service, VPC, subnet, route table or security group is what its name says; a task has a
     random id.
+- 2026-12-26 (Louhi's): only a node that is waiting (`cluster::waiting`) answers 503 `waiting`. A cut-off node, or one
+  with stores from before its founding, answers from its own copy and takes merged writes, and a record it lacks is
+  still 404: refusing there would make a node unworkable for being alone.
 - 2026-12-26 (Louhi's, told to the design): `run_once` holds within one founding, and a set's loss mark, not a rise in
   its formation number, says that a placement may have been lost. A cut-off node keeps its tasks and starts none, with a
   named reason, since a quota needs a majority. Decided spaces are made once at setup and never made again by

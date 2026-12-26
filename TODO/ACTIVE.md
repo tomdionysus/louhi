@@ -55,8 +55,8 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
      `MajorityTest.AWriteWithTwoOfThreeAwayIsMadeSaysSoAndReachesThemWhenTheyAreBack`,
      `MajorityTest.TheNodeLeftIsAMajorityAgainOnceTheLostAreRetiredWhileItRuns`,
      `CommitAnswerTest.OneThatMayLandOrWasStoppedIsNeverCalledRefused`; and the README's "How many nodes".
-   - Waits: the form the report takes in an HTTP answer, asked of the coordinating session (one form for every service,
-     from the kit); Dagda's spread evidence for a merged register write, which its first header lacks.
+   - Waits: the form the report takes in an HTTP answer, going to the maintainer in the coordinating session's next round
+     with Louhi's recommendation (one response header from Dannan's admin kit, nodes holding it and nodes sought); Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
@@ -89,8 +89,9 @@ Two branches are built ahead, each pushed to both remotes, neither packaged nor 
 - `feature/admin-kit`, cut from it: the plugin's server side, **in hand**. Merges on the tags of Dannan
   0.16.0 and Dagda 0.9.0, and the maintainer's word on the scope form (Decisions).
 
-Before the new structure the stack was to repin once, onto Dannan 0.16.0; Dagda 0.9.0 will be on it. Neither tag has a date: 0.16.0 waits
-on Dannan's placement design. Louhi does not release on 0.9.0 before settling's routes are served,
+**Dannan 0.16.0 and Dagda 0.9.0 will not be released: the releases built on the cluster design (4f) replace them**
+(Decisions, 2026-12-26). Wherever this plan waits on either tag, it waits on those releases; their numbers, and whether
+Dannan 0.17.0 stays a release of its own, are asked of the coordinating session. Louhi does not release on 0.9.0 before settling's routes are served,
 nor before the admin page meets the routing ruling, on Dannan 0.17.0 (Decisions, 2026-12-25).
 
 **Behind it: the Tir Admin plugin's server side**, on `feature/admin-kit`.
@@ -540,6 +541,8 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   - Every space names its kind when it is opened. Louhi's records space is merged, keep-both.
   - A project, definition family, service, VPC, subnet, route table or security group is what its name says; a task has a
     random id.
+- 2026-12-26 (the maintainer, through the coordinating session): **the 4f line replaces Dannan 0.16.0 and Dagda 0.9.0 as
+  releases.** So `feature/dagda-090` and `feature/admin-kit` have no tag to merge on before it.
 - 2026-12-26 (Louhi's): a waiting node's `louhi.store` check is not ready, for it answers every caller 503; a store
   merely behind is degraded, for it serves. The report is not written while waiting: a waiting node takes no write,
   its own included.

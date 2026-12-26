@@ -4,6 +4,20 @@ The record, newest first. `ACTIVE.md` is the plan. Paths under
 `/root/louhi-work` in entries before 2026-11-18 are gone: the Pis were
 wiped that day.
 
+## Settling a project or quota, the founded-space check, and the event-stream leak (2026-12-26)
+
+On `feature/admin-kit`, GCC, Release, the same private prefix, two cores; three commits: `733763a`, `b7ada99`, `a7268f4`.
+- `/api/v1` shows a project or quota changed in two places with both versions and a token, settles it by a `PUT` that
+  carries the token, and lists what is unsettled at `GET /api/v1/unsettled` (`louhi:admin`).
+- `caught_up_answer` takes generation 2 or more, so a space nobody has founded is never whole.
+- `DockerDriver::watch` holds its streams weakly and drops the ended: a runtime that was down cost about 16 KiB a try.
+- Red on node-e, once: 40 run, 28 passed, 12 failed, each at the behaviour its change adds. That run held
+  `settle_and_make` too, since held back and not committed. `UnfoundedSpaceTest` passed on the old code as well: a real
+  unfounded space is already not whole on the pin, so it stays as the test of what Louhi relies on.
+- Green on node-b, from a copy without the held change: 25 of 25. Whole suite once: 650 run, 646 passed, 3 skipped, 1
+  failed, Dagda's known one (`MajorityTest.ANodeWhosePeersHaveStoppedIsNotCaughtUpAndNamesThem`).
+- Clang, tidy, check and a running cluster are the branch's gate.
+
 ## The Tir Admin trial ended (2026-12-26)
 
 The maintainer stopped it. On node-b the unit `louhi-trial` was stopped, its state, key, program and scripts deleted, and

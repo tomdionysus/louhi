@@ -134,7 +134,9 @@ thirteen).
 - **Placement.** One register per task, and task ids do not collide. When a
   former member joins, the cluster's value stands, and a node running the task against it stops its
   copy. A task only the former member knew is put to the cluster as that task's first value, so it stays where it runs. No container is
-  removed until this is done.
+  removed until this is done. A node named in a founding again that comes back after a set has opened hands its
+  decided placements over in the same way (draft 4g, entry 118), and the same rule answers them. Before a handed-over
+  placement is put as a first value, the task's merged record is read: a task that has ended is not placed again.
 - **Addresses.** After a split, one subnet may have given out one address twice. By the design's rule
   the loser is replaced: its task is started again with another address. Proposed: the loser is the
   former member's.

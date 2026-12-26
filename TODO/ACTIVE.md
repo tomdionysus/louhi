@@ -72,7 +72,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 
-**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `bfea9e73`, after its sixth pass) follows 4f. Louhi answered on
+**Draft 4g** (Dannan's `build/cluster-design-draft4g-2026-12-26.md`, sha256 `cbe832b1`, after its seventh pass) follows 4f. Louhi answered on
 2026-12-26: no objection. Its one condition is in the text (4.4, entry 108): a word on leftovers given before an act does not answer
 the asking made at the act, for the tasks running then become leftovers by it. An event tells when a fixed domain's identity arrives
 (entry 106), which is what ends that wait. What 4g gives Louhi: a set's standing

@@ -89,9 +89,10 @@ Two branches are built ahead, each pushed to both remotes, neither packaged nor 
 - `feature/admin-kit`, cut from it: the plugin's server side, **in hand**. Merges on the tags of Dannan
   0.16.0 and Dagda 0.9.0, and the maintainer's word on the scope form (Decisions).
 
-**Dannan 0.16.0 and Dagda 0.9.0 will not be released: the releases built on the cluster design (4f) replace them**
-(Decisions, 2026-12-26). Wherever this plan waits on either tag, it waits on those releases; their numbers, and whether
-Dannan 0.17.0 stays a release of its own, are asked of the coordinating session. Louhi does not release on 0.9.0 before settling's routes are served,
+**Dannan 0.16.0 and Dagda 0.9.0 are now the releases built on the cluster design (4f); there is no earlier cut**
+(Decisions, 2026-12-26). They are built on the two `develop`s, so they carry the admin kit, the keep-both spaces and
+settling. That they keep those numbers is the coordinating session's reading, which it is confirming with Dannan and
+Dagda; which of Dannan 0.17.0's items (page base, component library) fold in is Dannan's to say. Louhi does not release on 0.9.0 before settling's routes are served,
 nor before the admin page meets the routing ruling, on Dannan 0.17.0 (Decisions, 2026-12-25).
 
 **Behind it: the Tir Admin plugin's server side**, on `feature/admin-kit`.
@@ -542,7 +543,8 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
   - A project, definition family, service, VPC, subnet, route table or security group is what its name says; a task has a
     random id.
 - 2026-12-26 (the maintainer, through the coordinating session): **the 4f line replaces Dannan 0.16.0 and Dagda 0.9.0 as
-  releases.** So `feature/dagda-090` and `feature/admin-kit` have no tag to merge on before it.
+  releases.** So `feature/dagda-090` and `feature/admin-kit` have no tag to merge on before it. The 4f releases are
+  expected to take those same numbers, each project's next minor (the coordinating session, being confirmed).
 - 2026-12-26 (Louhi's): a waiting node's `louhi.store` check is not ready, for it answers every caller 503; a store
   merely behind is degraded, for it serves. The report is not written while waiting: a waiting node takes no write,
   its own included.

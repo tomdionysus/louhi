@@ -20,6 +20,12 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
    `ready()` is taken back when caught-up is lost (today `DagdaStore::_whole` latches); the agent removes no
    container or volume on a node that is waiting, a stranger, newly founded or has lost stores.
+   Read for it, 2026-12-26: `DagdaStore::catch_up()` asks only until its first success and `RegisterSpace` has no
+   way to say caught-up was lost, so the port must tell the store; the agent's removals already wait on `ready()`
+   (`agent/agent.cpp:284`), so taking it back stops them; the API asks `ready()` for no record, so a waiting node
+   would answer 404 for a project that exists (`api/api.cpp:521`). A test says "once whole it stays so"
+   (`store_dagda_test.cpp:196`): true of a reload alone, and to be worded so. The state is to be readable at once and told when gained and
+   when lost (4.3), and several states can hold together.
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.

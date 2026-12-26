@@ -39,16 +39,22 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.
-   Not begun; read on 2026-12-26. How the spread part is to be built, tests first:
-   - Today: the space is opened with `majority = true`, and `commit_answer` (`store/dagda_space.cpp:104`) turns
-     `short_of_majority` into `timed_out`, which the API answers 503 `not_confirmed`.
-   - To be: `short_of_majority` is a write that was made, with a report: how many nodes hold it, how many were sought, and
-     which are not seen to hold it. `may_land`, `stopped` and an answer this build does not know stay `timed_out`.
-     The store's write completion carries that report in place of `Done`, and a caller that needs nothing of it ignores it.
+   The store's half is written, uncommitted, never compiled (2026-12-26); the API's waits (below). What it does:
+   - `commit_answer` (`store/dagda_space.cpp:104`): `short_of_majority` is a write that was made, with a report.
+     `may_land`, `stopped` and an answer this build does not know stay `timed_out`. The space keeps `majority = true`, so a
+     write still waits for a majority where one is in reach.
+     `store::Done` (`store/store.h`) is that report: held, members, short of a majority. Which nodes are not seen to hold it
+     comes with the 0.9.0 repin; the pinned header has no such lists. The node's report is no longer written again at every
+     interval while the node is cut off.
+   - Until the answer's form is settled both APIs still say 503 `not_confirmed` for such a write, so that nobody is told
+     plain success of one that is not yet safe. README's "How many nodes" changes with them, not before.
+   - Red: `build/red-spread` (the tree with the old bodies of `commit_answer` and `DagdaStore::release`), with
+     `CommitAnswerTest.OneShort*:DagdaStoreTest.AWriteFewNodesHold*:MajorityTest.AWriteWithTwo*:MajorityTest.TheNodeLeft*`.
+     The API's two tests (`UnconfirmedRuns.ARunFewNodesHold*`, `AdminProjects.AWriteFewNodesHold*`) keep today's answer.
    - Tests that hold the old promise and change with it, by the ruling and not to suit the code:
-     `MajorityTest.AWriteWithTwoOfThreeAwayIsNotDoneAndReachesThemWhenTheyAreBack`,
-     `MajorityTest.TheNodeLeftWritesAgainOnceTheLostAreRetiredWhileItRuns`,
-     `CommitAnswerTest.OneThatMayLandStandsShortOrWasStoppedIsNeverCalledRefused`; and the README's "How many nodes".
+     `MajorityTest.AWriteWithTwoOfThreeAwayIsMadeSaysSoAndReachesThemWhenTheyAreBack`,
+     `MajorityTest.TheNodeLeftIsAMajorityAgainOnceTheLostAreRetiredWhileItRuns`,
+     `CommitAnswerTest.OneThatMayLandOrWasStoppedIsNeverCalledRefused`; and the README's "How many nodes".
    - Waits: the form the report takes in an HTTP answer, asked of the coordinating session (one form for every service,
      from the kit); Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,

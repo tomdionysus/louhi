@@ -5,6 +5,15 @@ of this file.
 
 ## Resume here
 
+**Stood down, 2026-12-26 about 19:40Z** (the maintainer's order, by way of the coordinating session: "Everyone is to finish
+up their current task and stand down", Dannan, Dagda and two others excepted). Nothing of Louhi's runs, holds cores or
+waits in the queue. Nothing new is started until the coordinating session or the maintainer says so. Then, in order:
+1. The leak's fix: build `build/wt-leak` on `develop`'s pins, the whole suite once, merge if no new failure (approved, below).
+2. `build/steps-34`: `build/red-spread` red with step 4's filter, then the named tests green and the whole suite once. It holds
+   `settle_and_make`, the cluster-state port, the merged writes' report and the records space's named rule: all
+   uncommitted in the working tree and, but for `settle_and_make`, never compiled. Commit each apart.
+3. When the forge takes pushes: `feature/admin-kit` (and `develop`, if merged) to it once.
+
 **First work: conform to the new Dannan and Dagda structure** (the maintainer, 2026-12-26, by way of the
 coordinating session). All building stopped on 2026-12-25 and started again on 2026-12-26 at 14:41Z, with that
 as the priority: "All Tir projects must conform to it ASAP". Other work waits behind it. Questions go to the
@@ -17,7 +26,7 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    committed. `settle_and_make` is no longer held (below): it is built, tested and committed with steps 3 and 4.
    Those are built from `build/steps-34`, a copy of the whole tree (synced again after an edit). Not compiled yet.
    The red copy for step 4 is `build/red-spread`, the same code with the old bodies of `commit_answer` and
-   `DagdaStore::release`. Two cores on any machine are waited for (`build/wait.log`).
+   `DagdaStore::release`. It needs two cores.
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -83,7 +92,7 @@ after a loss without one. So a node whose runtime is down keeps about 16 KiB for
 (`COMPLETED.md`). It is on `fix/event-stream-leak`
 (`4722e78`, cut from `develop`, worktree `build/wt-leak`), not yet built there. Next: that branch built on `develop`'s pins (the
 installed packages, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks) and the whole suite once,
-first on the cores being waited for. The maintainer said yes in this
+before the other builds. The maintainer said yes in this
 session on 2026-12-26 ("You can commit, merge and push"), to the question: merge it into `develop` and push if the suite
 shows no new failure. Origin at once, the forge when it takes pushes again. No tag, no release.
 

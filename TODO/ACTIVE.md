@@ -19,14 +19,12 @@ coordinating session). All building stopped on 2026-12-25 and started again on 2
 as the priority: "All Tir projects must conform to it ASAP". Other work waits behind it. Questions go to the
 coordinating session, which runs the critical path and puts them to the maintainer.
 
-The structure is Dannan's cluster design, draft 4f, with its record of rulings (`2026-12-25-cluster-model.md`,
+The structure is Dannan's cluster design, draft 4g, with its record of rulings (`2026-12-25-cluster-model.md`,
 Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
-1. Done (2026-12-26, `COMPLETED.md`): settling a project or quota, the founded-space check and the leak's fix are
-   committed. `settle_and_make` is no longer held (below): it is built, tested and committed with steps 3 and 4.
-   Those are built from `build/steps-34`, a copy of the whole tree (synced again after an edit). Not compiled yet.
-   The red copy for step 4 is `build/red-spread`, the same code with the old bodies of `commit_answer` and
-   `DagdaStore::release`. It needs two cores.
+1. Done (`COMPLETED.md`): settling a project or quota, the founded-space check, the leak's fix on this branch.
+   `settle_and_make` is built, tested and committed with steps 3 and 4, from `build/steps-34`, a copy of the whole tree
+   (sync it again after an edit).
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -85,16 +83,15 @@ the asking made at the act, for the tasks running then become leftovers by it. A
 and events name the slot and the life of the space; leftovers are asked by an event and told by a call, at each start
 and when they change; a condition may be on a key read and not changed; a write names the spread it seeks.
 
-**A leak, found 2026-12-26 on the trial's idle node** (1.2 GiB after 20 hours, 3.9 MiB a minute):
-`DockerDriver::watch` kept every event stream until `unwatch()`, and the agent, as `driver.h` lets it, watches again
-after a loss without one. So a node whose runtime is down keeps about 16 KiB for each try, about one a second.
-`develop` has the same driver, and 0.3.0's keeps its streams the same way (both looked at on 2026-12-26). Mended on this branch in `a7268f4`
-(`COMPLETED.md`). It is on `fix/event-stream-leak`
-(`4722e78`, cut from `develop`, worktree `build/wt-leak`), not yet built there. Next: that branch built on `develop`'s pins (the
-installed packages, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks) and the whole suite once,
-before the other builds. The maintainer said yes in this
-session on 2026-12-26 ("You can commit, merge and push"), to the question: merge it into `develop` and push if the suite
-shows no new failure. Origin at once, the forge when it takes pushes again. No tag, no release.
+**The event-stream leak** (`COMPLETED.md`; mended here in `a7268f4`) is in `develop` and 0.3.0 too. Its fix for `develop` is
+`fix/event-stream-leak` (`4722e78`, worktree `build/wt-leak`), never built there. The pins are the packages installed on the
+Pis, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks. The maintainer said yes in this session on
+2026-12-26 ("You can commit, merge and push") to merging it into `develop` and pushing if the whole suite, run once, shows no
+new failure. Origin at once, the forge when it takes pushes again. No tag, no release.
+
+**Waiting on others.** The coordinating session: the word to start again, and that the forge is mended. Dannan: the real
+contract (its step 7), the model of 4.7, `If-Held` and the `Tir-Spread` header in its kit, the founding command. Dagda: step 6
+(spread evidence, the kind at open), 0.9.0 with its two lists. Nothing waits on the maintainer now but task retention, for a later round.
 
 Answered by the coordinating session, 2026-12-26:
 - `Store::settle_and_make` is not held (Dannan, by way of the coordinating session, 2026-12-26). The hold covers only

@@ -26,6 +26,10 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    would answer 404 for a project that exists (`api/api.cpp:521`). A test says "once whole it stays so"
    (`store_dagda_test.cpp:196`): true of a reload alone, and to be worded so. The state is to be readable at once and told when gained and
    when lost (4.3), and several states can hold together.
+   Begun, uncompiled and not yet in the CMake lists (they join once settling's gate has run, so its count stands):
+   `cluster/state.h` and `.cpp`, `test/fixtures/fake_cluster_state.h`, `test/cluster_state_test.cpp`. A node with
+   stores from before its founding serves merged reads and writes; only one neither founded nor joined waits
+   (4.4, table S2, S6, S8). Next: the store, the agent and the API take it, tests first.
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.

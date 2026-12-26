@@ -48,13 +48,23 @@ exception: `run_once`, below.
 |---|---|---|---|
 | Not founded, or joining, with no stores | no: waiting | no | no |
 | Unfounded, holding stores from before | yes | no | no |
+| Member, but Louhi's domain has not reached it (Dagda's `no_entry`) | no: waiting | no | no |
 | Member or leaving, caught up | yes | yes | yes |
 | The same, not caught up | yes | no | no |
 | Cut off | yes | only while still caught up | no |
 | Stores lost, store unavailable, restored, retired, former | yes | no | no |
 | Stranger, with any of the above | as that state | as that state | no |
 
-The fifth and sixth rows say what Louhi asks; Dagda may still refuse for a store it cannot read, and
+The third row is found in Dagda's second header (2026-12-26) and is not in the port yet. Louhi's domain is a fixed
+one: its identity is drawn once for the cluster and reaches a node with the member list, and until then
+`Catalogue::look_fixed` answers `no_entry` and writes are refused by that name. Such a node is a member with no records,
+so the API would answer 404 for a project that exists. To do: `cluster::View` says whether the domain is here, and
+`waiting()` answers for it.
+
+Late records (`LateDataPort`): Louhi keeps every one, by `keep_as_written`, which merges it at its own stamp and
+lets a later write stand. It never needs `below_frontier_too`, since its removal marks are never dropped.
+
+The rows for a cut-off node and for lost stores say what Louhi asks; Dagda may still refuse for a store it cannot read, and
 its reason is passed on.
 
 ## The records

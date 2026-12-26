@@ -22,9 +22,9 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    - `UnfoundedSpaceTest` passes on the old code as well: on the pin, a real space nobody has founded is already not
      whole. It stays, as the test of what Louhi relies on; `CaughtUpAnswerTest`'s is the one that shows the check.
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
-   Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session (a
-   merged register write's spread evidence; where a host says its leftovers are gone; `set_state` taking no count of
-   the space's life; when the kind at open comes).
+   Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
+   answered in the second headers (leftovers: an event and a call; the space's life: on the standing). Two are open,
+   Dagda's: a merged register write's spread evidence, and when the kind at open comes.
 3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
    tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
    `ready()` is taken back when caught-up is lost; the agent removes no
@@ -39,7 +39,8 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    status say why it waits, and the report is written only once it is a member. The store's own latch is
    written: `DagdaStore::doubt()` ends being whole at once, until caught up anew with the mirror holding it. Nothing
    calls it yet: the adapter over Dannan's states must, before it shows the node caught up again, or the agent could
-   trust a mirror that lacks what arrived meanwhile. To do: a build of all of step 3, which has had none.
+   trust a mirror that lacks what arrived meanwhile. To do: a build of all of step 3, which has had none; then, red
+   first, a member that Louhi's domain has not reached waits as well (`no_entry`; the mapping's third row).
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.
@@ -93,8 +94,8 @@ Answered by the coordinating session, 2026-12-26:
   retention is for a later round with the maintainer.
 - `If-Held` belongs once in Dannan's admin kit, beside `if_match`. Its codes, its CORS header and the standard's text
   are asked of Dannan. Projects and quotas stay on `If-Match` until then.
-- The first headers are out, declarations only, on Dannan's `feature/contract-2` (`ce92a524`, `dannan/cluster/`) and
-  Dagda's `feature/cluster-contract` (`6ed22b571`, `dagda/context_v10.h`). The space's kind at open and
+- The first headers are out, declarations only, on Dannan's `feature/contract-2` (`e34cf0bb`, `dannan/cluster/`) and
+  Dagda's `feature/cluster-contract` (`2bd42dd22`, `dagda/context_v10.h`), both read again on 2026-12-26. The space's kind at open and
   `options_differ` are not in them yet (Dagda's step 6). Hosts move onto them at Dannan's step 7; corrections go to
   the coordinating session.
 

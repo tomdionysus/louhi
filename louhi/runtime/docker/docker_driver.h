@@ -66,9 +66,12 @@ class DockerDriver final : public Driver {
   void unwatch(uint64_t id) override;
 
  private:
+  // Neither is owned here: a stream keeps itself while it runs, and `stopped`
+  // is kept by the callbacks still to come, so a watch that was lost holds
+  // nothing though nobody unwatched it.
   struct Watch {
-    std::shared_ptr<LocalHttp::Stream> stream;
-    std::shared_ptr<std::atomic<bool>> stopped;
+    std::weak_ptr<LocalHttp::Stream> stream;
+    std::weak_ptr<std::atomic<bool>> stopped;
   };
 
   std::string path(const std::string& rest) const;

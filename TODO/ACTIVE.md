@@ -17,7 +17,10 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
    `build/settle-160` (654 tests expected; red from `build/red-160`), and committed as that copy has them: the tree
    also holds step 3. Two cores are waited for (`build/wait.log`);
    Dannan and Dagda come first.
-2. Map Louhi's spaces, kinds, domain and calls onto the design.
+2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
+   Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session (a
+   merged register write's spread evidence; where a host says its leftovers are gone; `set_state` taking no count of
+   the space's life; when the kind at open comes).
 3. A port for the cluster's state (the node's states, whole or not, loss mark, founding) with a fake, and red
    tests on it: a waiting node answers "waiting for the cluster" (503, a code of its own), never 404, and takes no write;
    `ready()` is taken back when caught-up is lost; the agent removes no
@@ -36,6 +39,18 @@ keys (its section 4.7) is not, until its model passes. What it asks of Louhi is 
 4. `/api/v1` projects and quotas: `If-Match` with a tag goes, `If-Held` comes. A merged write reports how many
    nodes hold it and is not refused for want of a majority. This changes item A of the node audit, so the
    README states the new promise.
+   Not begun; read on 2026-12-26. How the spread part is to be built, tests first:
+   - Today: the space is opened with `majority = true`, and `commit_answer` (`store/dagda_space.cpp:104`) turns
+     `short_of_majority` into `timed_out`, which the API answers 503 `not_confirmed`.
+   - To be: `short_of_majority` is a write that was made, with a report: how many nodes hold it, how many were sought, and
+     which are not seen to hold it. `may_land`, `stopped` and an answer this build does not know stay `timed_out`.
+     The store's write completion carries that report in place of `Done`, and a caller that needs nothing of it ignores it.
+   - Tests that hold the old promise and change with it, by the ruling and not to suit the code:
+     `MajorityTest.AWriteWithTwoOfThreeAwayIsNotDoneAndReachesThemWhenTheyAreBack`,
+     `MajorityTest.TheNodeLeftWritesAgainOnceTheLostAreRetiredWhileItRuns`,
+     `CommitAnswerTest.OneThatMayLandStandsShortOrWasStoppedIsNeverCalledRefused`; and the README's "How many nodes".
+   - Waits: the form the report takes in an HTTP answer, asked of the coordinating session (one form for every service,
+     from the kit); Dagda's spread evidence for a merged register write, which its first header lacks.
 5. Founding by an operator's one-time act on the first node: README, `docs/packaging.md`, the postinst's message,
    the single-node tests and trial scripts, and an upgrade guide. The exact command is Dannan's to name.
 

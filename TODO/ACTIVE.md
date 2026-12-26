@@ -90,6 +90,12 @@ Answered by the coordinating session, 2026-12-26:
 - `Store::settle_and_make` is not held (Dannan, by way of the coordinating session, 2026-12-26). The hold covers only
   the engine's own decided change over several keys or several sets, whose model is still breaking; this is one commit in
   one merged space. Admission and placement as one offer is such a decided change, and stays held.
+- A register space's rule for concurrent writes is always named at the open (Dagda, by way of the coordinating session,
+  2026-12-26). `open_records` names keep-both; the pinned default was already that, so nothing changes in what it does.
+  A records space founded by a released Louhi, on Dagda 0.8.6 or below, is later-write-wins; none is deployed.
+- Break-glass (the maintainer, 2026-12-26, by the same way: "Removal stops it"): an administrator removed in the cluster's
+  data is not let in by a node's settings. Louhi keeps none there, so its `admin.users` are unaffected; taking one out
+  is an edit of each node's file.
 - Feature branches, design documents included, are committed and pushed freely. A merge to `develop`, a tag and a
   release need the maintainer's yes.
 - D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task

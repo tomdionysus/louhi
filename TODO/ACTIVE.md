@@ -14,8 +14,8 @@ waits in the queue. Nothing new is started until the coordinating session or the
    uncommitted in the working tree and, but for `settle_and_make`, never compiled. Commit each apart. This work is on
    this machine only, on neither remote; a backup branch was offered to the maintainer on 2026-12-31, not yet answered.
 
-Since the stand-down: the forge takes pushes again; on the order "PUSHES OPEN" (2026-12-26 about 20:50Z) every branch
-and tag was pushed, unforced, and origin and the forge match (`ls-remote`); CLEAR was given. An audit of the session's
+Since the stand-down: on the order "PUSHES OPEN" (2026-12-26 about 20:50Z) every branch and tag was pushed, unforced,
+and CLEAR was given. The forge has since been decommissioned (2027-01-01): origin is the only remote. An audit of the session's
 work from 2026-12-23 21:09Z to 2026-12-26 20:43Z (asked by the maintainer, 2026-12-31) found no damage: nothing force
 pushed, tagged or published, no sibling tree changed, nothing of Louhi's left running on the Pis (node-b down, not
 seen). Its one loss: two merges of `develop` into `feature/dagda-090` with `-X theirs` dropped five lines of progress
@@ -95,7 +95,7 @@ and when they change; a condition may be on a key read and not changed; a write 
 `fix/event-stream-leak` (`4722e78`, worktree `build/wt-leak`), never built there. The pins are the packages installed on the
 Pis, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks. The maintainer said yes in this session on
 2026-12-26 ("You can commit, merge and push") to merging it into `develop` and pushing if the whole suite, run once, shows no
-new failure. Push to origin and the forge. No tag, no release.
+new failure. Push to origin. No tag, no release.
 
 **Waiting on others.** The coordinating session: the word to start again. Dannan: the real
 contract (its step 7), the model of 4.7, `If-Held` and the `Tir-Spread` header in its kit, the founding command. Dagda: step 6
@@ -474,24 +474,21 @@ outside the instrumented builds; no vendored sources.
 The maintainer's rules (2026-11-20 and since), which override anything below:
 
 - Features on `feature/<name>`, squashed onto develop when gated. Push to
-  origin, then forge, after each commit, branch by branch (never force,
+  origin (GitHub) after each commit, branch by branch (never force,
   `--mirror` or `--all`). Releases: README on installation and use,
   `LLMS.yaml` (below), deb packages, the full gate once, tag `x.y.z` on `main` as soon as it passes
   (minor or patch only; a major is the maintainer's); debs staged to the
   apt repository's `incoming` and the coordinating session told.
-- **At every merge** (the maintainer, 2026-12-10): the forge holds every commit
-  GitHub does, so compare `git ls-remote` of both and push what is missing,
-  never by force; then delete, by name and on both servers, each branch whose
-  tip is an ancestor of develop or main on both, its name and tip written in
+- **The forge is gone** (the maintainer's order, by way of the coordinating
+  session, 2027-01-01: decommissioned and wiped). Origin is the only remote;
+  nothing is pushed to the forge unless the coordinating session says one is back.
+- **At every merge** (the maintainer, 2026-12-10): delete, by name on origin,
+  each branch whose tip is an ancestor of develop or main, its name and tip written in
   `COMPLETED.md` first. A squashed branch is not an ancestor: it is deleted
   after a check (the maintainer, 2026-12-10, through the coordinating session).
   The check: bring develop into the branch, squash, and `git diff` of the
   branch's tip against the squash commit is empty. Its name, tip and squash
-  commit go in `COMPLETED.md`, then it is deleted by name on both servers.
-  First done 2026-12-10: 4 branches and 5 tags, the same on both, none to delete.
-  GitHub's two closed pull requests (Dependabot's, `2bab24f` and `9f5bff2`)
-  are on no branch there, so the forge keeps them as `github-pull/1` and
-  `github-pull/2`; those two are never deleted as merged or missing on origin.
+  commit go in `COMPLETED.md`, then it is deleted by name on origin.
 - Every build and test on the Pis, never the Mac. Claim on the board one
   step at a time, `-j` no more than the cores, `nice 19`, release between
   steps. Stop everything at once when the maintainer says stop.
@@ -800,8 +797,9 @@ All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
     packages; never fetched, copied in or cloned by CI. Sanitizer and fuzz
     builds alone build them from source at the same versions, until
     sanitized packages exist.
-  - Every branch mirrored on the forge (remote `forge`), pushed after each
-    commit (the maintainer confirmed directly, 2026-12-07).
+  - Every branch pushed to origin after each commit (the maintainer confirmed
+    directly, 2026-12-07; the forge mirror then asked for was decommissioned on
+    the maintainer's order, 2027-01-01).
   - Minor and patch releases tagged as soon as their full gate passes.
   - arm64 only, no dates or estimates; root causes fixed, never masked; no
     brute-force debugging. Hosted CI on develop and main, which passes

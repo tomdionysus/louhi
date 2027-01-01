@@ -11,8 +11,16 @@ waits in the queue. Nothing new is started until the coordinating session or the
 1. The leak's fix: build `build/wt-leak` on `develop`'s pins, the whole suite once, merge if no new failure (approved, below).
 2. `build/steps-34`: `build/red-spread` red with step 4's filter, then the named tests green and the whole suite once. It holds
    `settle_and_make`, the cluster-state port, the merged writes' report and the records space's named rule: all
-   uncommitted in the working tree and, but for `settle_and_make`, never compiled. Commit each apart.
-3. When the forge takes pushes: `feature/admin-kit` (and `develop`, if merged) to it once.
+   uncommitted in the working tree and, but for `settle_and_make`, never compiled. Commit each apart. This work is on
+   this machine only, on neither remote; a backup branch was offered to the maintainer on 2026-12-31, not yet answered.
+
+Since the stand-down: the forge takes pushes again; on the order "PUSHES OPEN" (2026-12-26 about 20:50Z) every branch
+and tag was pushed, unforced, and origin and the forge match (`ls-remote`); CLEAR was given. An audit of the session's
+work from 2026-12-23 21:09Z to 2026-12-26 20:43Z (asked by the maintainer, 2026-12-31) found no damage: nothing force
+pushed, tagged or published, no sibling tree changed, nothing of Louhi's left running on the Pis (node-b down, not
+seen). Its one loss: two merges of `develop` into `feature/dagda-090` with `-X theirs` dropped five lines of progress
+notes in this file, since superseded. Never merge with `-X theirs` or `-X ours` again. Argus (the code-query tool) was
+answered on its plugins and its 0.2.0-rc.1 tried; faults went to the Argus session.
 
 **First work: conform to the new Dannan and Dagda structure** (the maintainer, 2026-12-26, by way of the
 coordinating session). All building stopped on 2026-12-25 and started again on 2026-12-26 at 14:41Z, with that
@@ -23,8 +31,8 @@ The structure is Dannan's cluster design, draft 4g, with its record of rulings (
 Dannan's), which wins over it. Louhi has no objection to it. The stable parts are being built; the rule for a change over several
 keys (its section 4.7) is not, until its model passes. What it asks of Louhi is under Decisions, 2026-12-26. In order:
 1. Done (`COMPLETED.md`): settling a project or quota, the founded-space check, the leak's fix on this branch.
-   `settle_and_make` is built, tested and committed with steps 3 and 4, from `build/steps-34`, a copy of the whole tree
-   (sync it again after an edit).
+   `settle_and_make` is written and seen red, not yet green or committed; it is built and committed with steps 3 and 4,
+   from `build/steps-34`, a copy of the whole tree (sync it again after an edit).
 2. Done: Louhi's spaces, kinds, domain and calls are mapped in `2026-12-25-merging-clusters.md` ("Louhi on the design").
    Read against the first headers on 2026-12-26: they fit, with four questions put to the coordinating session. Two are
    answered in the second headers (leftovers: an event and a call; the space's life: on the standing). A merged
@@ -87,9 +95,9 @@ and when they change; a condition may be on a key read and not changed; a write 
 `fix/event-stream-leak` (`4722e78`, worktree `build/wt-leak`), never built there. The pins are the packages installed on the
 Pis, with Lugh 0.8.0 from `/root/louhi-work/lugh-0.8.0`, which node-e lacks. The maintainer said yes in this session on
 2026-12-26 ("You can commit, merge and push") to merging it into `develop` and pushing if the whole suite, run once, shows no
-new failure. Origin at once, the forge when it takes pushes again. No tag, no release.
+new failure. Push to origin and the forge. No tag, no release.
 
-**Waiting on others.** The coordinating session: the word to start again, and that the forge is mended. Dannan: the real
+**Waiting on others.** The coordinating session: the word to start again. Dannan: the real
 contract (its step 7), the model of 4.7, `If-Held` and the `Tir-Spread` header in its kit, the founding command. Dagda: step 6
 (spread evidence, the kind at open), 0.9.0 with its two lists. Nothing waits on the maintainer now but task retention, for a later round.
 
@@ -103,8 +111,6 @@ Answered by the coordinating session, 2026-12-26:
 - Break-glass (the maintainer, 2026-12-26, by the same way: "Removal stops it"): an administrator removed in the cluster's
   data is not let in by a node's settings. Louhi keeps none there, so its `admin.users` are unaffected; taking one out
   is an edit of each node's file.
-- The forge refuses pushes (2026-12-26; its store is full). Push to origin only, and to the forge once, every branch, when the
-  coordinating session says it is mended.
 - Feature branches, design documents included, are committed and pushed freely. A merge to `develop`, a tag and a
   release need the maintainer's yes.
 - D and E of the node audit are part of conforming, their parts over several keys held. C is not started: task
@@ -557,6 +563,8 @@ elsewhere.
 
 All the maintainer's, 2026-11-15 unless dated; superseded ones folded in.
 
+- 2026-12-31 (this session's): **no merge takes `-X theirs` or `-X ours`**; a conflict is resolved by hand. The audit
+  found two such merges into `feature/dagda-090` that silently dropped that branch's side of a conflict.
 - 2026-12-26 (the maintainer's, in Dannan's record of the cluster model; what each asks of Louhi):
   - A node is never unworkable for being alone, a cut-off node takes every write that does not itself call for a
     majority, to be merged later, and nothing needs every member.
